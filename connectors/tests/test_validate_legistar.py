@@ -271,9 +271,7 @@ def test_pages_are_saved_byte_for_byte_with_hashes(tmp_path):
     source = FakeSource()
     _, run_dir, report = do_run(tmp_path, source)
     stamp = report["stamp"]
-    sources = read_json(
-        run_dir.parent.parent / "L323_sources" / stamp / "sources.json"
-    )
+    sources = read_json(run_dir.parent.parent / "L323_sources" / stamp / "sources.json")
     assert len(sources) == 4
     for entry in sources:
         data = (tmp_path / "pages" / stamp / "pages" / entry["file_name"]).read_bytes()
@@ -450,9 +448,7 @@ def test_existing_stamp_folder_is_never_reused(tmp_path):
     do_run(tmp_path, source)
     source.calls.clear()
     clone = tmp_path / "clone"
-    code = script.run(
-        tmp_path / "pages", clone, source, source.sleep, FakeClock()
-    )
+    code = script.run(tmp_path / "pages", clone, source, source.sleep, FakeClock())
     assert code != 0
     assert source.calls == []
 

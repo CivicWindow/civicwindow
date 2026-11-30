@@ -89,7 +89,7 @@ class FetchError(Exception):
         self.status = status
 
 
-class StopRun(Exception):
+class StopRunError(Exception):
     """End the run early. The failure is already in the report."""
 
 
@@ -476,7 +476,7 @@ class Run:
         """Record a failure that ends the run."""
         self.report["steps"][step] = "failure"
         self.fail(step, city, failure_class)
-        raise StopRun
+        raise StopRunError
 
     def execute(self):
         """Do the steps in order."""
@@ -551,7 +551,7 @@ class Run:
             self.save_page(url, f"site_{client}", client)
         if len(self.report["failures"]) > before:
             self.report["steps"]["pages"] = "failure"
-            raise StopRun
+            raise StopRunError
         self.report["steps"]["pages"] = "success"
 
     def retrieve_once(self, city, name):
@@ -661,14 +661,12 @@ def run(pages_dir, clone_root, transport, sleep, clock):
     stamp = clock().strftime("%Y%m%dT%H%M%SZ")
     current = Run(pages_dir, clone_root, stamp, transport, sleep, clock)
     if current.run_dir.exists() or current.sources_dir.exists():
-        print(
-            "FAILED step=start city=- class=stamp_folder_exists", file=sys.stderr
-        )
+        print("FAILED step=start city=- class=stamp_folder_exists", file=sys.stderr)
         return 1
     current.run_dir.mkdir(parents=True)
     try:
         current.execute()
-    except StopRun:
+    except StopRunError:
         pass
     except KeyboardInterrupt:
         current.fail("run", None, "interrupted")
