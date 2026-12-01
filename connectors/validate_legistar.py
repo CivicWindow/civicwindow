@@ -34,6 +34,14 @@ from pathlib import Path
 # unverified until a saved page or an observed response shows them.
 API_ROOT = "https://webapi.legistar.com/v1"
 HELP_URL = "https://webapi.legistar.com/Help"
+# The API's usage-notes page, saved when the Help page has no terms link.
+EXAMPLES_URL = "https://webapi.legistar.com/Home/Examples"
+# Recorded in that case, with the read that found no terms of use.
+TERMS_STATUS_NONE = "no terms of use found"
+TERMS_EVIDENCE = (
+    "PM planner read read_legistar_terms.md sha256 "
+    "d5cb08eeedfe38593a5fc1f06bc8156ae28a06ea65f6e6c994ac7bda5597c811"
+)
 PROBE_RESOURCE = "bodies"
 CANDIDATES = (
     ("madison", "Madison"),
@@ -534,17 +542,24 @@ class Run:
         return response
 
     def save_pages(self, cities):
-        """Save the Help, terms and city pages. Stop if one is missing."""
+        """Save the Help, terms or usage-notes, and city pages.
+
+        With no terms link, record that and save the usage-notes page instead.
+        Stop if a page is missing or more than one terms link is found.
+        """
         before = len(self.report["failures"])
         help_page = self.save_page(HELP_URL, "help", None)
         if help_page is not None:
             links = find_terms_links(help_page.body, help_page.final_url)
             self.report["terms_links_found"] = links
-            if len(links) == 1:
+            if not links:
+                self.report["terms_status"] = TERMS_STATUS_NONE
+                self.report["terms_evidence"] = TERMS_EVIDENCE
+                self.save_page(EXAMPLES_URL, "examples", None)
+            elif len(links) == 1:
                 self.save_page(links[0], "terms", None)
             else:
-                reason = "not_unique" if links else "not_found"
-                self.fail("page:terms", None, f"terms_link_{reason}")
+                self.fail("page:terms", None, "terms_link_not_unique")
         for city in cities:
             client = city["client"]
             url = SITE_TEMPLATE.format(client=client)

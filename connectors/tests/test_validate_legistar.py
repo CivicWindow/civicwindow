@@ -109,6 +109,8 @@ class FakeSource:
             raise self.page_errors[url]
         if url == script.HELP_URL:
             return self.respond(url, self.help_page)
+        if url == script.EXAMPLES_URL:
+            return self.respond(url, b"<p>SYNTHETIC usage notes</p>")
         parts = urllib.parse.urlsplit(url)
         if parts.netloc != "webapi.legistar.com" or "terms" in parts.path:
             return self.respond(url, b"<p>SYNTHETIC page</p>")
@@ -245,24 +247,74 @@ def test_missing_page_stops_before_retrieval(tmp_path, url):
     assert matter_calls(source) == []
 
 
-@pytest.mark.parametrize(
-    ("help_page", "expected"),
-    [
-        (b"<a href='/about'>About</a>", "terms_link_not_found"),
-        (
-            b"<a href='/a'>Terms</a><a href='/b'>More terms</a>",
-            "terms_link_not_unique",
-        ),
-    ],
-)
-def test_terms_link_must_be_found_once(tmp_path, help_page, expected):
-    """No terms link, or two, stops the run and records what was found."""
+NO_TERMS_HELP_PAGE = b"<a href='/about'>About</a>"
+
+
+def test_two_terms_links_stop_the_run(tmp_path):
+    """Two terms links stop the run and both are recorded."""
     source = FakeSource()
-    source.help_page = help_page
+    source.help_page = b"<a href='/a'>Terms</a><a href='/b'>More terms</a>"
     code, _, report = do_run(tmp_path, source)
     assert code != 0
-    assert expected in failure_classes(report)
-    assert report["terms_links_found"] is not None
+    assert failure_classes(report) == ["terms_link_not_unique"]
+    assert len(report["terms_links_found"]) == 2
+    assert matter_calls(source) == []
+
+
+def test_no_terms_link_is_recorded_and_the_run_goes_on(tmp_path):
+    """With no terms link the run records that, with its evidence, and goes on."""
+    source = FakeSource()
+    source.help_page = NO_TERMS_HELP_PAGE
+    code, _, report = do_run(tmp_path, source)
+    assert code == 0
+    assert report["outcome"] == "success"
+    assert report["terms_status"] == "no terms of use found"
+    assert report["terms_links_found"] == []
+    assert report["terms_evidence"] == (
+        "PM planner read read_legistar_terms.md sha256 "
+        "d5cb08eeedfe38593a5fc1f06bc8156ae28a06ea65f6e6c994ac7bda5597c811"
+    )
+    assert report["steps"]["retrieval"] == "success"
+    assert matter_calls(source)
+
+
+def test_examples_page_is_saved_and_hashed(tmp_path):
+    """The usage-notes page is fetched once, saved as served and listed."""
+    source = FakeSource()
+    source.help_page = NO_TERMS_HELP_PAGE
+    _, run_dir, report = do_run(tmp_path, source)
+    stamp = report["stamp"]
+    sources = read_json(run_dir.parent.parent / "L323_sources" / stamp / "sources.json")
+    assert [entry["file_name"] for entry in sources] == [
+        "help.page",
+        "examples.page",
+        "site_madison.page",
+        "site_seattle.page",
+    ]
+    entry = sources[1]
+    data = (tmp_path / "pages" / stamp / "pages" / "examples.page").read_bytes()
+    assert data == b"<p>SYNTHETIC usage notes</p>"
+    assert entry["requested_url"] == "https://webapi.legistar.com/Home/Examples"
+    assert entry["final_url"] == entry["requested_url"]
+    assert entry["fetched_at"]
+    assert entry["http_status"] == 200
+    assert entry["bytes"] == len(data)
+    assert entry["sha256"] == script.sha256_hex(data)
+    assert [url for url, _ in source.calls].count(script.EXAMPLES_URL) == 1
+
+
+def test_missing_examples_page_stops_before_retrieval(tmp_path):
+    """No matter is requested when the usage-notes page is not saved."""
+    source = FakeSource()
+    source.help_page = NO_TERMS_HELP_PAGE
+    source.page_errors = {script.EXAMPLES_URL: script.FetchError("http_404", 404)}
+    code, _, report = do_run(tmp_path, source)
+    assert code != 0
+    assert report["failures"] == [
+        {"step": "page:examples", "city": None, "failure_class": "http_404"}
+    ]
+    assert report["steps"]["pages"] == "failure"
+    assert report["steps"]["retrieval"] == "not_run"
     assert matter_calls(source) == []
 
 
