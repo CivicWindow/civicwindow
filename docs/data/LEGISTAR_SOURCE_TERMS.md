@@ -1,8 +1,8 @@
 # Legistar source: terms and access
 
-**Status:** Skeleton. No live run has been made, so no fact about the source is recorded here yet.
+**Status:** Filled from the validation run of 2026-12-01, stamp `20261201T033943Z` (outcome: success), run with `connectors/validate_legistar.py` sha256 `19347807921861ed524d4cf7be22f14755ef19f3d22c6a7c31e8e1a82df5e05f`. An earlier run, stamp `20261201T000118Z`, failed and is recorded under "Failures". The facts describe what these runs and saved pages showed at those times. This is not a legal review and it grants no permission to reuse anything.
 
-A fact with no source reads "not found in the sources read", never "none" or "no limit". "Pending" means the run that would give the fact has not been made. Saved terms are summarized and cited; only the short wording a fact depends on is quoted. Public access is recorded apart from permission to reuse or redistribute. A need for a token is not inferred beyond what a request showed.
+A fact with no source reads "not found in the sources read", never "none" or "no limit". Saved pages are summarized and cited; only the short wording a fact depends on is quoted. Public access is recorded apart from permission to reuse or redistribute. A need for a token is not inferred beyond what a request showed. Source keys such as [S1] are listed under "Sources".
 
 ## Research pool
 
@@ -10,17 +10,19 @@ The two municipalities come from the pitch's research pool, as quoted in `docs/d
 
 ## Probe results
 
-One row for each candidate, in probe order. A candidate qualifies if, with no token, it answers HTTP 200 with a list of at least one record. The first two that qualify are chosen.
+One row for each candidate, in probe order [S6]. Each probe requested `https://webapi.legistar.com/v1/<client>/bodies?$top=1` with no token. A candidate qualifies if it answers HTTP 200 with a list of at least one record. The first two that qualify are chosen.
 
 | Order | Client | Municipality | HTTP status | Record count | Failure class | Qualifies | Probe time (UTC) |
 |---|---|---|---|---|---|---|---|
-| 1 | `madison` | Madison | pending | pending | pending | pending | pending |
-| 2 | `seattle` | Seattle | pending | pending | pending | pending | pending |
-| 3 | `atlantacityga` | Atlanta | pending | pending | pending | pending | pending |
-| 4 | `charlottenc` | Charlotte | pending | pending | pending | pending | pending |
-| 5 | `raleighnc` | Raleigh | pending | pending | pending | pending | pending |
-| 6 | `austintexas` | Austin | pending | pending | pending | pending | pending |
-| 7 | `nyc` | New York City | pending | pending | pending | pending | pending |
+| 1 | `madison` | Madison | 200 | 1 | - | yes, chosen | 2026-12-01T03:39:43Z |
+| 2 | `seattle` | Seattle | 200 | 1 | - | yes, chosen | 2026-12-01T03:39:43Z |
+| 3 | `atlantacityga` | Atlanta | 500 | not recorded | `http_500` | no | 2026-12-01T03:39:45Z |
+| 4 | `charlottenc` | Charlotte | 200 | 1 | - | yes, not chosen | 2026-12-01T03:39:49Z |
+| 5 | `raleighnc` | Raleigh | 500 | not recorded | `http_500` | no | 2026-12-01T03:39:50Z |
+| 6 | `austintexas` | Austin | 200 | 1 | - | yes, not chosen | 2026-12-01T03:39:54Z |
+| 7 | `nyc` | New York City | 403 | not recorded | `http_403` | no | 2026-12-01T03:39:55Z |
+
+The sources read do not say why a candidate answered 500 or 403, and no token need is inferred from those answers. The earlier run's probe gave the same status for all seven [R2]. Charlotte and Austin qualified but were not used: the rule takes the first two and never moves to another city.
 
 Washington, DC, Miami and Houston are not candidates and are never requested.
 
@@ -28,17 +30,79 @@ Washington, DC, Miami and Houston are not candidates and are never requested.
 
 | Column | First municipality | Second municipality |
 |---|---|---|
-| Municipality | pending | pending |
-| Pool citation | pending | pending |
-| Base address | pending | pending |
-| Access terms: public access | pending | pending |
-| Access terms: reuse and redistribution | pending | pending |
-| Authentication and token need | pending | pending |
-| Rate limits | pending | pending |
-| Formats | pending | pending |
-| Query and selection rule | pending | pending |
-| Link kind | pending | pending |
-| Retrieval outcome: run 1 (time, result) | pending | pending |
-| Retrieval outcome: run 2 (time, result) | pending | pending |
-| Failures | pending | pending |
-| Sources (address, fetch time, sha256) | pending | pending |
+| Municipality | Madison [S5] | Seattle [S5] |
+| Pool citation | `docs/design/SOFTWARE_DESIGN_DOCUMENT.md` line 159 | `docs/design/SOFTWARE_DESIGN_DOCUMENT.md` line 159 |
+| Base address | `https://webapi.legistar.com/v1/madison` [S7] | `https://webapi.legistar.com/v1/seattle` [S8] |
+| Access terms: public access | No terms of use found (see "Access terms"). Requests with no token succeeded [S6, S7] | No terms of use found (see "Access terms"). Requests with no token succeeded [S6, S8] |
+| Access terms: reuse and redistribution | Permission to reuse or redistribute: not found in the sources read | Permission to reuse or redistribute: not found in the sources read |
+| Authentication and token need | The probe, both retrievals and one record request succeeded with no token [S5, S6, S7]. Other operations: not tested. See "Usage notes" on tokens | The probe, both retrievals and one record request succeeded with no token [S5, S6, S8]. Other operations: not tested. See "Usage notes" on tokens |
+| Rate limits | Not found in the sources read. A cap on the size of one reply is under "Usage notes" | Not found in the sources read. A cap on the size of one reply is under "Usage notes" |
+| Formats | The run parsed the replies as JSON: a list for list requests and one object for a record request [S5, S7]. Other formats: not found in the sources read | The run parsed the replies as JSON: a list for list requests and one object for a record request [S5, S8]. Other formats: not found in the sources read |
+| Query and selection rule | `matters?$filter=MatterId gt 0&$orderby=MatterId asc&$top=50&$skip=0` (URL-encoded in the request); one request per retrieval [S7]. See "Selection rule" | `matters?$filter=MatterId gt 0&$orderby=MatterId asc&$top=50&$skip=0` (URL-encoded in the request); one request per retrieval [S8]. See "Selection rule" |
+| Link kind | API record address, `.../v1/madison/matters/<MatterId>`, not a public web page. The link for ID 556 returned the same matter; the other links were not requested [S5] | API record address, `.../v1/seattle/matters/<MatterId>`, not a public web page. The link for ID 1785 returned the same matter; the other links were not requested [S5] |
+| Retrieval outcome: run 1 (time, result) | 2026-12-01T03:40:03Z: success, 50 records, 50 unique IDs [S7] | 2026-12-01T03:40:07Z: success, 50 records, 50 unique IDs [S8] |
+| Retrieval outcome: run 2 (time, result) | 2026-12-01T03:40:05Z: success, 50 records, 50 unique IDs, same ID set as run 1 [S5, S7] | 2026-12-01T03:40:09Z: success, 50 records, 50 unique IDs, same ID set as run 1 [S5, S8] |
+| Failures | Earlier run: stopped before retrieval, `terms_link_not_found`. Successful run: the deliberate timeout was handled [S9]. See "Failures" | Earlier run: stopped before retrieval, `terms_link_not_found`. Successful run: no failure recorded; the timeout case was not made for this city [S5]. See "Failures" |
+| Sources (address, fetch time, sha256) | [S1], [S2], [S3] | [S1], [S2], [S4] |
+
+## Access terms
+
+**Status: no terms of use found.**
+
+- The run found no link mentioning "term" on the saved Help page: `terms_links_found` is empty [S1, S5].
+- `run_report.json` records `terms_status` "no terms of use found" and `terms_evidence` "PM planner read read_legistar_terms.md sha256 d5cb08eeedfe38593a5fc1f06bc8156ae28a06ea65f6e6c994ac7bda5597c811" [S5]. That read is `read_legistar_terms.md`, sha256 `d5cb08eeedfe38593a5fc1f06bc8156ae28a06ea65f6e6c994ac7bda5597c811`. It is kept outside this repository and was not opened when this table was filled. The script holds this text as a constant: it records it whenever its link search finds nothing.
+- When this table was filled, the saved Help page showed a list of API operations with short descriptions, one introductory sentence and no terms text [S1]. The usage-notes page states no terms of use [S2]. The two city site pages were searched for terms, privacy, legal, licence and copyright wording, not read in full; the search showed no terms of use [S3, S4].
+- **"No terms found" is not permission.** It does not show that retrieval, reuse or redistribution is allowed. Permission to reuse or redistribute is not found in the sources read.
+- The usage-notes page has the footer "© 2026 - Granicus" [S2]. The sources read do not say what it covers.
+
+## Usage notes
+
+From the API's Examples page [S2], saved in place of a terms page. It states these for the API in general, not for one city.
+
+| Subject | What the page says |
+|---|---|
+| Size of a reply | "queries replies are limited to 1000 responses". It suggests paging with `$top` and `$skip` |
+| Tokens | "Some clients require use of an API Token". For an unauthorized reply to a read operation, it refers the reader to that client for its token policy |
+| What reading returns | Items "marked as public and available for view on InSite" |
+| Load | It says that limiting queries by paging and filtering reduces server load and response time. It gives no number of requests per period |
+| Paging stability | For "an especially busy site", it says ordering by item IDs and paging with a greater-than filter "may be more stable" |
+
+## Selection rule
+
+The run took the first 50 matters with `MatterId` above 0 in ascending `MatterId` order. For each city, both retrievals gave the same 50 IDs [S5, and the `ids.txt` files]. The two retrievals were seconds apart, so they do not show that the set stays the same over a longer time. That it stays the same when new matters are published rests on an assumption not verified by the sources read: new matters get higher IDs. Each retrieval needed one request, so paging past the first page was not exercised. The script pages with `$skip`, not with the greater-than filter that the Examples page mentions.
+
+## Failures
+
+| Run (stamp) | Step | Result |
+|---|---|---|
+| `20261201T000118Z` | `page:terms` | `terms_link_not_found`: the Help page had no terms link, and the script of that time (sha256 `298769c09ad05af1cc8f31ea9d4e4531b7a163fc32d88e488d57fe9b85338c74`) stopped before retrieval. The probe had chosen Madison and Seattle. Retrieval and the failure case were not run [R1] |
+| `20261201T033943Z` | failure case, Madison | A request made on purpose with a 0.001 second timeout and no retry. It timed out and was reported as `timeout`, outcome `handled` [S9]. It shows handling of a client-side timeout only |
+
+A token refusal (HTTP 401 or 403) on a matters request did not occur in these runs. The offline tests use made-up responses and show nothing about the real service.
+
+## Held records
+
+For each retrieval, `matters.jsonl` (municipality, source ID, source link and retrieval time) is held on disk and not committed. Each `run_summary.json` gives its sha256. The source IDs are committed in `ids.txt`.
+
+## Sources
+
+Pages are third-party text. The whole pages are kept outside this repository. Their entries are in `docs/data/L323_sources/20261201T033943Z/sources.json` (sha256 `99079ff712abbea2e13b79c3650aae79e628a32230f82bfcfe8acefdb3f5ec92`). All answered HTTP 200.
+
+| Key | Address | Fetch time (UTC) | sha256 |
+|---|---|---|---|
+| S1 | `https://webapi.legistar.com/Help` (`help.page`) | 2026-12-01T03:39:57Z | `9f2193296fc70184f30822d0a021508bb64d8d428dc0d42d67c1484acb98df64` |
+| S2 | `https://webapi.legistar.com/Home/Examples` (`examples.page`) | 2026-12-01T03:39:58Z | `8a8b8b46f0ba5681835203a6bd6fb1601f943d0c3ed29901394e4dac22219109` |
+| S3 | `https://madison.legistar.com/`, which ended at `https://madison.legistar.com/Calendar.aspx` (`site_madison.page`) | 2026-12-01T03:39:59Z | `286575e1f2e455974f482e038984b694aac0e8468498bafafcaf80d43defdd96` |
+| S4 | `https://seattle.legistar.com/` (`site_seattle.page`) | 2026-12-01T03:40:02Z | `e00e216366c292c6087a2f0c586b82c69f7310c447b5dc3356f57224eea1d381` |
+
+Run records, under `docs/data/`:
+
+| Key | File |
+|---|---|
+| S5 | `L323_run/20261201T033943Z/run_report.json`, sha256 `092d1650d86007663398c3d5bbe994f733c5c24663afa804c5348bd93165b7a3` |
+| S6 | `L323_run/20261201T033943Z/probe.json`, sha256 `2fc9d9c1d7822ad6743c2692842ebcfbed89495f5bdb0e202be80cc91fe420b3` |
+| S7 | `L323_run/20261201T033943Z/madison/run1/run_summary.json` and `madison/run2/run_summary.json` |
+| S8 | `L323_run/20261201T033943Z/seattle/run1/run_summary.json` and `seattle/run2/run_summary.json` |
+| S9 | `L323_run/20261201T033943Z/fail_timeout/run_summary.json` |
+| R1 | `L323_run/20261201T000118Z/run_report.json`, sha256 `da4bae7929ea223a87332ef4cc2fed0d3b680c698d86a650f8df499274543a58` |
+| R2 | `L323_run/20261201T000118Z/probe.json` |
