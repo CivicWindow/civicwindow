@@ -81,9 +81,7 @@ def model_filter(records: list[dict], filter_: object) -> list[str]:
     """
     name = filter_.get("jurisdiction_name") if isinstance(filter_, dict) else None
     return [
-        r["source_id"]
-        for r in records
-        if name is None or r["municipality"] == name
+        r["source_id"] for r in records if name is None or r["municipality"] == name
     ]
 
 
