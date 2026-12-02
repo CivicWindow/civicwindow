@@ -1,0 +1,105 @@
+package org.civicwindow.data.localstorage
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+
+// DRAFT (L329 Phase A). Written, never compiled.
+//
+// deleteAll() is the one call that deletes everything the app keeps. It runs one
+// `DELETE FROM <table>` query per entity, in one transaction, children first. The offline check
+// reads these `@Query("DELETE FROM ...")` lines as text and fails when the set of tables here
+// differs from the set of entities: a table added later without a delete line is caught.
+
+@Dao
+abstract class LocalStorageDao {
+    @Insert
+    abstract suspend fun insertJurisdiction(row: JurisdictionEntity): Long
+
+    @Query("SELECT * FROM jurisdiction WHERE name = :name LIMIT 1")
+    abstract suspend fun findJurisdictionByName(name: String): JurisdictionEntity?
+
+    @Query("SELECT * FROM jurisdiction ORDER BY name")
+    abstract suspend fun listJurisdictions(): List<JurisdictionEntity>
+
+    @Insert
+    abstract suspend fun insertInterest(row: InterestProfileEntity): Long
+
+    @Query("SELECT * FROM interest_profile ORDER BY id")
+    abstract suspend fun listInterests(): List<InterestProfileEntity>
+
+    @Insert
+    abstract suspend fun insertSourceArtifact(row: SourceArtifactEntity): Long
+
+    @Query("SELECT * FROM source_artifact ORDER BY id")
+    abstract suspend fun listSourceArtifacts(): List<SourceArtifactEntity>
+
+    @Insert
+    abstract suspend fun insertAgendaItem(row: AgendaItemEntity): Long
+
+    @Query("SELECT * FROM agenda_item ORDER BY id")
+    abstract suspend fun listAgendaItems(): List<AgendaItemEntity>
+
+    @Query("DELETE FROM agenda_item")
+    abstract suspend fun deleteAgendaItems()
+
+    @Query("DELETE FROM source_artifact")
+    abstract suspend fun deleteSourceArtifacts()
+
+    @Query("DELETE FROM interest_profile")
+    abstract suspend fun deleteInterestProfiles()
+
+    @Query("DELETE FROM jurisdiction")
+    abstract suspend fun deleteJurisdictions()
+
+    /**
+     * Finds the jurisdiction by name or creates it, in one transaction. The unique index on
+     * `jurisdiction.name` (Entities.kt) backs the "same name changes nothing" rule.
+     */
+    @Transaction
+    open suspend fun storeJurisdictionRow(name: String, kind: String?): Long {
+        val existing = findJurisdictionByName(name)
+        if (existing != null) {
+            return existing.id
+        }
+        return insertJurisdiction(JurisdictionEntity(name = name, kind = kind))
+    }
+
+    /**
+     * Stores one record in one transaction: the jurisdiction (found or created), the artifact row,
+     * and the agenda item when any item field is present. All rows are written or none is.
+     */
+    @Transaction
+    open suspend fun storeRecordRows(record: StoredRecord) {
+        val jurisdictionId = storeJurisdictionRow(record.municipality, record.jurisdictionKind)
+        val artifactId = insertSourceArtifact(
+            SourceArtifactEntity(
+                jurisdictionId = jurisdictionId,
+                sourceId = record.sourceId,
+                sourceUrl = record.sourceLink,
+                retrievedAt = record.retrievedAt,
+                contentHash = record.contentHash,
+            ),
+        )
+        val hasItem = record.itemIdentifier != null || record.title != null || record.text != null
+        if (hasItem) {
+            insertAgendaItem(
+                AgendaItemEntity(
+                    sourceArtifactId = artifactId,
+                    itemIdentifier = record.itemIdentifier,
+                    title = record.title,
+                    text = record.text,
+                ),
+            )
+        }
+    }
+
+    @Transaction
+    open suspend fun deleteAll() {
+        deleteAgendaItems()
+        deleteSourceArtifacts()
+        deleteInterestProfiles()
+        deleteJurisdictions()
+    }
+}

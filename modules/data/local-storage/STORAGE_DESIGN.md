@@ -1,0 +1,135 @@
+# local-storage: storage design (L329, Phase A draft)
+
+**Status:** draft. The Kotlin sources are written and have never been compiled; nothing here has been run. The module is not registered in the build (see BL-PRJ-009). **Owner:** Data Integration/Platform lead.
+
+**Reading the sources.** "SDD line n" is `docs/design/SOFTWARE_DESIGN_DOCUMENT.md`. "L327 v0.1" is the civic record schema `schemas/civic_record/civic_record.schema.json`. **[P]** marks a proposal made for this draft: the SDD says the identifiers, keys, column types and relations are not settled (SDD lines 796 and 802), so each one is for the Android/Product and AI/ML leads to review.
+
+## Purpose
+
+Records and a user's choices must live on the device, and the user must be able to delete all of it (row L329). This module defines the first four local tables, an interface to store and read them, and one call that deletes everything the app keeps. There is no CivicWindow server (SDD line 794).
+
+## Requirements
+
+| need | source |
+|---|---|
+| Store and read jurisdictions, interests and records | row L329 |
+| One call that deletes everything the app keeps | row L329 |
+| Records carry the official link and the source ID | row L327; L327 v0.1 |
+| Work offline, on the device, in Room / SQLite | SDD line 794 |
+| The first four tables: `jurisdiction`, `interest_profile`, `source_artifact`, `agenda_item` | ruling OI-4 |
+| Room schema version 1 with an exported schema, no migration code | ruling OI-5 |
+| The module lands unregistered, uncompiled | rulings OI-2 and OI-3 |
+
+Constraints: Room 2.8.5 is the baseline and Room 3.0 is not proposed (ADR-0001 lines 52 and 56). Room is not in the version catalog yet (ADR-0009 line 67).
+
+## Inputs and outputs
+
+- **Inputs:** a `Jurisdiction` (name, optional kind), an `Interest` (kind, text) and a `StoredRecord` (the L327 v0.1 fields that have a column, below).
+- **Outputs:** the same objects read back, in the order of their row identifiers (jurisdictions by name).
+- **The caller maps** a connector's civic record to a `StoredRecord`. This module does not parse connector output.
+
+## Contract versions
+
+L327 civic record **v0.1**. L327's Phase A drafts are now **audited** (A-010 and A-010a). The schema this design reads is `schemas/civic_record/civic_record.schema.json`, sha256 `5d88f948bf8b27bfca39762801f384037f846c2c4a35c60b33023f970fdd32bd`. A change to L327 after its audit means a revision of this design and of `column_map.json`.
+
+## The tables
+
+| table | columns | source |
+|---|---|---|
+| `jurisdiction` | `id` (Long, key, [P]); `name` (L327 `municipality`); `kind` (L327 `jurisdiction_kind`, optional) | SDD line 812; `kind` is a proposal there. A unique index on `name` is [P] |
+| `interest_profile` | `id` ([P]); `interest_kind`; `interest_text` | SDD line 823. User data stored only on the device; not a connector field |
+| `source_artifact` | `id` ([P]); `jurisdiction_id` (foreign key, [P]); `source_id` (L327, required); `source_url` (L327 `source_link`, required); `retrieved_at` (L327, required); `content_hash` (L327, optional) | SDD line 816 (source URL, content hash); SDD line 815 (retrieved at); L327 v0.1 |
+| `agenda_item` | `id` ([P]); `source_artifact_id` (foreign key); `item_identifier`, `title`, `text` (L327, all optional) | SDD line 819; the link to the artifact as evidence, SDD line 828 |
+
+Column types are [P]: text for strings and for the two time and hash fields (the L327 patterns fix their text forms), a 64-bit integer for row identifiers. **No column holds model output or a match result**; those tables are outside the first four (SDD lines 822 to 825).
+
+### The L327 mapping
+
+| L327 v0.1 property | required | column |
+|---|---|---|
+| `municipality` | yes | `jurisdiction.name` |
+| `source_id` | yes | `source_artifact.source_id` |
+| `source_link` | yes | `source_artifact.source_url` |
+| `retrieved_at` | yes | `source_artifact.retrieved_at` |
+| `content_hash` | no | `source_artifact.content_hash` |
+| `jurisdiction_kind` | no | `jurisdiction.kind` |
+| `item_identifier`, `title`, `text` | no | `agenda_item.item_identifier`, `title`, `text` |
+| `official_page_link` | no | **none:** the SDD names no such column and L327 leaves it open for L328 (ruling OI-4) |
+| `body_name` | no | **none:** it belongs to `government_body` (SDD line 813), a later table |
+| `meeting_date` | no | **none:** it belongs to `meeting` (SDD line 818), a later table |
+
+`StoredRecord` has no field for the three unmapped properties, so a value cannot be handed over and then lost without notice. When those tables arrive, the schema grows at the next Room version and this design is revised. `column_map.json` is the machine-readable form of this section.
+
+## The interface
+
+`LocalStorage` (suspend functions): `storeJurisdiction`, `listJurisdictions`, `storeInterest`, `listInterests`, `storeRecord`, `listRecords`, and **one** `deleteAll`.
+
+- **A record** is one `source_artifact` row, plus one `agenda_item` row when any of `item_identifier`, `title` or `text` is present. The record's jurisdiction is found by name or created. **`storeRecord` is one transaction** (`LocalStorageDao.storeRecordRows`): the jurisdiction, the artifact row and the item row are all written or none is, and the find-or-create of the jurisdiction runs inside that transaction, so two stores cannot both create the same name. `storeJurisdiction` uses the same path (`storeJurisdictionRow`). The unique index on `jurisdiction.name` backs the "same name changes nothing" rule.
+- **A jurisdiction selection** is a stored `jurisdiction` row. No column marks "selected"; the SDD names none (see Open questions).
+- **`deleteAll`** runs one `DELETE FROM <table>` query for each of the four tables in one transaction, children first (`agenda_item`, `source_artifact`, `interest_profile`, `jurisdiction`). **Rule:** every entity has a delete line. The offline check compares the two sets and fails when a table has none, so a table added later cannot be left out.
+
+## Versioning
+
+Room schema **version 1**, `exportSchema = true`, **no migration code** (ruling OI-5): version 1 has nothing to migrate from. The schema JSON and the folder it is written to are produced by a build and belong to BL-PRJ-009. A later table or column raises the version and needs a migration; that is a new ticket.
+
+## Failure behavior
+
+- Storing a record whose jurisdiction does not exist creates it. Storing an existing jurisdiction name again changes nothing.
+- Foreign keys are enforced by Room; deleting a jurisdiction deletes its artifacts, and an artifact's items, by cascade. `deleteAll` does not depend on the cascade: it deletes each table itself.
+- A database error is thrown to the caller unchanged; this module does not retry or hide it.
+- **A repeated store adds another row (version 1).** A second `storeRecord` of the same `source_id`, with the same or a different `content_hash`, adds another `source_artifact` row (and item row), and nothing removes the old one. There is no `artifact_version` table and no uniqueness on `source_id` in version 1. Versioning when the hash changes (SDD line 808) is L338's (the conductor's ruling).
+- **`listRecords` reads everything into memory.** It loads all jurisdictions, artifacts and items and joins them in Kotlin. That is a known version 1 limit for L332 and L334: a large local database will need a paged or query-side read, which is a later change.
+- **`listRecords` skips an artifact whose jurisdiction row is missing.** It looks each artifact's jurisdiction up by identifier and leaves the artifact out when none is found, without an error. The foreign key and the cascade should keep this from happening; the skip is a guard, not a feature.
+- **A repeated `storeInterest` adds another row (version 1).** Nothing makes an interest unique, so storing the same kind and text twice gives two rows.
+- **A jurisdiction's kind is the first one stored.** `storeJurisdiction` and `storeRecordRows` find the jurisdiction by name and create it with the kind given at that time. A later record whose `jurisdictionKind` differs does not change the stored kind in version 1.
+
+## Dependencies
+
+AndroidX Room 2.8.5 (the baseline, not yet in the catalog); for the instrumented test, a Room testing artifact, AndroidX test, JUnit 4 and coroutines. **None is declared here.** Declaring them is BL-PRJ-009.
+
+## Checks and evidence
+
+| what | how | status |
+|---|---|---|
+| The column map agrees with the L327 schema; every required property has a column or a reason | `check_local_storage_spec.py`, offline | Phase B, in the clone |
+| Every table in the map has an `@Entity`; every mapped column is in its entity as text | the same check | Phase B |
+| `deleteAll` names every entity table | the same check | Phase B |
+| The database declares version 1 and `exportSchema = true` | the same check | Phase B |
+
+**What a pass shows:** that the map, the L327 schema and the Kotlin text agree. **What it does not show:** that the Kotlin compiles, that Room accepts it, or that anything stores and reads back.
+
+## What is tested and what isn't
+
+**Not run by any seat** (they need Room on a device, or a build with a Gradle form that no seat has): the compile; Room's annotation processing; the instrumented tests in `src/androidTest` (written, never compiled, never run); the schema JSON. Against the row's "Done when":
+
+| row's criterion | state |
+|---|---|
+| Records, a jurisdiction selection and an interest can be stored and read back (R-1) | **NOT RUNNABLE** |
+| Delete-all leaves every table empty (R-2) | **NOT RUNNABLE** (the offline check shows only that `deleteAll` names every table) |
+| Tests create the database, store and read each item (R-3) | **NOT RUNNABLE** (the tests are written, never compiled, never run) |
+| A migration test opens a version 1 file (R-4) | **NOT RUNNABLE** (no migration code, no version 1 file) |
+| The schema JSON is committed (R-5) | **NOT PRODUCIBLE** (a build writes it) |
+
+The row's "Done when" is **not met** by anything in this module. A device run, by hand, on a physical device (`docs/testing/TEST_STRATEGY.md` lines 16 and 63), and the build follow-up are needed first.
+
+## Trade-offs
+
+| choice | gain | cost |
+|---|---|---|
+| Delete each table by its own query, not Room's clear-all call | the table list is plain text the offline check can read | a new table needs a new delete line; the check fails until it is added |
+| `StoredRecord` has only fields with a column | no value is dropped without notice | the caller must handle `official_page_link`, `body_name` and `meeting_date` itself until their tables exist |
+| Four tables, not fifteen (ruling OI-4) | a small first step | matches, versions and bodies need later tickets and migrations |
+| The Python check sits with the module (the first placement) | it can be run by the seat that owns the module | `TEST_STRATEGY.md` line 30 puts Python tests elsewhere; the code-owner review decides |
+
+## Open questions
+
+These are proposals for review, not decisions.
+
+1. **Jurisdiction selection:** a stored `jurisdiction` row, with no "selected" column (accepted by the conductor, [P]); the SDD names none.
+2. **Duplicates:** for version 1 a repeated store adds another artifact row; versioning is L338's (the conductor's ruling).
+3. **Identifiers and types:** row keys are 64-bit integers, and the foreign keys and column types are proposals; **unsettled** (SDD line 802), accepted for version 1 by the conductor.
+4. **The test folder** `src/androidTest/kotlin` is the planner's guess from `TEST_STRATEGY.md` line 28; kept ([P]).
+
+## What to revisit as the system grows
+
+The remaining eleven SDD tables; a migration path from version 1; the full-text and vector indexes (SDD line 804); the delete-all rule when an index table is added; and the module manifest, which is **defined in the build follow-up (BL-PRJ-009)**.
