@@ -24,7 +24,7 @@ class LocalStorageTest {
     fun createDatabase() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).build()
-        storage = RoomLocalStorage(database.dao())
+        storage = RoomLocalStorage(database.dao(), database.filterDao())
     }
 
     @After

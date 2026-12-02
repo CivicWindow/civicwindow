@@ -1,8 +1,17 @@
 package org.civicwindow.data.localstorage
 
-// DRAFT (L329 Phase A). Written, never compiled. No migration code (version 1).
+// DRAFT (L340 Phase A, part J). Written, never compiled. No migration code (version 1).
+//
+// Whole-file draft of L329's RoomLocalStorage.kt after fix round 1 (L329 draft sha256 0d9aeac2...)
+// with two additions: the FilterDao constructor parameter and filterRecords(filter).
+// NOTE: the constructor now takes two parameters, so L329's LocalStorageTest.kt, which built
+// RoomLocalStorage(database.dao()), is replaced by L340's whole-file LocalStorageTest.kt, which
+// builds RoomLocalStorage(database.dao(), database.filterDao()). See FILTERS_DESIGN.md.
 
-class RoomLocalStorage(private val dao: LocalStorageDao) : LocalStorage {
+class RoomLocalStorage(
+    private val dao: LocalStorageDao,
+    private val filterDao: FilterDao,
+) : LocalStorage {
 
     override suspend fun storeJurisdiction(jurisdiction: Jurisdiction) {
         dao.storeJurisdictionRow(jurisdiction.name, jurisdiction.kind)
@@ -39,6 +48,21 @@ class RoomLocalStorage(private val dao: LocalStorageDao) : LocalStorage {
         }
         return records
     }
+
+    override suspend fun filterRecords(filter: RecordFilter): List<StoredRecord> =
+        filterDao.filterByJurisdiction(filter.jurisdictionName).map { row ->
+            StoredRecord(
+                municipality = row.municipality,
+                sourceId = row.sourceId,
+                sourceLink = row.sourceLink,
+                retrievedAt = row.retrievedAt,
+                contentHash = row.contentHash,
+                jurisdictionKind = row.jurisdictionKind,
+                itemIdentifier = row.itemIdentifier,
+                title = row.title,
+                text = row.text,
+            )
+        }
 
     override suspend fun deleteAll() {
         dao.deleteAll()
