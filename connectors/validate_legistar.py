@@ -191,19 +191,28 @@ def is_retryable(error):
 class Fetcher:
     """Send requests one at a time, with a pause and a bounded retry."""
 
-    def __init__(self, transport, sleep):
-        """Take the transport and the sleep function."""
+    def __init__(self, transport, sleep, clock):
+        """Take the transport, the sleep function and the clock.
+
+        ``last_sent_at`` is the clock's reading just before the first attempt
+        of the latest request, after that attempt's pause. A retry leaves it.
+        """
         self._transport = transport
         self._sleep = sleep
+        self._clock = clock
         self._started = False
+        self.last_sent_at = None
 
     def fetch(self, url, timeout=TIMEOUT_SECONDS, retries=MAX_RETRIES):
         """Return a status 200 response or raise FetchError."""
         attempt = 0
+        self.last_sent_at = None
         while True:
             if self._started:
                 self._sleep(PAUSE_SECONDS)
             self._started = True
+            if attempt == 0:
+                self.last_sent_at = self._clock()
             try:
                 response = self._transport(url, timeout)
                 if response.status != 200:
@@ -257,7 +266,7 @@ def selection_url(client, top, skip):
     return f"{API_ROOT}/{client}/{MATTERS_RESOURCE}?{query}"
 
 
-def probe_candidates(fetcher, clock):
+def probe_candidates(fetcher):
     """Probe every candidate in order and return one entry for each."""
     entries = []
     for order, (client, municipality) in enumerate(CANDIDATES, 1):
@@ -267,7 +276,7 @@ def probe_candidates(fetcher, clock):
             "client": client,
             "municipality": municipality,
             "url": url,
-            "time": iso_time(clock()),
+            "time": None,
             "status": None,
             "record_count": None,
             "failure_class": None,
@@ -288,6 +297,7 @@ def probe_candidates(fetcher, clock):
         except FetchError as error:
             entry["status"] = error.status or entry["status"]
             entry["failure_class"] = error.failure_class
+        entry["time"] = iso_time(fetcher.last_sent_at)
         entries.append(entry)
     return entries
 
@@ -311,8 +321,13 @@ def retrieve_matters(fetcher, client, municipality, clock, count=MATTER_COUNT):
         while len(records) < count:
             wanted = count - len(records)
             url = selection_url(client, wanted, len(records))
-            requests.append({"url": url, "time": iso_time(clock())})
-            page = parse_json(fetcher.fetch(url).body)
+            request = {"url": url, "time": None}
+            requests.append(request)
+            try:
+                response = fetcher.fetch(url)
+            finally:
+                request["time"] = iso_time(fetcher.last_sent_at)
+            page = parse_json(response.body)
             retrieved_at = iso_time(clock())
             if not isinstance(page, list) or len(page) > wanted:
                 raise FetchError("unexpected_shape", 200)
@@ -446,7 +461,7 @@ class Run:
         self.pages_folder = pages_dir / stamp / "pages"
         self.stamp = stamp
         self.clock = clock
-        self.fetcher = Fetcher(transport, sleep)
+        self.fetcher = Fetcher(transport, sleep, clock)
         self.sources = []
         self.report = {
             "script_sha256": sha256_hex(Path(__file__).read_bytes()),
@@ -506,7 +521,7 @@ class Run:
 
     def probe(self):
         """Probe all candidates and choose the two cities."""
-        entries = probe_candidates(self.fetcher, self.clock)
+        entries = probe_candidates(self.fetcher)
         write_json(self.run_dir / "probe.json", entries)
         cities = choose_cities(entries)
         self.report["chosen_cities"] = [city["client"] for city in cities]
@@ -517,7 +532,6 @@ class Run:
 
     def save_page(self, url, name, city):
         """Save one source page byte for byte, or record why it was not."""
-        fetched_at = iso_time(self.clock())
         try:
             response = self.fetcher.fetch(url)
             if not response.body:
@@ -525,6 +539,7 @@ class Run:
         except FetchError as error:
             self.fail(f"page:{name}", city, error.failure_class)
             return None
+        fetched_at = iso_time(self.fetcher.last_sent_at)
         file_name = f"{name}.page"
         write_bytes_new(self.pages_folder / file_name, response.body)
         self.sources.append(
@@ -641,7 +656,7 @@ class Run:
         url = selection_url(client, MATTER_COUNT, 0)
         summary = {
             "client": client,
-            "requests": [{"url": url, "time": iso_time(self.clock())}],
+            "requests": [{"url": url, "time": None}],
             "timeout_seconds": FAILURE_TIMEOUT_SECONDS,
             "outcome": "not_shown",
             "failure_class": None,
@@ -652,6 +667,7 @@ class Run:
             summary["failure_class"] = error.failure_class
             if error.failure_class == "timeout":
                 summary["outcome"] = "handled"
+        summary["requests"][0]["time"] = iso_time(self.fetcher.last_sent_at)
         write_json(self.run_dir / "fail_timeout" / "run_summary.json", summary)
         if summary["outcome"] == "handled":
             self.report["steps"]["failure_case"] = "success"

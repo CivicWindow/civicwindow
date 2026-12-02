@@ -26,6 +26,8 @@ The sources read do not say why a candidate answered 500 or 403, and no token ne
 
 Washington, DC, Miami and Houston are not candidates and are never requested.
 
+**Note on recorded times (audit finding F-1 of A-003).** In this run's records, the times in `probe.json` (`time`), in each `run_summary.json` (request `time`) and in `sources.json` (`fetched_at`) were read before the request's pause. For every request after the first they run early by at least 1 second, and by more after a retry. `retrieved_at` in the held `matters.jsonl` files was read after the reply and is right. The script was later changed (ticket L358) to record the time the request is sent, after the pause, and for a retried request the first attempt's time. L323's runs were not repeated, so these committed records keep the early times.
+
 ## Chosen municipalities
 
 | Column | First municipality | Second municipality |
