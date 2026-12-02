@@ -622,3 +622,192 @@ def test_redirect_to_http_is_refused():
         handler.redirect_request(
             None, None, 302, "moved", {}, "http://example.invalid/"
         )
+
+
+class Timeline:
+    """One shared time for a fake clock, a fake sleep and a fake transport."""
+
+    def __init__(self):
+        """Start at a fixed time."""
+        self.moment = datetime(2030, 1, 1, tzinfo=timezone.utc)
+
+    def clock(self):
+        """Return the time without moving it."""
+        return self.moment
+
+    def sleep(self, seconds):
+        """Move the time by the pause."""
+        self.moment += timedelta(seconds=seconds)
+
+
+REPLY_SECONDS = 2
+
+
+class TimedSource(FakeSource):
+    """A substitute transport that notes the shared time at each request."""
+
+    def __init__(self, timeline):
+        """Take the shared timeline."""
+        super().__init__()
+        self.timeline = timeline
+        self.reply_seconds = REPLY_SECONDS
+        self.sent = []
+
+    def sleep(self, seconds):
+        """Record the pause and move the shared time."""
+        super().sleep(seconds)
+        self.timeline.sleep(seconds)
+
+    def __call__(self, url, timeout):
+        """Note the send time, serve the request, and let a reply take time."""
+        self.sent.append((url, iso(self.timeline.moment)))
+        try:
+            return super().__call__(url, timeout)
+        finally:
+            self.timeline.moment += timedelta(seconds=self.reply_seconds)
+
+
+def iso(moment):
+    """Format a time as the script does."""
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_time(text):
+    """Read a time the script wrote."""
+    return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ")
+
+
+def timed_run(tmp_path, source, timeline):
+    """Run the script on the shared timeline and return its output folders."""
+    clone = tmp_path / "clone"
+    clone.mkdir(exist_ok=True)
+    script.run(tmp_path / "pages", clone, source, source.sleep, timeline.clock)
+    run_dir = next((clone / "docs" / "data" / "L323_run").iterdir())
+    sources_dir = next((clone / "docs" / "data" / "L323_sources").iterdir())
+    return run_dir, sources_dir
+
+
+def recorded_requests(run_dir, sources_dir):
+    """List every recorded request as (url, time), in the order of the run."""
+    found = [(row["url"], row["time"]) for row in read_json(run_dir / "probe.json")]
+    for page in read_json(sources_dir / "sources.json"):
+        found.append((page["requested_url"], page["fetched_at"]))
+    for client in ("madison", "seattle"):
+        for name in ("run1", "run2"):
+            summary = read_json(run_dir / client / name / "run_summary.json")
+            found += [(row["url"], row["time"]) for row in summary["requests"]]
+    summary = read_json(run_dir / "fail_timeout" / "run_summary.json")
+    found += [(row["url"], row["time"]) for row in summary["requests"]]
+    return found
+
+
+def test_recorded_request_times_are_the_send_times(tmp_path):
+    """Each recorded request time is the time the request went out."""
+    timeline = Timeline()
+    source = TimedSource(timeline)
+    run_dir, sources_dir = timed_run(tmp_path, source, timeline)
+    position = 0
+    for url, recorded in recorded_requests(run_dir, sources_dir):
+        while source.sent[position][0] != url:
+            position += 1
+        assert recorded == source.sent[position][1], url
+        position += 1
+
+
+def test_recorded_times_are_a_pause_apart(tmp_path):
+    """Consecutive probe requests are recorded at least one pause apart."""
+    timeline = Timeline()
+    source = TimedSource(timeline)
+    source.reply_seconds = 0
+    run_dir, _ = timed_run(tmp_path, source, timeline)
+    rows = read_json(run_dir / "probe.json")
+    for earlier, later in zip(rows, rows[1:]):
+        gap = parse_time(later["time"]) - parse_time(earlier["time"])
+        assert gap >= timedelta(seconds=script.PAUSE_SECONDS)
+
+
+def test_a_retried_request_is_recorded_at_its_first_send_time(tmp_path):
+    """A request that fails once is recorded at its first attempt."""
+    timeline = Timeline()
+    source = TimedSource(timeline)
+    attempts = []
+
+    def fail_first_seattle_probe(url, timeout):
+        if "/seattle/bodies" in url:
+            attempts.append(iso(timeline.moment))
+            if len(attempts) == 1:
+                raise script.FetchError("timeout")
+        return None
+
+    source.override = fail_first_seattle_probe
+    run_dir, _ = timed_run(tmp_path, source, timeline)
+    row = read_json(run_dir / "probe.json")[1]
+    assert row["client"] == "seattle"
+    assert len(attempts) == 2
+    assert attempts[0] != attempts[1]
+    assert row["time"] == attempts[0]
+
+
+def test_retrieved_at_is_read_after_the_reply(tmp_path):
+    """The held record time is taken after the reply, not at the send."""
+    timeline = Timeline()
+    source = TimedSource(timeline)
+    run_dir, _ = timed_run(tmp_path, source, timeline)
+    summary = read_json(run_dir / "madison" / "run1" / "run_summary.json")
+    sent = parse_time(summary["requests"][0]["time"])
+    lines = (run_dir / "madison" / "run1" / "matters.jsonl").read_text("utf-8")
+    retrieved = parse_time(json.loads(lines.splitlines()[0])["retrieved_at"])
+    assert retrieved - sent == timedelta(seconds=REPLY_SECONDS)
+
+
+def test_a_failed_matters_request_is_recorded_at_its_send_time():
+    """A matters request that raises still gets its send time."""
+    timeline = Timeline()
+    sent = []
+
+    def transport(url, timeout):
+        sent.append(iso(timeline.moment))
+        if "/matters" in url:
+            raise script.FetchError("http_404", 404)
+        return script.Response(200, url, b"[]")
+
+    fetcher = script.Fetcher(transport, timeline.sleep, timeline.clock)
+    fetcher.fetch(script.HELP_URL)
+    records, requests, failure = script.retrieve_matters(
+        fetcher, "madison", "Madison", timeline.clock
+    )
+    assert records == []
+    assert failure == "http_404"
+    assert len(sent) == 2
+    assert requests[0]["time"] == sent[1]
+    assert sent[1] != sent[0]
+
+
+def test_a_failed_probe_row_is_recorded_at_its_first_send_time(tmp_path):
+    """A probe row that fails still carries its first attempt's send time."""
+    timeline = Timeline()
+    source = TimedSource(timeline)
+    source.probe_errors = {"seattle": script.FetchError("http_403", 403)}
+    run_dir, _ = timed_run(tmp_path, source, timeline)
+    row = read_json(run_dir / "probe.json")[1]
+    sent = [when for url, when in source.sent if "/seattle/bodies" in url]
+    assert row["client"] == "seattle"
+    assert row["failure_class"] == "http_403"
+    assert sent == [row["time"]]
+
+
+def test_an_error_before_the_first_clock_reading_is_not_masked():
+    """A sleep that raises leaves no send time and hides no exception."""
+    timeline = Timeline()
+
+    def transport(url, timeout):
+        return script.Response(200, url, b"[]")
+
+    def broken_sleep(seconds):
+        raise RuntimeError("SYNTHETIC interrupt")
+
+    fetcher = script.Fetcher(transport, broken_sleep, timeline.clock)
+    fetcher.fetch(script.HELP_URL)
+    with pytest.raises(RuntimeError, match="SYNTHETIC interrupt"):
+        script.retrieve_matters(fetcher, "madison", "Madison", timeline.clock)
+    assert fetcher.last_sent_at is None
