@@ -297,7 +297,8 @@ def probe_candidates(fetcher):
         except FetchError as error:
             entry["status"] = error.status or entry["status"]
             entry["failure_class"] = error.failure_class
-        entry["time"] = iso_time(fetcher.last_sent_at)
+        if fetcher.last_sent_at is not None:
+            entry["time"] = iso_time(fetcher.last_sent_at)
         entries.append(entry)
     return entries
 
@@ -326,7 +327,8 @@ def retrieve_matters(fetcher, client, municipality, clock, count=MATTER_COUNT):
             try:
                 response = fetcher.fetch(url)
             finally:
-                request["time"] = iso_time(fetcher.last_sent_at)
+                if fetcher.last_sent_at is not None:
+                    request["time"] = iso_time(fetcher.last_sent_at)
             page = parse_json(response.body)
             retrieved_at = iso_time(clock())
             if not isinstance(page, list) or len(page) > wanted:
@@ -667,7 +669,8 @@ class Run:
             summary["failure_class"] = error.failure_class
             if error.failure_class == "timeout":
                 summary["outcome"] = "handled"
-        summary["requests"][0]["time"] = iso_time(self.fetcher.last_sent_at)
+        if self.fetcher.last_sent_at is not None:
+            summary["requests"][0]["time"] = iso_time(self.fetcher.last_sent_at)
         write_json(self.run_dir / "fail_timeout" / "run_summary.json", summary)
         if summary["outcome"] == "handled":
             self.report["steps"]["failure_case"] = "success"

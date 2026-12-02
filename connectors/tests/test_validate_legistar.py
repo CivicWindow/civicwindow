@@ -758,3 +758,56 @@ def test_retrieved_at_is_read_after_the_reply(tmp_path):
     lines = (run_dir / "madison" / "run1" / "matters.jsonl").read_text("utf-8")
     retrieved = parse_time(json.loads(lines.splitlines()[0])["retrieved_at"])
     assert retrieved - sent == timedelta(seconds=REPLY_SECONDS)
+
+
+def test_a_failed_matters_request_is_recorded_at_its_send_time():
+    """A matters request that raises still gets its send time."""
+    timeline = Timeline()
+    sent = []
+
+    def transport(url, timeout):
+        sent.append(iso(timeline.moment))
+        if "/matters" in url:
+            raise script.FetchError("http_404", 404)
+        return script.Response(200, url, b"[]")
+
+    fetcher = script.Fetcher(transport, timeline.sleep, timeline.clock)
+    fetcher.fetch(script.HELP_URL)
+    records, requests, failure = script.retrieve_matters(
+        fetcher, "madison", "Madison", timeline.clock
+    )
+    assert records == []
+    assert failure == "http_404"
+    assert len(sent) == 2
+    assert requests[0]["time"] == sent[1]
+    assert sent[1] != sent[0]
+
+
+def test_a_failed_probe_row_is_recorded_at_its_first_send_time(tmp_path):
+    """A probe row that fails still carries its first attempt's send time."""
+    timeline = Timeline()
+    source = TimedSource(timeline)
+    source.probe_errors = {"seattle": script.FetchError("http_403", 403)}
+    run_dir, _ = timed_run(tmp_path, source, timeline)
+    row = read_json(run_dir / "probe.json")[1]
+    sent = [when for url, when in source.sent if "/seattle/bodies" in url]
+    assert row["client"] == "seattle"
+    assert row["failure_class"] == "http_403"
+    assert sent == [row["time"]]
+
+
+def test_an_error_before_the_first_clock_reading_is_not_masked():
+    """A sleep that raises leaves no send time and hides no exception."""
+    timeline = Timeline()
+
+    def transport(url, timeout):
+        return script.Response(200, url, b"[]")
+
+    def broken_sleep(seconds):
+        raise RuntimeError("SYNTHETIC interrupt")
+
+    fetcher = script.Fetcher(transport, broken_sleep, timeline.clock)
+    fetcher.fetch(script.HELP_URL)
+    with pytest.raises(RuntimeError, match="SYNTHETIC interrupt"):
+        script.retrieve_matters(fetcher, "madison", "Madison", timeline.clock)
+    assert fetcher.last_sent_at is None
