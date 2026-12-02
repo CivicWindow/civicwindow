@@ -1,0 +1,14 @@
+{
+  "municipality": "Synthetic Example Town (document source)",
+  "source_id": "SYNTH-2030-0007",
+  "source_link": "https://example.invalid/documents/synthetic-agenda-0007.pdf",
+  "retrieved_at": "2030-02-03T04:05:06Z",
+  "official_page_link": "https://example.invalid/meetings/synthetic-meeting-0007",
+  "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "jurisdiction_kind": "synthetic kind",
+  "body_name": "Synthetic Planning Board",
+  "meeting_date": "2030-02-01",
+  "item_identifier": "7.a",
+  "title": "SYNTHETIC item title, not a real agenda item",
+  "text": "SYNTHETIC text of an item. It was written for this example and copied from no source."
+}
