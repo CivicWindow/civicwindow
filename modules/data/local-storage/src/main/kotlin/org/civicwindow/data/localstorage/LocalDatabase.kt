@@ -3,11 +3,11 @@ package org.civicwindow.data.localstorage
 import androidx.room.Database
 import androidx.room.RoomDatabase
 
-// DRAFT (L329 Phase A). Written, never compiled.
+// DRAFT (L340 Phase A, part J). Written, never compiled.
 //
-// Room schema version 1 with an exported schema (ruling OI-5). There is no migration code:
-// version 1 has nothing to migrate from. The schema JSON is written by a build, and the folder it
-// goes to is a build setting; both belong to BL-PRJ-009, so nothing here sets that folder.
+// Whole-file draft of L329's LocalDatabase.kt (L329 draft sha256 2e2603a9...) with ONE addition:
+// the filterDao() accessor. No entity, no column and no version change: Room schema version 1
+// with exportSchema = true, no migration code.
 
 @Database(
     entities = [
@@ -21,6 +21,8 @@ import androidx.room.RoomDatabase
 )
 abstract class LocalDatabase : RoomDatabase() {
     abstract fun dao(): LocalStorageDao
+
+    abstract fun filterDao(): FilterDao
 
     companion object {
         const val SCHEMA_VERSION = 1

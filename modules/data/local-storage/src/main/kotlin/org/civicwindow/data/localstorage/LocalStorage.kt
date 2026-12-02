@@ -1,6 +1,9 @@
 package org.civicwindow.data.localstorage
 
-// DRAFT (L329 Phase A). Written, never compiled.
+// DRAFT (L340 Phase A, part J). Written, never compiled.
+//
+// Whole-file draft of L329's LocalStorage.kt (L329 draft sha256 cad71d08...) with ONE addition:
+// filterRecords(filter). Everything else is as in L329.
 //
 // The storage interface: store and read jurisdictions, interests and records, and one deleteAll
 // call that deletes everything the app keeps (row L329).
@@ -50,6 +53,12 @@ interface LocalStorage {
     suspend fun storeRecord(record: StoredRecord)
 
     suspend fun listRecords(): List<StoredRecord>
+
+    /**
+     * Returns the stored records that match [filter], in storage order. A filter that is not set does
+     * not constrain; no match is an empty list, not an error. Reads the local database only.
+     */
+    suspend fun filterRecords(filter: RecordFilter): List<StoredRecord>
 
     /** Deletes everything the app keeps: after it returns, every table is empty. */
     suspend fun deleteAll()

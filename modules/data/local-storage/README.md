@@ -1,6 +1,6 @@
 # local-storage
 
-**Owner:** Data Integration/Platform lead. **Status:** Sources written, never compiled; the module is not registered in the build; see BL-PRJ-009. See [STORAGE_DESIGN.md](STORAGE_DESIGN.md).
+**Owner:** Data Integration/Platform lead. **Status:** Sources written, never compiled; the module is not registered in the build; see BL-PRJ-009. See [STORAGE_DESIGN.md](STORAGE_DESIGN.md). The jurisdiction filter exists as written, never-compiled sources; see [FILTERS_DESIGN.md](FILTERS_DESIGN.md).
 
 **Purpose:** Stores downloaded records and local user data with migration and retrieval semantics.
 
