@@ -1,0 +1,30 @@
+{
+  "script_sha256": "298769c09ad05af1cc8f31ea9d4e4531b7a163fc32d88e488d57fe9b85338c74",
+  "python_version": "3.13.17",
+  "stamp": "20261201T000118Z",
+  "started_at": "2026-12-01T00:01:18Z",
+  "ended_at": "2026-12-01T00:01:38Z",
+  "outcome": "failure",
+  "selection_rule": "filter 'MatterId gt 0', order 'MatterId asc', first N records by paging",
+  "link_kind": "API record address",
+  "chosen_cities": [
+    "madison",
+    "seattle"
+  ],
+  "steps": {
+    "pages_dir": "success",
+    "probe": "success",
+    "pages": "failure",
+    "retrieval": "not_run",
+    "failure_case": "not_run"
+  },
+  "terms_links_found": [],
+  "cities": {},
+  "failures": [
+    {
+      "step": "page:terms",
+      "city": null,
+      "failure_class": "terms_link_not_found"
+    }
+  ]
+}
