@@ -7,6 +7,7 @@
 #
 # The Python checks: the lock file is current, Ruff passes on the ML folder and the scripts
 # folder, and pytest passes. Everything is checked again at the first CI run.
+# The Data role's connectors and modules/data folders are checked by the steps named for the Data role.
 # open: the input names of the actions, the runner image name and the uv option names follow
 # their documentation as understood at writing; they are confirmed at the first CI run.
 
@@ -61,9 +62,18 @@ jobs:
       - name: Ruff format check
         run: uv run ruff format --check . ../scripts
 
+      - name: Ruff check of the Data role
+        run: uv run ruff check ../connectors ../modules/data
+
+      - name: Ruff format check of the Data role
+        run: uv run ruff format --check ../connectors ../modules/data
+
       # Measured and reported; there is no coverage threshold.
       - name: Tests of the ML folder, with coverage
         run: uv run pytest --cov --cov-branch --cov-report=term-missing
 
       - name: Tests of the validation scripts
         run: uv run pytest ../scripts/validation/tests
+
+      - name: Tests of the Data role
+        run: uv run pytest ../connectors ../modules/data
