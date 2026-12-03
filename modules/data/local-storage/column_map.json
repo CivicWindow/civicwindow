@@ -1,0 +1,53 @@
+{
+  "map_version": 1,
+  "l327_schema_version": "v0.1",
+  "note": "Column map for the L329 local database (Room schema version 1). Each column is mapped to the L327 civic_record schema property it holds, or to null with a reason. Identifiers, keys, column types and foreign keys are proposals: SDD line 802 marks them unsettled. Draft, never compiled.",
+  "tables": [
+    {
+      "table": "jurisdiction",
+      "sdd": "SDD line 812",
+      "columns": [
+        {"column": "id", "kotlin_type": "Long", "schema_property": null, "reason": "row identifier, a proposal (SDD line 802: identifiers and keys unsettled)"},
+        {"column": "name", "kotlin_type": "String", "schema_property": "municipality", "reason": "SDD line 812 (jurisdiction: name)"},
+        {"column": "kind", "kotlin_type": "String?", "schema_property": "jurisdiction_kind", "reason": "SDD line 812 (jurisdiction: kind); the kind is a proposal"}
+      ]
+    },
+    {
+      "table": "interest_profile",
+      "sdd": "SDD line 823",
+      "columns": [
+        {"column": "id", "kotlin_type": "Long", "schema_property": null, "reason": "row identifier, a proposal (SDD line 802)"},
+        {"column": "interest_kind", "kotlin_type": "String", "schema_property": null, "reason": "user data, not a connector record field: SDD line 823 (interest kind)"},
+        {"column": "interest_text", "kotlin_type": "String", "schema_property": null, "reason": "user data, not a connector record field: SDD line 823 (interest text)"}
+      ]
+    },
+    {
+      "table": "source_artifact",
+      "sdd": "SDD line 816",
+      "columns": [
+        {"column": "id", "kotlin_type": "Long", "schema_property": null, "reason": "row identifier, a proposal (SDD line 802)"},
+        {"column": "jurisdiction_id", "kotlin_type": "Long", "schema_property": null, "reason": "foreign key to jurisdiction.id, a proposal: SDD line 828 relates a jurisdiction to its sources through tables outside the first four"},
+        {"column": "source_id", "kotlin_type": "String", "schema_property": "source_id", "reason": "L327 required field; SDD line 316"},
+        {"column": "source_url", "kotlin_type": "String", "schema_property": "source_link", "reason": "SDD line 816 (source URL); L327 source_link"},
+        {"column": "retrieved_at", "kotlin_type": "String", "schema_property": "retrieved_at", "reason": "L327 required field; SDD line 815 (retrieved at)"},
+        {"column": "content_hash", "kotlin_type": "String?", "schema_property": "content_hash", "reason": "SDD line 816 (content hash); L327 optional field"}
+      ]
+    },
+    {
+      "table": "agenda_item",
+      "sdd": "SDD line 819",
+      "columns": [
+        {"column": "id", "kotlin_type": "Long", "schema_property": null, "reason": "row identifier, a proposal (SDD line 802)"},
+        {"column": "source_artifact_id", "kotlin_type": "Long", "schema_property": null, "reason": "foreign key to source_artifact.id: SDD line 819 and 828 (an item is linked to its artifact as evidence)"},
+        {"column": "item_identifier", "kotlin_type": "String?", "schema_property": "item_identifier", "reason": "SDD line 819; L327 optional field"},
+        {"column": "title", "kotlin_type": "String?", "schema_property": "title", "reason": "SDD line 819; L327 optional field"},
+        {"column": "text", "kotlin_type": "String?", "schema_property": "text", "reason": "SDD line 819; L327 optional field"}
+      ]
+    }
+  ],
+  "unmapped_properties": {
+    "official_page_link": "no column: the SDD names no such column (lines 810 to 828) and L327 leaves the field open for L328 (ruling OI-4)",
+    "body_name": "no column in the first four tables: the body belongs to government_body (SDD line 813), a later table",
+    "meeting_date": "no column in the first four tables: the date belongs to meeting (SDD line 818), a later table"
+  }
+}
