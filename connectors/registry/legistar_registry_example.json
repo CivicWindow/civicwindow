@@ -1,0 +1,19 @@
+{
+  "synthetic": "SYNTHETIC example entry, written by hand for ticket L328. It is not an approved municipality and copies no source. The client, the host and every text are made up.",
+  "entry": {
+    "client": "examplecity",
+    "api_root": "https://example.invalid/v1",
+    "municipality": "Synthetic Example City",
+    "authority": "SYNTHETIC text: who runs the source and why it counts as official. Ticket L326 sets this for a real entry.",
+    "access_method": "legistar-web-api-no-token",
+    "version": "v0.1",
+    "owner": "Data Integration/Platform",
+    "health_policy": {
+      "pause_seconds": 1.0,
+      "max_retries": 2,
+      "timeout_seconds": 30.0,
+      "max_body_bytes": 20000000,
+      "page_size": 3
+    }
+  }
+}
