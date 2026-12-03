@@ -17,6 +17,15 @@ requires-python = "==3.12.*"
 # No training library yet: the first training ticket adds them, and the lock file pins them then.
 dependencies = []
 
+[project.optional-dependencies]
+# Data connector scripts only (L324: text extraction from the PDF agendas Houston publishes), not the
+# ml package runtime. Installed with --extra connectors.
+# pypdf: source https://pypi.org/project/pypdf/7.2.0/ (wheel uploaded 2026-11-26T15:38:52Z), licence BSD-3-Clause.
+# 7.2.0 fixes GHSA-q8xc-gmv4-62h9, GHSA-8228-3pmm-p2wh and GHSA-vxwm-8m4v-3m2w, which affect 7.1.1.
+connectors = [
+    "pypdf==7.2.0",
+]
+
 [dependency-groups]
 # Development tools only. uv installs the "dev" group by default.
 # coverage and pytest-cov measure test coverage (ADR-0009). pytest-cov's required Python and pytest
