@@ -1,6 +1,6 @@
 # GitHub setup
 
-**Status:** To do when the repository is published, after the pre-publication audit. The decisions below are made; nothing is configured yet.
+**Status:** The runbook for setting up the organization and the repository. The repository is published and its six rulesets are active; change this file when a setting changes.
 
 ## Decisions
 
@@ -143,23 +143,3 @@ The issue forms add the `type:` labels, which must exist for that to work.
 - Record the terms of any civic data committed as samples or fixtures.
 - Check that the README is the repository's front page.
 - Record the private route for security and conduct reports in `SECURITY.md` and `CODE_OF_CONDUCT.md`; the project owner chooses it when the repository is published.
-
-## Moved here
-
-From `.github/README.md`:
-
-> # GitHub collaboration configuration
->
-> **Status:** Planned; the CI workflows exist, and none has run yet.
->
-> Issue templates, ownership and pull request guidance are planned for the future canonical repository. The CI workflows now exist in `.github/workflows/`; none has run yet. The Git host's settings (branch protection, required checks and reviewers) are chosen when the repository is published, before these files become operational.
-
-From `.github/ISSUE_TEMPLATE/README.md`:
-
-> # Issue templates
->
-> **Status:** Planned; no implementation or executable check exists here yet.
->
-> Future templates should require owner, module, acceptance examples, prerequisites, contract changes, test evidence and scope. No ticket host is active in this source tree.
-
-They were moved so the root `README.md` is the repository's front page, and the issue-template folder holds only templates.

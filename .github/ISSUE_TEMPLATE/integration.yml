@@ -1,6 +1,6 @@
 name: Integration
 description: Bring selected, accepted work into dev.
-title: "[Integration]: "
+title: "[L<nnn>] "
 labels: ["type: integration"]
 body:
   - type: dropdown
