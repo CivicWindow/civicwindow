@@ -1,0 +1,7 @@
+{
+  "municipality": "Synthetic Example City (api source)",
+  "source_id": "9000001",
+  "source_link": "https://example.invalid/v1/synthetic-example/matters/9000001",
+  "retrieved_at": "2030-01-01T00:00:00Z",
+  "synthetic_extra_field": "not in the schema"
+}
