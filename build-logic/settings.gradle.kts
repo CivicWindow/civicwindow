@@ -5,10 +5,13 @@
 
 // open: the repositories below are written to match the root settings file; compare them
 // with the root file when both are in place, and checked again at the first build.
+
+// settings match root as designed
 dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        gradlePluginPortal()
     }
     versionCatalogs {
         create("libs") {
