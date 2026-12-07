@@ -42,7 +42,8 @@ RecordFilter(jurisdictionName)
 
 - A record stored with no item fields has an artifact row and no item row; the `LEFT JOIN` keeps it, with the item columns null.
 - A record with an item appears once per item, as in `listRecords`.
-- The query names only L329's mapped tables and columns (`column_map.json`, unchanged).
+- The query names only mapped tables and columns (`column_map.json`).
+- L333 adds one selected column, `sa.fetch_event_id`, to the query and to the map; each result carries it as `StoredRecord.fetchEventId`, and `RoomLocalStorage` takes a third constructor parameter, the `FetchEventDao` ([OUTCOMES_DESIGN.md](OUTCOMES_DESIGN.md)).
 - `RecordFilter` has one field. Adding the E and R fields later is a new change.
 
 ## What L329 files change

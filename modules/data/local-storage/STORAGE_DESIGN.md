@@ -6,7 +6,7 @@
 
 ## Purpose
 
-Records and a user's choices must live on the device, and the user must be able to delete all of it (row L329). This module defines the first four local tables, an interface to store and read them, and one call that deletes everything the app keeps. There is no CivicWindow server (SDD line 794).
+Records and a user's choices must live on the device, and the user must be able to delete all of it (row L329). This module defines the first four local tables and, from L333, the `fetch_event` table, an interface to store and read them, and one call that deletes everything the app keeps. There is no CivicWindow server (SDD line 794).
 
 ## Requirements
 
@@ -17,6 +17,7 @@ Records and a user's choices must live on the device, and the user must be able 
 | Records carry the official link and the source ID | row L327; L327 v0.1 |
 | Work offline, on the device, in Room / SQLite | SDD line 794 |
 | The first four tables: `jurisdiction`, `interest_profile`, `source_artifact`, `agenda_item` | ruling OI-4 |
+| A fifth table, `fetch_event`: the outcome of each retrieval per source ([OUTCOMES_DESIGN.md](OUTCOMES_DESIGN.md)) | row L333 |
 | Room schema version 1 with an exported schema, no migration code | ruling OI-5 |
 | The module lands unregistered, uncompiled | rulings OI-2 and OI-3 |
 
@@ -38,10 +39,11 @@ L327 civic record **v0.1**. L327's Phase A drafts are now **audited** (A-010 and
 |---|---|---|
 | `jurisdiction` | `id` (Long, key, [P]); `name` (L327 `municipality`); `kind` (L327 `jurisdiction_kind`, optional) | SDD line 812; `kind` is a proposal there. A unique index on `name` is [P] |
 | `interest_profile` | `id` ([P]); `interest_kind`; `interest_text` | SDD line 823. User data stored only on the device; not a connector field |
-| `source_artifact` | `id` ([P]); `jurisdiction_id` (foreign key, [P]); `source_id` (L327, required); `source_url` (L327 `source_link`, required); `retrieved_at` (L327, required); `content_hash` (L327, optional) | SDD line 816 (source URL, content hash); SDD line 815 (retrieved at); L327 v0.1 |
+| `source_artifact` | `id` ([P]); `jurisdiction_id` (foreign key, [P]); `source_id` (L327, required); `source_url` (L327 `source_link`, required); `retrieved_at` (L327, required); `content_hash` (L327, optional); `fetch_event_id` (L333, optional, no declared foreign key, [P]) | SDD line 816 (source URL, content hash); SDD line 815 (retrieved at); SDD line 828 (fetch events yield artifacts); L327 v0.1 |
 | `agenda_item` | `id` ([P]); `source_artifact_id` (foreign key); `item_identifier`, `title`, `text` (L327, all optional) | SDD line 819; the link to the artifact as evidence, SDD line 828 |
+| `fetch_event` | `id` ([P]); `source_key`; `finished_at`; `outcome`; `failure_class` (optional); `record_count`; `rejected_count` (L333, [P]) | SDD line 815 (retrieved at, outcome, source health; "source health" has no column). See [OUTCOMES_DESIGN.md](OUTCOMES_DESIGN.md) |
 
-Column types are [P]: text for strings and for the two time and hash fields (the L327 patterns fix their text forms), a 64-bit integer for row identifiers. **No column holds model output or a match result**; those tables are outside the first four (SDD lines 822 to 825).
+Column types are [P]: text for strings and for the time and hash fields (the L327 patterns fix their text forms), a 64-bit integer for row identifiers, an integer for the two counts. **No column holds model output or a match result**; those tables are not built (SDD lines 822 to 825).
 
 ### The L327 mapping
 
@@ -58,19 +60,19 @@ Column types are [P]: text for strings and for the two time and hash fields (the
 | `body_name` | no | **none:** it belongs to `government_body` (SDD line 813), a later table |
 | `meeting_date` | no | **none:** it belongs to `meeting` (SDD line 818), a later table |
 
-`StoredRecord` has no field for the three unmapped properties, so a value cannot be handed over and then lost without notice. When those tables arrive, the schema grows at the next Room version and this design is revised. `column_map.json` is the machine-readable form of this section.
+`StoredRecord` has no field for the three unmapped properties, so a value cannot be handed over and then lost without notice. When those tables arrive, this design is revised: until the first release the schema is edited in place at version 1, and after the first release it grows at the next Room version (the PM's ruling, `PM_RULINGS_data_schema_L361_roster.md` row 1). `column_map.json` is the machine-readable form of this section.
 
 ## The interface
 
-`LocalStorage` (suspend functions): `storeJurisdiction`, `listJurisdictions`, `storeInterest`, `listInterests`, `storeRecord`, `listRecords`, and **one** `deleteAll`.
+`LocalStorage` (suspend functions): `storeJurisdiction`, `listJurisdictions`, `storeInterest`, `listInterests`, `storeRecord`, `storeRetrieval`, `listRecords`, and **one** `deleteAll`. The retrieval log, `RetrievalLog`, and the rules of `storeRetrieval` are in [OUTCOMES_DESIGN.md](OUTCOMES_DESIGN.md).
 
-- **A record** is one `source_artifact` row, plus one `agenda_item` row when any of `item_identifier`, `title` or `text` is present. The record's jurisdiction is found by name or created. **`storeRecord` is one transaction** (`LocalStorageDao.storeRecordRows`): the jurisdiction, the artifact row and the item row are all written or none is, and the find-or-create of the jurisdiction runs inside that transaction, so two stores cannot both create the same name. `storeJurisdiction` uses the same path (`storeJurisdictionRow`). The unique index on `jurisdiction.name` backs the "same name changes nothing" rule.
+- **A record** is one `source_artifact` row, plus one `agenda_item` row when any of `item_identifier`, `title` or `text` is present. The record's jurisdiction is found by name or created. **`storeRecord` is one transaction** (`LocalStorageDao.storeRecordRows`): the jurisdiction, the artifact row and the item row are all written or none is, and the find-or-create of the jurisdiction runs inside that transaction, so two stores cannot both create the same name. `storeJurisdiction` uses the same path (`storeJurisdictionRow`). The unique index on `jurisdiction.name` backs the "same name changes nothing" rule. A record read back carries `fetchEventId`, which is null when it was stored outside a retrieval.
 - **A jurisdiction selection** is a stored `jurisdiction` row. No column marks "selected"; the SDD names none (see Open questions).
-- **`deleteAll`** runs one `DELETE FROM <table>` query for each of the four tables in one transaction, children first (`agenda_item`, `source_artifact`, `interest_profile`, `jurisdiction`). **Rule:** every entity has a delete line. The offline check compares the two sets and fails when a table has none, so a table added later cannot be left out.
+- **`deleteAll`** runs one `DELETE FROM <table>` query for each of the five tables in one transaction, children first (`agenda_item`, `source_artifact`, `fetch_event`, `interest_profile`, `jurisdiction`). **Rule:** every entity has a delete line. The offline check compares the two sets and fails when a table has none, so a table added later cannot be left out.
 
 ## Versioning
 
-Room schema **version 1**, `exportSchema = true`, **no migration code** (ruling OI-5): version 1 has nothing to migrate from. The schema JSON and the folder it is written to are produced by a build and belong to BL-PRJ-009. A later table or column raises the version and needs a migration; that is a new ticket.
+Room schema **version 1**, `exportSchema = true`, **no migration code** (ruling OI-5): version 1 has nothing to migrate from. The schema JSON and the folder it is written to are produced by a build and belong to BL-PRJ-009. Until the first release (packaging is L131), version 1 is edited in place, with no `fallbackToDestructiveMigration`; test devices are reinstalled. A later table or column raises the version and needs a migration after the first release; that is a new ticket (the PM's ruling, `PM_RULINGS_data_schema_L361_roster.md` row 1).
 
 ## Failure behavior
 
@@ -118,7 +120,7 @@ The row's "Done when" is **not met** by anything in this module. A device run, b
 |---|---|---|
 | Delete each table by its own query, not Room's clear-all call | the table list is plain text the offline check can read | a new table needs a new delete line; the check fails until it is added |
 | `StoredRecord` has only fields with a column | no value is dropped without notice | the caller must handle `official_page_link`, `body_name` and `meeting_date` itself until their tables exist |
-| Four tables, not fifteen (ruling OI-4) | a small first step | matches, versions and bodies need later tickets and migrations |
+| Five tables, not fifteen (ruling OI-4's four, and L333's `fetch_event`) | a small first step | matches, versions and bodies need later tickets and migrations |
 | The Python check sits with the module (the first placement) | it can be run by the seat that owns the module | `TEST_STRATEGY.md` line 30 puts Python tests elsewhere; the code-owner review decides |
 
 ## Open questions
@@ -132,4 +134,4 @@ These are proposals for review, not decisions.
 
 ## What to revisit as the system grows
 
-The remaining eleven SDD tables; a migration path from version 1; the full-text and vector indexes (SDD line 804); the delete-all rule when an index table is added; and the module manifest, which is **defined in the build follow-up (BL-PRJ-009)**.
+The remaining ten SDD tables; a migration path from version 1 at the first release; the full-text and vector indexes (SDD line 804); the delete-all rule when an index table is added; and the module manifest, which is **defined in the build follow-up (BL-PRJ-009)**.

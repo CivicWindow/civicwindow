@@ -30,7 +30,8 @@
         {"column": "source_id", "kotlin_type": "String", "schema_property": "source_id", "reason": "L327 required field; SDD line 316"},
         {"column": "source_url", "kotlin_type": "String", "schema_property": "source_link", "reason": "SDD line 816 (source URL); L327 source_link"},
         {"column": "retrieved_at", "kotlin_type": "String", "schema_property": "retrieved_at", "reason": "L327 required field; SDD line 815 (retrieved at)"},
-        {"column": "content_hash", "kotlin_type": "String?", "schema_property": "content_hash", "reason": "SDD line 816 (content hash); L327 optional field"}
+        {"column": "content_hash", "kotlin_type": "String?", "schema_property": "content_hash", "reason": "SDD line 816 (content hash); L327 optional field"},
+        {"column": "fetch_event_id", "kotlin_type": "Long?", "schema_property": null, "reason": "set by this module, not a connector field: SDD line 828 (fetch events yield artifacts); no declared foreign key, a proposal (L333)"}
       ]
     },
     {
@@ -42,6 +43,19 @@
         {"column": "item_identifier", "kotlin_type": "String?", "schema_property": "item_identifier", "reason": "SDD line 819; L327 optional field"},
         {"column": "title", "kotlin_type": "String?", "schema_property": "title", "reason": "SDD line 819; L327 optional field"},
         {"column": "text", "kotlin_type": "String?", "schema_property": "text", "reason": "SDD line 819; L327 optional field"}
+      ]
+    },
+    {
+      "table": "fetch_event",
+      "sdd": "SDD line 815",
+      "columns": [
+        {"column": "id", "kotlin_type": "Long", "schema_property": null, "reason": "row identifier, a proposal (SDD line 802)"},
+        {"column": "source_key", "kotlin_type": "String", "schema_property": null, "reason": "the registry entry's client value, not a record field; a proposal (L333)"},
+        {"column": "finished_at", "kotlin_type": "String", "schema_property": null, "reason": "when the retrieval ended: SDD line 815 (retrieved at); not a record field"},
+        {"column": "outcome", "kotlin_type": "String", "schema_property": null, "reason": "SDD line 815 (outcome); the four values are a proposal (L333)"},
+        {"column": "failure_class", "kotlin_type": "String?", "schema_property": null, "reason": "why a retrieval failed, not a record field; a proposal (L333)"},
+        {"column": "record_count", "kotlin_type": "Int", "schema_property": null, "reason": "records of this retrieval, not a record field; a proposal (L333)"},
+        {"column": "rejected_count", "kotlin_type": "Int", "schema_property": null, "reason": "records refused in this retrieval, not a record field; a proposal (L333)"}
       ]
     }
   ],

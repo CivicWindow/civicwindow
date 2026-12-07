@@ -10,11 +10,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-// DRAFT (L329 Phase A). Written, never compiled, never run. Instrumented tests: they need a device
-// (docs/testing/TEST_STRATEGY.md lines 16 and 63: device tests are manual on a physical device).
+// DRAFT (L329 Phase A; L333 changes the construction line). Written, never compiled, never run.
+// Instrumented tests: they need a device (docs/testing/TEST_STRATEGY.md lines 16 and 63: device
+// tests are manual on a physical device).
 // No migration test: version 1 has nothing to migrate from (ruling OI-5).
 // The test dependencies (Room testing artifact, AndroidX test, coroutines) are declared by
-// BL-PRJ-009, not here.
+// BL-PRJ-009, not here. The retrieval log's tests are in RetrievalLogTest.kt.
 
 class LocalStorageTest {
     private lateinit var database: LocalDatabase
@@ -24,7 +25,7 @@ class LocalStorageTest {
     fun createDatabase() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).build()
-        storage = RoomLocalStorage(database.dao(), database.filterDao())
+        storage = RoomLocalStorage(database.dao(), database.filterDao(), database.fetchEventDao())
     }
 
     @After
@@ -84,13 +85,21 @@ class LocalStorageTest {
     fun deleteAllLeavesEveryTableEmpty() = runBlocking {
         storage.storeJurisdiction(Jurisdiction(name = "Example City"))
         storage.storeInterest(Interest(kind = "topic", text = "bus routes"))
-        storage.storeRecord(
-            StoredRecord(
-                municipality = "Example City",
-                sourceId = "558",
-                sourceLink = "https://example.invalid/api/matters/558",
-                retrievedAt = "2026-12-01T10:00:00Z",
-                title = "A title",
+        storage.storeRetrieval(
+            FetchEvent(
+                sourceKey = "examplesource",
+                finishedAt = "2026-12-01T10:00:00Z",
+                outcome = RetrievalOutcome.SUCCESS,
+                recordCount = 1,
+            ),
+            listOf(
+                StoredRecord(
+                    municipality = "Example City",
+                    sourceId = "558",
+                    sourceLink = "https://example.invalid/api/matters/558",
+                    retrievedAt = "2026-12-01T10:00:00Z",
+                    title = "A title",
+                ),
             ),
         )
         storage.deleteAll()
@@ -100,5 +109,6 @@ class LocalStorageTest {
         assertTrue(dao.listInterests().isEmpty())
         assertTrue(dao.listSourceArtifacts().isEmpty())
         assertTrue(dao.listAgendaItems().isEmpty())
+        assertTrue(database.fetchEventDao().listForSource("examplesource").isEmpty())
     }
 }
