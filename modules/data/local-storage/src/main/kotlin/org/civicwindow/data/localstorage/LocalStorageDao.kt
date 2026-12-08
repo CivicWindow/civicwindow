@@ -5,7 +5,8 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 
-// DRAFT (L329 Phase A). Written, never compiled.
+// DRAFT (L329 Phase A; L333 adds the fetch_event insert, storeRetrievalRows and its delete line).
+// Written, never compiled.
 //
 // deleteAll() is the one call that deletes everything the app keeps. It runs one
 // `DELETE FROM <table>` query per entity, in one transaction, children first. The offline check
@@ -41,11 +42,17 @@ abstract class LocalStorageDao {
     @Query("SELECT * FROM agenda_item ORDER BY id")
     abstract suspend fun listAgendaItems(): List<AgendaItemEntity>
 
+    @Insert
+    abstract suspend fun insertFetchEvent(row: FetchEventEntity): Long
+
     @Query("DELETE FROM agenda_item")
     abstract suspend fun deleteAgendaItems()
 
     @Query("DELETE FROM source_artifact")
     abstract suspend fun deleteSourceArtifacts()
+
+    @Query("DELETE FROM fetch_event")
+    abstract suspend fun deleteFetchEvents()
 
     @Query("DELETE FROM interest_profile")
     abstract suspend fun deleteInterestProfiles()
@@ -68,7 +75,8 @@ abstract class LocalStorageDao {
 
     /**
      * Stores one record in one transaction: the jurisdiction (found or created), the artifact row,
-     * and the agenda item when any item field is present. All rows are written or none is.
+     * and the agenda item when any item field is present. All rows are written or none is. The
+     * caller of this function has already checked `record.fetchEventId` (RoomLocalStorage).
      */
     @Transaction
     open suspend fun storeRecordRows(record: StoredRecord) {
@@ -80,6 +88,7 @@ abstract class LocalStorageDao {
                 sourceUrl = record.sourceLink,
                 retrievedAt = record.retrievedAt,
                 contentHash = record.contentHash,
+                fetchEventId = record.fetchEventId,
             ),
         )
         val hasItem = record.itemIdentifier != null || record.title != null || record.text != null
@@ -95,10 +104,27 @@ abstract class LocalStorageDao {
         }
     }
 
+    /**
+     * Stores one retrieval in one transaction: the event, then each record with the event's
+     * identifier. All rows are written or none is.
+     */
+    @Transaction
+    open suspend fun storeRetrievalRows(
+        event: FetchEventEntity,
+        records: List<StoredRecord>,
+    ): Long {
+        val eventId = insertFetchEvent(event)
+        for (record in records) {
+            storeRecordRows(record.copy(fetchEventId = eventId))
+        }
+        return eventId
+    }
+
     @Transaction
     open suspend fun deleteAll() {
         deleteAgendaItems()
         deleteSourceArtifacts()
+        deleteFetchEvents()
         deleteInterestProfiles()
         deleteJurisdictions()
     }

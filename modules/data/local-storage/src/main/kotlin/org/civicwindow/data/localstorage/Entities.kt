@@ -6,10 +6,12 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-// DRAFT (L329 Phase A). Written, never compiled. Room is not in the version catalog yet (BL-PRJ-009).
+// DRAFT (L329 Phase A; L333 adds source_artifact.fetch_event_id). Written, never compiled. Room is
+// not in the version catalog yet (BL-PRJ-009).
 //
-// This file holds the four Room entities and nothing else: the offline check
-// (check_local_storage_spec.py) reads each entity's columns as text up to the next entity.
+// This file holds the four L329 Room entities and nothing else (L333's fetch_event entity is in
+// FetchEventEntity.kt): the offline check (check_local_storage_spec.py) reads each entity's columns
+// as text up to the next entity.
 //
 // Sources: tables and columns come from SDD lines 810 to 828 and from the L327 schema
 // (civic_record.schema.json, v0.1). Identifiers, keys, column types and the foreign keys are
@@ -35,7 +37,11 @@ data class InterestProfileEntity(
     @ColumnInfo(name = "interest_text") val interestText: String,
 )
 
-/** SDD line 816: source_artifact (source URL, content hash); source_id and retrieved_at from L327. */
+/**
+ * SDD line 816: source_artifact (source URL, content hash); source_id and retrieved_at from L327.
+ * `fetch_event_id` keeps SDD line 828's link (fetch events yield artifacts). It has no declared
+ * foreign key and is null for a record stored outside a retrieval.
+ */
 @Entity(
     tableName = "source_artifact",
     foreignKeys = [
@@ -46,7 +52,11 @@ data class InterestProfileEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["jurisdiction_id"]), Index(value = ["source_id"])],
+    indices = [
+        Index(value = ["jurisdiction_id"]),
+        Index(value = ["source_id"]),
+        Index(value = ["fetch_event_id"]),
+    ],
 )
 data class SourceArtifactEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val id: Long = 0,
@@ -55,6 +65,7 @@ data class SourceArtifactEntity(
     @ColumnInfo(name = "source_url") val sourceUrl: String,
     @ColumnInfo(name = "retrieved_at") val retrievedAt: String,
     @ColumnInfo(name = "content_hash") val contentHash: String? = null,
+    @ColumnInfo(name = "fetch_event_id") val fetchEventId: Long? = null,
 )
 
 /** SDD line 819: agenda_item (item identifier, title, text), linked to its artifact as evidence (SDD line 828). */
