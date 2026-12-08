@@ -1,0 +1,15 @@
+{
+  "synthetic": "SYNTHETIC reply shape, written by hand for ticket L328. Copied from no source.",
+  "what": "Every attempt answers HTTP 500. A status of 500 or more is retried twice, so three attempts are made, and the failure class is http_500.",
+  "wanted": 3,
+  "replies": [
+    {"status": 500},
+    {"status": 500},
+    {"status": 500}
+  ],
+  "expected": {
+    "source_ids": [],
+    "attempts": 3,
+    "failure_class": "http_500"
+  }
+}
