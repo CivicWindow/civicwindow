@@ -5,7 +5,8 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 
-// DRAFT (L329 Phase A; L333 adds the fetch_event insert, storeRetrievalRows and its delete line).
+// DRAFT (L329 Phase A; L333 adds the fetch_event insert, storeRetrievalRows and its delete line;
+// L330 makes the record insert inside storeRetrievalRows insert-if-absent).
 // Written, never compiled.
 //
 // deleteAll() is the one call that deletes everything the app keeps. It runs one
@@ -35,6 +36,16 @@ abstract class LocalStorageDao {
 
     @Query("SELECT * FROM source_artifact ORDER BY id")
     abstract suspend fun listSourceArtifacts(): List<SourceArtifactEntity>
+
+    @Query(
+        "SELECT COUNT(*) FROM source_artifact WHERE jurisdiction_id = :jurisdictionId " +
+            "AND source_id = :sourceId AND content_hash = :contentHash",
+    )
+    abstract suspend fun countIdenticalArtifacts(
+        jurisdictionId: Long,
+        sourceId: String,
+        contentHash: String,
+    ): Int
 
     @Insert
     abstract suspend fun insertAgendaItem(row: AgendaItemEntity): Long
@@ -105,8 +116,25 @@ abstract class LocalStorageDao {
     }
 
     /**
-     * Stores one retrieval in one transaction: the event, then each record with the event's
-     * identifier. All rows are written or none is.
+     * Stores a record unless an identical one is held: the same jurisdiction, `source_id` and
+     * content hash. A held record is left as it is, so its first `retrieved_at` and
+     * `fetch_event_id` stay. A record with no content hash cannot be judged and is always stored.
+     */
+    @Transaction
+    open suspend fun storeRecordRowsIfAbsent(record: StoredRecord) {
+        val hash = record.contentHash
+        if (hash != null) {
+            val jurisdictionId = storeJurisdictionRow(record.municipality, record.jurisdictionKind)
+            if (countIdenticalArtifacts(jurisdictionId, record.sourceId, hash) > 0) {
+                return
+            }
+        }
+        storeRecordRows(record)
+    }
+
+    /**
+     * Stores one retrieval in one transaction: the event, then each record that is not already
+     * held, with the event's identifier. All rows are written or none is.
      */
     @Transaction
     open suspend fun storeRetrievalRows(
@@ -115,7 +143,7 @@ abstract class LocalStorageDao {
     ): Long {
         val eventId = insertFetchEvent(event)
         for (record in records) {
-            storeRecordRows(record.copy(fetchEventId = eventId))
+            storeRecordRowsIfAbsent(record.copy(fetchEventId = eventId))
         }
         return eventId
     }
