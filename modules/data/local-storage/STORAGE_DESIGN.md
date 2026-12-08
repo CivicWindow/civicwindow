@@ -79,7 +79,7 @@ Room schema **version 1**, `exportSchema = true`, **no migration code** (ruling 
 - Storing a record whose jurisdiction does not exist creates it. Storing an existing jurisdiction name again changes nothing.
 - Foreign keys are enforced by Room; deleting a jurisdiction deletes its artifacts, and an artifact's items, by cascade. `deleteAll` does not depend on the cascade: it deletes each table itself.
 - A database error is thrown to the caller unchanged; this module does not retry or hide it.
-- **A repeated store adds another row (version 1).** A second `storeRecord` of the same `source_id`, with the same or a different `content_hash`, adds another `source_artifact` row (and item row), and nothing removes the old one. There is no `artifact_version` table and no uniqueness on `source_id` in version 1. Versioning when the hash changes (SDD line 808) is L338's (the conductor's ruling).
+- **A repeated `storeRecord` adds another row (version 1); a repeat through `storeRetrieval` adds none (L330).** A second `storeRecord` of the same `source_id`, with the same or a different `content_hash`, adds another `source_artifact` row (and item row), and nothing removes the old one; L330 leaves `storeRecord` unchanged. Inside `storeRetrieval`, a record is stored only when no `source_artifact` row has the same jurisdiction, `source_id` and `content_hash` (`LocalStorageDao.storeRecordRowsIfAbsent`). A held record is left as it is, so its first `retrieved_at` and `fetch_event_id` stay; a record with no content hash cannot be judged and is always stored. A changed hash adds a row by either path. There is no `artifact_version` table and no uniqueness on `source_id` in version 1. Versioning when the hash changes (SDD line 808) is L338's (the conductor's ruling).
 - **`listRecords` reads everything into memory.** It loads all jurisdictions, artifacts and items and joins them in Kotlin. That is a known version 1 limit for L332 and L334: a large local database will need a paged or query-side read, which is a later change.
 - **`listRecords` skips an artifact whose jurisdiction row is missing.** It looks each artifact's jurisdiction up by identifier and leaves the artifact out when none is found, without an error. The foreign key and the cascade should keep this from happening; the skip is a guard, not a feature.
 - **A repeated `storeInterest` adds another row (version 1).** Nothing makes an interest unique, so storing the same kind and text twice gives two rows.
@@ -128,7 +128,7 @@ The row's "Done when" is **not met** by anything in this module. A device run, b
 These are proposals for review, not decisions.
 
 1. **Jurisdiction selection:** a stored `jurisdiction` row, with no "selected" column (accepted by the conductor, [P]); the SDD names none.
-2. **Duplicates:** for version 1 a repeated store adds another artifact row; versioning is L338's (the conductor's ruling).
+2. **Duplicates:** for version 1 a repeated `storeRecord` adds another artifact row; through `storeRetrieval` (L330) an identical record, the same jurisdiction, `source_id` and content hash, is stored once. Versioning is L338's (the conductor's ruling).
 3. **Identifiers and types:** row keys are 64-bit integers, and the foreign keys and column types are proposals; **unsettled** (SDD line 802), accepted for version 1 by the conductor.
 4. **The test folder** `src/androidTest/kotlin` is the planner's guess from `TEST_STRATEGY.md` line 28; kept ([P]).
 
