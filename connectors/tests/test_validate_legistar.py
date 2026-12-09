@@ -132,12 +132,12 @@ class FakeSource:
         return self.respond(url, json.dumps(page).encode())
 
 
-def do_run(tmp_path, source, pages_dir=None):
+def do_run(tmp_path, source, pages_dir=None, **options):
     """Run the script against a substitute source in a temporary tree."""
     clone = tmp_path / "clone"
     clone.mkdir(exist_ok=True)
     pages = pages_dir or tmp_path / "pages"
-    code = script.run(pages, clone, source, source.sleep, FakeClock())
+    code = script.run(pages, clone, source, source.sleep, FakeClock(), **options)
     run_dirs = list((clone / "docs" / "data" / "L323_run").iterdir())
     assert len(run_dirs) == 1
     report = read_json(run_dirs[0] / "run_report.json")
@@ -811,3 +811,89 @@ def test_an_error_before_the_first_clock_reading_is_not_masked():
     with pytest.raises(RuntimeError, match="SYNTHETIC interrupt"):
         script.retrieve_matters(fetcher, "madison", "Madison", timeline.clock)
     assert fetcher.last_sent_at is None
+
+
+# Ticket L361: the optional --client argument.
+NAMED = ["--client", "austintexas", "--client", "charlottenc"]
+NAMED_CANDIDATES = (("austintexas", "Austin"), ("charlottenc", "Charlotte"))
+NAMED_CLIENTS = ["austintexas", "charlottenc"]
+
+
+def noted_runs(monkeypatch):
+    """Replace the run with one that only notes what main gives it."""
+    seen = []
+
+    def noted(*args):
+        seen.append(args)
+        return 0
+
+    monkeypatch.setattr(script, "run", noted)
+    return seen
+
+
+def test_without_client_main_runs_over_all_candidates(tmp_path, monkeypatch):
+    """With no --client the run gets L323's seven candidates."""
+    seen = noted_runs(monkeypatch)
+    assert script.main(["--pages-dir", str(tmp_path)]) == 0
+    assert len(seen) == 1
+    assert seen[0][0] == tmp_path
+    assert seen[0][-1] == script.CANDIDATES
+
+
+def test_two_clients_are_run_in_the_order_given(tmp_path, monkeypatch):
+    """The two named clients reach the run as given, with their names."""
+    seen = noted_runs(monkeypatch)
+    assert script.main(["--pages-dir", str(tmp_path), *NAMED]) == 0
+    assert len(seen) == 1
+    assert seen[0][-1] == NAMED_CANDIDATES
+
+
+@pytest.mark.parametrize(
+    "clients",
+    [
+        ["charlottenc"],
+        ["charlottenc", "austintexas", "madison"],
+        ["charlottenc", "springfield"],
+        ["charlottenc", "charlottenc"],
+        ["charlottenc", ""],
+    ],
+)
+def test_unusable_client_arguments_stop_before_the_run(tmp_path, monkeypatch, clients):
+    """One value, three, an unknown one or a repeat is refused with no run."""
+    seen = noted_runs(monkeypatch)
+    argv = ["--pages-dir", str(tmp_path)]
+    for client in clients:
+        argv += ["--client", client]
+    with pytest.raises(SystemExit) as caught:
+        script.main(argv)
+    assert caught.value.code == 2
+    assert seen == []
+
+
+def test_named_clients_are_the_only_ones_requested(tmp_path):
+    """Only the two named are probed and retrieved, in the order given."""
+    source = FakeSource()
+    code, run_dir, report = do_run(tmp_path, source, candidates=NAMED_CANDIDATES)
+    assert code == 0
+    assert report["chosen_cities"] == NAMED_CLIENTS
+    entries = read_json(run_dir / "probe.json")
+    assert [entry["client"] for entry in entries] == NAMED_CLIENTS
+    assert [entry["order"] for entry in entries] == [1, 2]
+    asked = [url for url, _ in source.calls if url.startswith(script.API_ROOT)]
+    clients = {url.removeprefix(script.API_ROOT).split("/")[1] for url in asked}
+    assert clients == set(NAMED_CLIENTS)
+    for client, municipality in NAMED_CANDIDATES:
+        assert report["cities"][client]["id_sets_equal"] is True
+        held = (run_dir / client / "run1" / "matters.jsonl").read_text("utf-8")
+        assert json.loads(held.splitlines()[0])["municipality"] == municipality
+
+
+@pytest.mark.parametrize("failing", NAMED_CLIENTS)
+def test_a_named_client_that_does_not_qualify_stops_the_run(tmp_path, failing):
+    """With one of the two refused, no other city is tried."""
+    source = FakeSource()
+    source.probe_errors = {failing: script.FetchError("http_403", 403)}
+    code, _, report = do_run(tmp_path, source, candidates=NAMED_CANDIDATES)
+    assert code != 0
+    assert failure_classes(report) == ["fewer_than_two_qualify"]
+    assert len(source.calls) == 2

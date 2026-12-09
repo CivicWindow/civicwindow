@@ -18,6 +18,10 @@ A live run makes network requests. It is started by a person, after the script h
 
 One run saves the source pages and then retrieves matters straight after, before anyone has read them. It looks for a terms link on the API's Help page. With one such link it saves the terms page. With none it records the status "no terms of use found" and the evidence for it in `run_report.json`, and saves the API's Examples page instead. With more than one it stops before retrieval. Exit code 0 means every check passed.
 
+With `--client <id>` added twice (ticket L361), a run probes only those two candidates, in the order given, instead of all seven, and both must answer. Each id is one of the script's candidates and the two differ; anything else is refused before any request. Without `--client` the run is as described above.
+
+    python -I -B connectors/validate_legistar.py --pages-dir <folder outside the repository> --client <id> --client <id>
+
 ### Outputs
 
 | Path | Content | Committed |

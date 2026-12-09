@@ -47,6 +47,27 @@ Washington, DC, Miami and Houston are not candidates and are never requested.
 | Failures | Earlier run: stopped before retrieval, `terms_link_not_found`. Successful run: the deliberate timeout was handled [S9]. See "Failures" | Earlier run: stopped before retrieval, `terms_link_not_found`. Successful run: no failure recorded; the timeout case was not made for this city [S5]. See "Failures" |
 | Sources (address, fetch time, sha256) | [S1], [S2], [S3] | [S1], [S2], [S4] |
 
+## Additional municipalities (L361)
+
+**Status: not yet run.** The rows below are filled from the records and saved pages of the L361 run. When the script finds no terms link on the API's Help page, the status "no terms of use found" and the evidence it records with it are a default for its output: they come from the Help page search and L323's read, and are not a finding about Charlotte's or Austin's own terms. Each city's terms rows are filled from a search of that city's saved pages.
+
+| Column | Third municipality | Fourth municipality |
+|---|---|---|
+| Municipality | not yet run | not yet run |
+| Pool citation | not yet run | not yet run |
+| Base address | not yet run | not yet run |
+| Access terms: public access | not yet run | not yet run |
+| Access terms: reuse and redistribution | not yet run | not yet run |
+| Authentication and token need | not yet run | not yet run |
+| Rate limits | not yet run | not yet run |
+| Formats | not yet run | not yet run |
+| Query and selection rule | not yet run | not yet run |
+| Link kind | not yet run | not yet run |
+| Retrieval outcome: run 1 (time, result) | not yet run | not yet run |
+| Retrieval outcome: run 2 (time, result) | not yet run | not yet run |
+| Failures | not yet run | not yet run |
+| Sources (address, fetch time, sha256) | not yet run | not yet run |
+
 ## Access terms
 
 **Status: no terms of use found.**

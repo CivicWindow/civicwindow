@@ -6,6 +6,9 @@ matters twice for the first two clients that answer, checks one stored link per
 city and shows that a timeout is handled. It sends no token, reads no
 environment variable, key or settings file, and uses only the standard library.
 
+With ``--client <id>`` added twice (ticket L361), it probes only those two
+candidates, in the order given, and both must answer.
+
 Nothing happens on import. A live run makes network requests and is started by
 a person::
 
@@ -36,7 +39,9 @@ API_ROOT = "https://webapi.legistar.com/v1"
 HELP_URL = "https://webapi.legistar.com/Help"
 # The API's usage-notes page, saved when the Help page has no terms link.
 EXAMPLES_URL = "https://webapi.legistar.com/Home/Examples"
-# Recorded in that case, with the read that found no terms of use.
+# Recorded in that case, with the read that found no terms of use. Both are a
+# default for the output, about the API's Help page and L323's read. They are
+# not a finding about any city's own terms.
 TERMS_STATUS_NONE = "no terms of use found"
 TERMS_EVIDENCE = (
     "PM planner read read_legistar_terms.md sha256 "
@@ -266,10 +271,28 @@ def selection_url(client, top, skip):
     return f"{API_ROOT}/{client}/{MATTERS_RESOURCE}?{query}"
 
 
-def probe_candidates(fetcher):
-    """Probe every candidate in order and return one entry for each."""
+def client_problem(clients):
+    """Say why the named clients are unusable, or return None."""
+    known = [client for client, _ in CANDIDATES]
+    if len(clients) != CITY_COUNT:
+        return "give --client exactly twice, or not at all"
+    if any(client not in known for client in clients):
+        return "each --client must be one of: " + ", ".join(known)
+    if len(set(clients)) != len(clients):
+        return "the two --client values must differ"
+    return None
+
+
+def named_candidates(clients):
+    """Return the candidates for the named clients, in the order given."""
+    names = dict(CANDIDATES)
+    return tuple((client, names[client]) for client in clients)
+
+
+def probe_candidates(fetcher, candidates=CANDIDATES):
+    """Probe each candidate in order and return one entry for each."""
     entries = []
-    for order, (client, municipality) in enumerate(CANDIDATES, 1):
+    for order, (client, municipality) in enumerate(candidates, 1):
         url = probe_url(client)
         entry = {
             "order": order,
@@ -453,7 +476,9 @@ def is_inside(path, folder):
 class Run:
     """One validation run and the files it writes."""
 
-    def __init__(self, pages_dir, clone_root, stamp, transport, sleep, clock):
+    def __init__(
+        self, pages_dir, clone_root, stamp, transport, sleep, clock, candidates
+    ):
         """Set the folders of this run and an empty report."""
         data_folder = clone_root / "docs" / "data"
         self.clone_root = clone_root
@@ -463,6 +488,7 @@ class Run:
         self.pages_folder = pages_dir / stamp / "pages"
         self.stamp = stamp
         self.clock = clock
+        self.candidates = candidates
         self.fetcher = Fetcher(transport, sleep, clock)
         self.sources = []
         self.report = {
@@ -522,8 +548,8 @@ class Run:
         self.report["steps"]["pages_dir"] = "success"
 
     def probe(self):
-        """Probe all candidates and choose the two cities."""
-        entries = probe_candidates(self.fetcher)
+        """Probe the candidates and choose the two cities."""
+        entries = probe_candidates(self.fetcher, self.candidates)
         write_json(self.run_dir / "probe.json", entries)
         cities = choose_cities(entries)
         self.report["chosen_cities"] = [city["client"] for city in cities]
@@ -562,6 +588,7 @@ class Run:
         """Save the Help, terms or usage-notes, and city pages.
 
         With no terms link, record that and save the usage-notes page instead.
+        The recorded status and evidence say nothing about a city's own terms.
         Stop if a page is missing or more than one terms link is found.
         """
         before = len(self.report["failures"])
@@ -690,10 +717,10 @@ class Run:
         write_json(self.run_dir / "run_report.json", self.report)
 
 
-def run(pages_dir, clone_root, transport, sleep, clock):
+def run(pages_dir, clone_root, transport, sleep, clock, candidates=CANDIDATES):
     """Do one full run and return its exit code: 0 only if everything passed."""
     stamp = clock().strftime("%Y%m%dT%H%M%SZ")
-    current = Run(pages_dir, clone_root, stamp, transport, sleep, clock)
+    current = Run(pages_dir, clone_root, stamp, transport, sleep, clock, candidates)
     if current.run_dir.exists() or current.sources_dir.exists():
         print("FAILED step=start city=- class=stamp_folder_exists", file=sys.stderr)
         return 1
@@ -722,9 +749,29 @@ def main(argv=None):
         type=Path,
         help="a folder outside the repository for the saved source pages",
     )
+    parser.add_argument(
+        "--client",
+        action="append",
+        dest="clients",
+        metavar="ID",
+        help="give twice to probe only those two candidates, in the order given",
+    )
     arguments = parser.parse_args(argv)
+    candidates = CANDIDATES
+    if arguments.clients is not None:
+        problem = client_problem(arguments.clients)
+        if problem:
+            parser.error(problem)
+        candidates = named_candidates(arguments.clients)
     clone_root = Path(__file__).resolve().parent.parent
-    return run(arguments.pages_dir, clone_root, urllib_transport, time.sleep, utc_now)
+    return run(
+        arguments.pages_dir,
+        clone_root,
+        urllib_transport,
+        time.sleep,
+        utc_now,
+        candidates,
+    )
 
 
 if __name__ == "__main__":
