@@ -51,6 +51,7 @@ def load_script():
 
 
 script = load_script()
+BATCH_URL = script.batch_url(SESSION, ["SYN 0001"])
 
 
 def refuse_connection(*arguments, **keywords):
@@ -169,10 +170,25 @@ def answer(value, status=200):
     return script.Response(status, json.dumps(value).encode("utf-8"))
 
 
-def page_of(results, max_page=6, total_items=60):
+def page_of(results, max_page=1, total_items=10):
     """Return one made-up page of results."""
     pagination = {"max_page": max_page, "total_items": total_items}
     return answer({"results": results, "pagination": pagination})
+
+
+def query_of(url):
+    """Return the pairs of an address's query, in order."""
+    return urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query)
+
+
+def identifiers_of(url):
+    """Return the identifier values an address asks for."""
+    return [value for name, value in query_of(url) if name == "identifier"]
+
+
+def number_of(identifier):
+    """Return the number of a made-up identifier."""
+    return int(identifier.removeprefix("SYN "))
 
 
 def jurisdictions():
@@ -198,9 +214,7 @@ class FakeApi:
         parts = urllib.parse.urlsplit(url)
         if parts.path == "/jurisdictions":
             return answer(jurisdictions())
-        number = int(dict(urllib.parse.parse_qsl(parts.query))["page"])
-        first = (number - 1) * 10 + 1
-        return page_of([bill(n) for n in range(first, first + 10)])
+        return page_of([bill(number_of(i)) for i in identifiers_of(url)])
 
     def urls(self, path):
         """Return the requested addresses of one path."""
@@ -263,13 +277,15 @@ def failing(error, times=99, path="/bills"):
     return override
 
 
-def on_bills(change):
-    """Return an override that changes the answer of the first bills page."""
+def on_bills(change, batch=1):
+    """Return an override that changes the answer of one batch of bills."""
+    first = (batch - 1) * 10 + 1
 
     def override(url, count):
-        """Replace page one of the bills."""
-        if "/bills?" in url and url.endswith("page=1"):
-            return change([bill(n) for n in range(1, 11)])
+        """Replace the answer to the batch that starts with its first bill."""
+        asked = identifiers_of(url)
+        if "/bills?" in url and asked[:1] == [f"SYN {first:04d}"]:
+            return change([bill(n) for n in range(first, first + 10)])
         return None
 
     return override
@@ -469,14 +485,14 @@ def use_opener(monkeypatch, outcome):
 def http_error(status, headers=None):
     """Return a made-up HTTP error."""
     return urllib.error.HTTPError(
-        script.bills_url(SESSION, 1), status, "SYNTHETIC", headers or {}, io.BytesIO()
+        BATCH_URL, status, "SYNTHETIC", headers or {}, io.BytesIO()
     )
 
 
 def test_the_transport_sends_the_key_in_the_header_only(monkeypatch):
     """The one function that sends the key puts it nowhere else."""
     opener = use_opener(monkeypatch, FakeReply(b"[1]"))
-    url = script.bills_url(SESSION, 1)
+    url = BATCH_URL
     response = script.urllib_transport(url, MADE_UP_KEY, 1.0)
     assert response == script.Response(200, b"[1]")
     (request,) = opener.requests
@@ -512,7 +528,7 @@ def test_the_transport_names_each_failure(monkeypatch, outcome, failure_class):
     """Errors and bad bodies come out as classes."""
     use_opener(monkeypatch, outcome)
     with pytest.raises(script.StepError) as caught:
-        script.urllib_transport(script.bills_url(SESSION, 1), MADE_UP_KEY, 1.0)
+        script.urllib_transport(BATCH_URL, MADE_UP_KEY, 1.0)
     assert caught.value.failure_class == failure_class
 
 
@@ -521,7 +537,7 @@ def test_retry_after_is_kept_for_a_429_only(monkeypatch, status, kept):
     """Another status drops the header."""
     use_opener(monkeypatch, http_error(status, {"Retry-After": "30"}))
     with pytest.raises(script.StepError) as caught:
-        script.urllib_transport(script.bills_url(SESSION, 1), MADE_UP_KEY, 1.0)
+        script.urllib_transport(BATCH_URL, MADE_UP_KEY, 1.0)
     assert caught.value.retry_after == kept
 
 
@@ -604,7 +620,7 @@ def test_proxy_lookup_is_off(monkeypatch):
 
 def test_the_key_goes_in_the_header_only(tmp_path, capsys):
     """No address, output, message or file holds the key."""
-    request = script.build_request(script.bills_url(SESSION, 1), MADE_UP_KEY)
+    request = script.build_request(BATCH_URL, MADE_UP_KEY)
     assert request.get_header("X-api-key") == MADE_UP_KEY
     assert MADE_UP_KEY not in request.full_url
     result = do_run(tmp_path)
@@ -715,9 +731,9 @@ def test_no_more_than_twenty_requests_are_sent():
     api = FakeApi(lambda url, count: answer({}))
     fetcher = script.Fetcher(api, lambda seconds: None, MADE_UP_KEY)
     for _ in range(20):
-        fetcher.fetch(script.bills_url(SESSION, 1))
+        fetcher.fetch(BATCH_URL)
     with pytest.raises(script.StepError) as caught:
-        fetcher.fetch(script.bills_url(SESSION, 1))
+        fetcher.fetch(BATCH_URL)
     assert caught.value.failure_class == "request_limit"
     assert len(api.requests) == 20
 
@@ -728,18 +744,125 @@ def test_requests_are_six_seconds_apart(tmp_path):
     assert result.sleeps == [6.0] * (len(result.api.requests) - 1)
 
 
-def test_five_pages_of_ten_are_asked_for_in_one_order(tmp_path):
-    """Both runs use the same constants."""
+def test_a_batch_address_asks_for_ten_identifiers_on_one_page():
+    """Jurisdiction, session, ten identifier pairs, per_page and page only."""
+    asked = [f"SYN {n:04d}" for n in range(1, 11)]
+    url = script.batch_url(SESSION, asked)
+    assert urllib.parse.urlsplit(url).path == "/bills"
+    pairs = query_of(url)
+    assert pairs == (
+        [("jurisdiction", "Wisconsin"), ("session", SESSION)]
+        + [("identifier", identifier) for identifier in asked]
+        + [("per_page", "10"), ("page", "1")]
+    )
+    names = {name for name, _ in pairs}
+    assert not names & {"sort", "include", "apikey"}
+    assert MADE_UP_KEY not in url
+
+
+def test_the_five_batches_ask_for_the_selection_in_order(tmp_path):
+    """Batch n asks for identifiers 10n-9 to 10n of the selection."""
     result = do_run(tmp_path)
-    queries = [
-        dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
-        for url in result.api.urls("/bills")
+    asked = [identifiers_of(url) for url in result.api.urls("/bills")]
+    selected = result.report["selected_identifiers"]
+    assert asked == [selected[i : i + 10] for i in range(0, 50, 10)]
+    assert selected == [f"SYN {n:04d}" for n in range(1, 51)]
+
+
+def test_the_five_batches_stay_within_the_limit_and_the_spacing(tmp_path):
+    """One lookup and five batches: six requests, six seconds apart."""
+    result = do_run(tmp_path)
+    assert len(result.api.urls("/bills")) == 5
+    assert len(result.api.requests) == 6 <= script.MAX_REQUESTS
+    assert result.sleeps == [6.0] * 5
+
+
+def test_the_report_records_the_selection(tmp_path):
+    """The report names the selection, the batch constants and N, not a sort."""
+    members = {MEMBER: csv_bytes(bulk_rows(range(1, 101)))}
+    result = do_run(tmp_path, members=members)
+    assert result.code == 0
+    report = result.report
+    assert report["selection"] == "bulk_identifiers"
+    assert report["batch_size"] == 10
+    assert report["batches"] == 5
+    assert report["bulk_identifier_count"] == 100
+    assert report["selected_identifiers"] == [f"SYN {n:04d}" for n in range(1, 101, 2)]
+    assert not {"sort", "per_page", "pages"} & set(report)
+    ids = (result.run_dir / "ids.txt").read_text().splitlines()
+    assert ids == report["selected_identifiers"]
+
+
+@pytest.mark.parametrize(
+    ("count", "positions"),
+    [
+        (50, list(range(50))),
+        (51, list(range(50))),
+        (2655, [i * 2655 // 50 for i in range(50)]),
+    ],
+)
+def test_the_fifty_positions_of_the_sorted_identifiers(count, positions):
+    """Positions floor(i * N / 50) of the sorted list, whatever the given order."""
+    identifiers = [f"SYN {n:04d}" for n in range(count - 1, -1, -1)]
+    assert script.select_identifiers(identifiers) == [f"SYN {n:04d}" for n in positions]
+
+
+def test_the_positions_for_2655_identifiers_by_hand():
+    """A few positions worked out by hand: 0, 53, 106 and 2601."""
+    selected = script.select_identifiers([f"SYN {n:04d}" for n in range(2655)])
+    assert [selected[i] for i in (0, 1, 2, 49)] == [
+        "SYN 0000",
+        "SYN 0053",
+        "SYN 0106",
+        "SYN 2601",
     ]
-    assert [q["page"] for q in queries] == ["1", "2", "3", "4", "5"]
-    assert {q["per_page"] for q in queries} == {"10"}
-    assert {q["sort"] for q in queries} == {"first_action_asc"}
-    assert {q["session"] for q in queries} == {SESSION}
-    assert all("include" not in q for q in queries)
+
+
+def test_49_identifiers_are_fewer_than_50():
+    """N under 50 stops with its own class."""
+    with pytest.raises(script.StepError) as caught:
+        script.select_identifiers([f"SYN {n:04d}" for n in range(49)])
+    assert caught.value.failure_class == "fewer_than_50"
+
+
+def test_duplicates_are_dropped_before_the_positions_are_taken():
+    """Repeats change neither N nor the positions."""
+    distinct = [f"SYN {n:04d}" for n in range(60)]
+    repeated = distinct + distinct[:30]
+    assert script.select_identifiers(repeated) == script.select_identifiers(distinct)
+    with pytest.raises(script.StepError) as caught:
+        script.select_identifiers(distinct[:49] * 2)
+    assert caught.value.failure_class == "fewer_than_50"
+
+
+def test_fewer_than_50_bulk_identifiers_stop_before_the_key(tmp_path):
+    """The selection runs before the key is read and sends nothing."""
+    result = do_run(tmp_path, members={MEMBER: csv_bytes(bulk_rows(range(1, 50)))})
+    assert result.classes() == ["fewer_than_50"]
+    assert result.report["steps"]["selection"] == "failure"
+    assert result.report["bulk_identifier_count"] == 49
+    assert result.env.asked == []
+    assert result.api.requests == []
+
+
+def test_rows_in_any_order_give_the_same_kept_output(tmp_path):
+    """Each batch is sorted by identifier; the answer's row order is not used."""
+
+    def reversed_rows(url, count):
+        """Answer each batch with its rows in reverse order."""
+        if "/bills?" not in url:
+            return None
+        return page_of([bill(number_of(i)) for i in reversed(identifiers_of(url))])
+
+    plain = do_run(tmp_path / "plain")
+    turned = do_run(tmp_path / "turned", api=FakeApi(reversed_rows))
+    assert turned.code == 0
+    for name in ("ids.txt", "sample_comparison.json", "run_summary.json"):
+        assert (plain.run_dir / name).read_bytes() == (
+            turned.run_dir / name
+        ).read_bytes()
+    plain_values = (plain.held_dir / "sample_values.json").read_bytes()
+    assert plain_values == (turned.held_dir / "sample_values.json").read_bytes()
 
 
 def test_no_wisconsin_result_records_names_only(tmp_path):
@@ -800,18 +923,57 @@ def test_a_session_name_with_the_state_prefix_matches(tmp_path):
 @pytest.mark.parametrize(
     ("change", "failure_class"),
     [
-        (lambda bills: page_of(bills, max_page=4), "max_page_under_5"),
-        (lambda bills: page_of(bills, total_items=49), "fewer_than_50"),
-        (lambda bills: page_of(bills[:9]), "fewer_than_50"),
+        (lambda bills: page_of(bills, max_page=2), "selection_mismatch"),
+        (lambda bills: page_of(bills, total_items=11), "selection_mismatch"),
+        (lambda bills: page_of(bills[:9]), "selection_mismatch"),
+        (lambda bills: page_of(bills + [bill(99)]), "selection_mismatch"),
+        (lambda bills: page_of(bills[:9] + [bill(99)]), "selection_mismatch"),
         (lambda bills: page_of(bills[:9] + bills[:1]), "repeated_bill"),
         (lambda bills: page_of(bills[:9] + [{"id": "x"}]), "missing_field"),
         (lambda bills: answer({"results": bills}), "bad_data"),
     ],
 )
-def test_a_bad_bills_page_stops_the_run(tmp_path, change, failure_class):
+def test_a_bad_batch_stops_the_run(tmp_path, change, failure_class):
     """Nothing is trimmed, filtered or taken as an empty result."""
     result = do_run(tmp_path, api=FakeApi(on_bills(change)))
     assert result.classes() == [failure_class]
+    assert not (result.run_dir / "ids.txt").exists()
+
+
+def test_a_mismatch_lists_the_identifiers_asked_for_and_returned(tmp_path):
+    """The report holds identifiers only, for the one batch."""
+    change = on_bills(lambda bills: page_of(bills[:9] + [bill(99)]), batch=2)
+    result = do_run(tmp_path, api=FakeApi(change))
+    assert result.classes() == ["selection_mismatch"]
+    assert result.report["selection_mismatch"] == {
+        "batch": 2,
+        "requested": [f"SYN {n:04d}" for n in range(11, 21)],
+        "returned": [f"SYN {n:04d}" for n in [*range(11, 20), 99]],
+    }
+    assert b"SYNTHETIC title" not in (result.run_dir / "run_report.json").read_bytes()
+
+
+def with_id(number, id_number):
+    """Return a made-up bill whose id is that of another bill."""
+    value = bill(number)
+    value["id"] = bill(id_number)["id"]
+    return value
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda bills: page_of(bills[:9] + [bill(1)]),
+        lambda bills: page_of(bills[:9] + [with_id(20, 1)]),
+        lambda bills: page_of([with_id(number_of(b["identifier"]), 1) for b in bills]),
+    ],
+    ids=["identifier", "id", "id_in_every_row"],
+)
+def test_a_bill_of_an_earlier_batch_is_a_repeated_bill(tmp_path, change):
+    """The repeat check runs before the batch's set is compared."""
+    result = do_run(tmp_path, api=FakeApi(on_bills(change, batch=2)))
+    assert result.classes() == ["repeated_bill"]
+    assert result.report["selection_mismatch"] is None
     assert not (result.run_dir / "ids.txt").exists()
 
 
@@ -910,14 +1072,15 @@ def test_an_api_value_becomes_text_by_one_rule():
     assert script.text_of(["b", "a"]) == '["b","a"]'
 
 
-def test_a_sample_bill_missing_from_the_bulk_data_is_listed(tmp_path):
-    """It is not replaced by another bill."""
-    members = {MEMBER: csv_bytes(bulk_rows(range(2, 51)))}
-    result = do_run(tmp_path, members=members)
-    summary = json.loads((result.run_dir / "run_summary.json").read_bytes())
-    assert summary["sample_missing_in_bulk"] == ["SYN 0001"]
-    assert summary["result_counts"] == {"missing_in_bulk": 3, "same": 27}
-    assert result.code == 0
+def test_a_selected_bill_the_api_does_not_return_is_a_mismatch(tmp_path):
+    """It is selection_mismatch, not missing_in_api, and is not replaced."""
+    change = on_bills(lambda bills: page_of(bills[1:]), batch=5)
+    result = do_run(tmp_path, api=FakeApi(change))
+    assert result.classes() == ["selection_mismatch"]
+    assert result.report["selection_mismatch"]["returned"] == [
+        f"SYN {n:04d}" for n in range(42, 51)
+    ]
+    assert not (result.run_dir / "run_summary.json").exists()
 
 
 @pytest.mark.parametrize("inside", ["bulk_file", "out_dir"])

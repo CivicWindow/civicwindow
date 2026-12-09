@@ -44,10 +44,9 @@ KEY_VARIABLE = "OPENSTATES_API_KEY"
 KEY_HEADER = "X-API-KEY"
 JURISDICTION_NAME = "Wisconsin"
 SESSION_NAME = "2023-2024 Regular Session"
-SELECTION_SORT = "first_action_asc"
-PER_PAGE = 10
-PAGES = 5
-BILL_COUNT = PER_PAGE * PAGES
+BATCH_SIZE = 10
+BATCHES = 5
+BILL_COUNT = BATCH_SIZE * BATCHES
 SAMPLE_POSITIONS = (1, 6, 11, 16, 21, 26, 31, 36, 41, 46)
 MAX_REQUESTS = 20
 # No rate limit is given in the saved pages. This spacing has no source.
@@ -453,16 +452,31 @@ def jurisdictions_url(page):
     return f"{API_ROOT}/jurisdictions?{query}"
 
 
-def bills_url(session, page):
-    """Form the address of one page of the selected bills."""
+def select_identifiers(identifiers):
+    """Pick the 50 identifiers to retrieve from the bulk identifiers.
+
+    Exact duplicates are dropped and the rest sorted. Of N identifiers, the
+    ones at positions floor(i * N / 50) for i = 0 to 49 are taken. This reads
+    no variable and sends nothing.
+    """
+    ordered = sorted(set(identifiers))
+    count = len(ordered)
+    if count < BILL_COUNT:
+        raise StepError("fewer_than_50")
+    return [ordered[i * count // BILL_COUNT] for i in range(BILL_COUNT)]
+
+
+def batch_url(session, identifiers):
+    """Form the address of one batch: one identifier pair per selected bill."""
     query = urllib.parse.urlencode(
-        [
-            ("jurisdiction", JURISDICTION_NAME),
-            ("session", session),
-            ("sort", SELECTION_SORT),
-            ("per_page", str(PER_PAGE)),
-            ("page", str(page)),
-        ]
+        {
+            "jurisdiction": JURISDICTION_NAME,
+            "session": session,
+            "identifier": list(identifiers),
+            "per_page": str(BATCH_SIZE),
+            "page": "1",
+        },
+        doseq=True,
     )
     return f"{API_ROOT}/bills?{query}"
 
@@ -564,13 +578,16 @@ class Run:
             "jurisdiction": JURISDICTION_NAME,
             "session_name": SESSION_NAME,
             "session_identifier": None,
-            "sort": SELECTION_SORT,
-            "per_page": PER_PAGE,
-            "pages": PAGES,
+            "selection": "bulk_identifiers",
+            "batch_size": BATCH_SIZE,
+            "batches": BATCHES,
+            "bulk_identifier_count": None,
+            "selected_identifiers": [],
             "bulk": None,
             "steps": {
                 "mapping": "not_run",
                 "bulk_file": "not_run",
+                "selection": "not_run",
                 "key": "not_run",
                 "session": "not_run",
                 "bills": "not_run",
@@ -578,6 +595,7 @@ class Run:
             },
             "counts": {},
             "lookup_miss": None,
+            "selection_mismatch": None,
             "retry_after": None,
             "failures": [],
         }
@@ -611,6 +629,13 @@ class Run:
         self.report["bulk"] = {"size": pin.size, "sha256": pin.sha256}
         self.report["counts"]["bulk_bills"] = len(rows)
         return rows, session_value
+
+    def select(self, rows):
+        """Pick the 50 identifiers from the bulk rows and record them."""
+        self.report["bulk_identifier_count"] = len(set(rows))
+        selected = select_identifiers(rows)
+        self.report["selected_identifiers"] = selected
+        return selected
 
     def keep(self, name, response):
         """Hold one raw answer outside the repository."""
@@ -658,23 +683,21 @@ class Run:
             raise StepError("bulk_session_differs")
         return identifier
 
-    def retrieve_bills(self, session):
-        """Retrieve the selected bills, five pages of ten."""
+    def retrieve_bills(self, session, selected):
+        """Retrieve the selected bills, five batches of ten by identifier.
+
+        A bill seen in an earlier batch stops the run first. Then the batch
+        must hold exactly the identifiers asked for, on one page. Each batch
+        is sorted by identifier; the order of the rows in an answer is not used.
+        """
         bills = []
         seen_ids = set()
         seen_identifiers = set()
-        for page in range(1, PAGES + 1):
-            response = self.fetcher.fetch(bills_url(session, page))
-            self.keep(f"bills_{page}", response)
+        for batch in range(BATCHES):
+            requested = selected[batch * BATCH_SIZE : (batch + 1) * BATCH_SIZE]
+            response = self.fetcher.fetch(batch_url(session, requested))
+            self.keep(f"bills_{batch + 1}", response)
             results, max_page, total_items = parse_page(response.body)
-            if max_page < PAGES:
-                raise StepError("max_page_under_5", 200)
-            if total_items < BILL_COUNT:
-                raise StepError("fewer_than_50", 200)
-            if len(results) > PER_PAGE:
-                raise StepError("bad_data", 200)
-            if len(results) < PER_PAGE:
-                raise StepError("fewer_than_50", 200)
             for bill in results:
                 if not all(
                     isinstance(bill.get(key), str) and bill[key]
@@ -687,7 +710,20 @@ class Run:
                     raise StepError("repeated_bill", 200)
                 seen_ids.add(bill["id"])
                 seen_identifiers.add(bill["identifier"])
-                bills.append(bill)
+            returned = sorted(bill["identifier"] for bill in results)
+            if (
+                returned != sorted(requested)
+                or len(results) != BATCH_SIZE
+                or max_page != 1
+                or total_items != BATCH_SIZE
+            ):
+                self.report["selection_mismatch"] = {
+                    "batch": batch + 1,
+                    "requested": sorted(requested),
+                    "returned": returned,
+                }
+                raise StepError("selection_mismatch", 200)
+            bills += sorted(results, key=lambda bill: bill["identifier"])
         self.report["counts"]["api_bills"] = len(bills)
         return bills
 
@@ -716,11 +752,12 @@ class Run:
         """Do the steps in order. The key is read only after the checks."""
         self.step("mapping", self.check_mapping, mapping)
         rows, bulk_session = self.step("bulk_file", self.check_bulk, mapping, pin)
+        selected = self.step("selection", self.select, rows)
         key = self.step("key", read_key, environ)
         self.output.key = key
         self.fetcher = Fetcher(transport, sleep, key)
         session = self.step("session", self.find_session, bulk_session)
-        bills = self.step("bills", self.retrieve_bills, session)
+        bills = self.step("bills", self.retrieve_bills, session, selected)
         self.step("comparison", self.compare_and_write, bills, rows, mapping)
 
     def write_report(self):
@@ -737,6 +774,7 @@ class Run:
         except StepError:
             self.report["outcome"] = "failure"
             self.report["lookup_miss"] = None
+            self.report["selection_mismatch"] = None
             self.report["retry_after"] = None
             self.report["session_identifier"] = None
             self.fail("report", "key_echoed")
