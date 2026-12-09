@@ -1,8 +1,8 @@
 # State source: Open States API and bulk data (Wisconsin)
 
-**Status: script and field mapping in, no run yet (ticket L325, Phase B).** No run has happened, so no result is claimed here. Rows marked "Phase B" are not yet filled; rows marked "Phase C" are filled after the runs. This is not a legal review and it grants no permission to reuse anything.
+**Status: two runs succeeded on 2026-12-09 with the same 50 identifiers (ticket L325, Phase C).** The results are under "Results". The secret scan is the owner's and is not recorded here yet. This is not a legal review and it grants no permission to reuse anything.
 
-A fact with no source reads "not found in the sources read", never "none". The saved pages are the owner's saves; they are kept outside this repository. Their file names and sha256 are under "Sources". The date each was saved is not yet recorded here (Phase B).
+A fact with no source reads "not found in the sources read", never "none". The saved pages are the owner's saves; they are kept outside this repository. Their file names and sha256 are under "Sources". The date each was saved: not found in the sources read (the owner's address lists hold addresses only).
 
 ## State and session
 
@@ -10,7 +10,7 @@ A fact with no source reads "not found in the sources read", never "none". The s
 - **Why this state:** Madison is a validated municipality (`docs/data/LEGISTAR_SOURCE_TERMS.md`), so one product set gets both sources. The selection criteria are the software design document's: the source (API and bulk) and access terms, authentication, rate limits, formats and repeatable retrieval (`docs/design/SOFTWARE_DESIGN_DOCUMENT.md` lines 155 and 159).
 - **Why this session:** its files were last updated in early 2025. That points to a settled session; no page read says the session is finished.
 - **Format:** CSV, which the standard library reads.
-- **Ranked fallback states:** "Washington 2023-2024 Regular Session" (listing line 6215), then "Texas 88th Legislature (2023)" (listing line 5551). Outcome of the ranked list and any dropped state, with its reason: Phase C.
+- **Ranked fallback states:** "Washington 2023-2024 Regular Session" (listing line 6215), then "Texas 88th Legislature (2023)" (listing line 5551). Outcome: Wisconsin was kept. Its session was found and both runs on 2026-12-09 succeeded, so the fallback states were not used and no state was dropped.
 
 ## What was read from the saved pages
 
@@ -42,7 +42,7 @@ A fact with no source reads "not found in the sources read", never "none". The s
 | Documented limit | rate limiting exists (changelog 2020.10.13, `openstates_api_changelog.html:1244`); numbers not found in the sources read |
 | Documented window or response header | not found in the sources read |
 | Largest `per_page` | not found in the sources read |
-| Limit headers observed in a run | Phase C |
+| Limit headers observed in a run | not recorded: the script keeps no response header except `Retry-After` on a 429. No 429 occurred, and `retry_after` is `null` in both run reports |
 | The script's own limits | at most 20 requests in a run, at least 6 seconds apart; the spacing has no source |
 | A 429 | not retried; the run stops |
 
@@ -64,10 +64,14 @@ The owner keeps their own key. The script reads one environment variable, remove
 |---|---|
 | Jurisdiction lookup | `/jurisdictions` with `classification=state` and `include=legislative_sessions`; default page size |
 | Session | the one session whose name, with a leading `Wisconsin ` removed, equals `2023-2024 Regular Session` |
-| Selection | `/bills` with the session, `sort=first_action_asc`, `per_page=10`, pages 1 to 5 |
+| Selection | offline, before the key is read: the session's identifiers from the bulk file, duplicates dropped, sorted as text; N is the count; positions `floor(i × N / 50)` for i = 0 to 49 |
+| Retrieval | five `/bills` requests, ten identifiers each: the session, one `identifier` pair per bill, `per_page=10`, `page=1`; no `sort`, no `include`. Each answer must hold exactly the ten requested identifiers on one page |
 | Page size default on `/bills` | 10 |
+| Sort used | none |
 | Sample | positions 1, 6, 11, 16, 21, 26, 31, 36, 41 and 46 of the 50 identifiers sorted as text |
 | Tie order | not found in the sources read |
+
+**Why the paged sort was dropped.** The documented `sort` options are `updated_asc`, `updated_desc`, `first_action_asc`, `first_action_desc`, `latest_action_asc` and `latest_action_desc` (`openstates_openapi.json`). Each names one date field and a direction. Tie order: not found in the sources read. On 2026-12-09 both runs of an earlier script, which paged `/bills` with `sort=first_action_asc`, stopped with `repeated_bill`: six of the ten page-3 rows repeated page-2 rows. The cause is not established. The selection above no longer depends on the API's order across pages.
 
 ## Field mapping
 
@@ -88,7 +92,9 @@ A column is compared only where its name is a `Bill` field name; no other pairin
 
 **Limits on the zip:** at most 14 members and 22475102 unpacked bytes, the listed count and the sum of the listed sizes (`MEMBER_SIZES` in the script). A zip outside them is refused.
 
-How values are compared: a string stays as it is; `null` or an absent field is empty; any other value is compact JSON; a CSV cell is used as it is. A result is `same`, `differs`, `missing_in_bulk` or `missing_in_api`. In the API, `classification`, `subject` and `jurisdiction` hold list or object values. How the CSV writes those cells is not known until a run; a difference of format shows as `differs`, and nothing is normalized.
+How values are compared: a string stays as it is; `null` or an absent field is empty; any other value is compact JSON; a CSV cell is used as it is. A result is `same`, `differs`, `missing_in_bulk` or `missing_in_api`. In the API, `classification`, `subject` and `jurisdiction` hold list or object values. A difference of format shows as `differs`, and nothing is normalized. In the runs, `classification` and `jurisdiction` differ for all ten samples and `subject` is the same. The values are not kept here, so whether a difference is one of format or of content is not established.
+
+Each entry of a run's `sample_comparison.json` holds exactly five keys: `identifier`, `field`, `result`, `live_sha256` (the sha256 of the API value) and `bulk_sha256` (the sha256 of the bulk cell, `null` when the bill is missing from the bulk data).
 
 ## The bulk file
 
@@ -104,27 +110,33 @@ Differences between the bulk rows and the API may come from timing.
 
 | Item | Value |
 |---|---|
-| Script sha256 | Phase C |
-| Run 1: stamp, result, bills | Phase C |
-| Run 2: stamp, result, bills | Phase C |
-| Same identifiers in both runs | Phase C |
-| Sample comparison summary | Phase C |
-| Secret scan (run by the owner) | Phase C |
-| Failures | Phase C |
+| Script sha256 | `512fe8277f94fce6c515becf07c3fe2fd1fde6f596fff2d150365007c09cdb42`, in both run reports |
+| Run 1: stamp, result, bills | `20261209T165752Z`: success, all steps successful, 50 bills from the API, 2655 bulk identifiers, 7 requests |
+| Run 2: stamp, result, bills | `20261209T170040Z`: success, all steps successful, 50 bills from the API, 2655 bulk identifiers, 9 requests |
+| Same identifiers in both runs | yes: `compare_20261209T165752Z_20261209T170040Z.json` holds `"same_identifiers": true` and `"differing_identifiers": []`. Both `ids.txt` have sha256 `0eb6ac9943e67754850b0f23896e35d1f90ea5fe48c23f598cde6b321723759e` |
+| Sample comparison summary | ten sample bills, five fields each: 30 `same`, 20 `differs`, none missing. `id`, `title` and `subject` are the same for all ten. `classification` and `jurisdiction` differ for all ten. Both runs' `sample_comparison.json` are byte-identical |
+| Secret scan (run by the owner) | not run yet |
+| Failures | none in the two runs above. Why run 2 made 9 requests against run 1's 7 is not recorded in its report |
+
+**Earlier runs.** Earlier scripts were run on 2026-12-09 before these two. Two runs of the paged script (sha256 `5ecfe741ff931d28317dac88da97ee6a4f9f121fb69ed6fff02ab7ae34d2dd82`) failed with `repeated_bill` (see "Why the paged sort was dropped"). Two successful runs of the script before the digest key was renamed (sha256 `303c099f0a69b0cbf188df57a9a8aa0cd403563eb88b4cdde158992033521e27`) gave the same identifiers and the same result counts as the runs above. None of those runs' files is committed here; they are kept outside this repository as the owner's run evidence.
 
 ## What is committed
 
-Under `docs/data/L325_run/`: each run's report, summary, identifiers and sample comparison, and the comparison of two runs. They hold identifiers, field names, results, counts and hashes. No bill title or text, no person's name, no raw answer, no differing value and no bulk file is committed.
+Under `docs/data/L325_run/`:
+- each of the two runs' report, summary, identifiers and sample comparison;
+- the comparison of the two runs.
+
+They hold identifiers, field names, results, counts and hashes. No bill title or text, no person's name, no raw answer, no differing value and no bulk file is committed.
 
 ## Sources
 
 | File | Address | Date saved | sha256 |
 |---|---|---|---|
-| `openstates_api_v3_docs.html` | `https://docs.openstates.org/api-v3/` | Phase B | `60d794fef8e3e6f6a14df91f65e109cf77281f8115e174f51b86a46f540b2de0` |
-| `openstates_bulk_page.html` | `https://open.pluralpolicy.com/data/` | Phase B | `0de1f9c805fc518deec62f460a04e59e2c8a9da2a07d93df47306cdf9324a518` |
-| `openstates_terms_1.html` | `https://open.pluralpolicy.com/tos/` | Phase B | `047d4e6a2d6391498b84849b4fe9db57d4b5abe9bda095a51a1dfcf500a989e9` |
-| `openstates_session_csv_listing.html` | `https://open.pluralpolicy.com/data/session-csv/` | Phase B | `7d98233c8480eda906b8ca59ac622eac6f2576f6c1dd6911b0c0d1c6bfbd9db7` |
-| `openstates_api_changelog.html` | `https://docs.openstates.org/api-v3/changelog/` | Phase B | `f19aa8d95084f753cfcdf8b7c8890a2a15dede6045d89075bcc3246964b2c729` |
-| `openstates_openapi.json` | `https://v3.openstates.org/openapi.json` | Phase B | `6d7f86636f9d4e4fe9fdb7623eb8090800121fd0f1fde825fd7e6409b111c9af` |
+| `openstates_api_v3_docs.html` | `https://docs.openstates.org/api-v3/` | not found in the sources read | `60d794fef8e3e6f6a14df91f65e109cf77281f8115e174f51b86a46f540b2de0` |
+| `openstates_bulk_page.html` | `https://open.pluralpolicy.com/data/` | not found in the sources read | `0de1f9c805fc518deec62f460a04e59e2c8a9da2a07d93df47306cdf9324a518` |
+| `openstates_terms_1.html` | `https://open.pluralpolicy.com/tos/` | not found in the sources read | `047d4e6a2d6391498b84849b4fe9db57d4b5abe9bda095a51a1dfcf500a989e9` |
+| `openstates_session_csv_listing.html` | `https://open.pluralpolicy.com/data/session-csv/` | not found in the sources read | `7d98233c8480eda906b8ca59ac622eac6f2576f6c1dd6911b0c0d1c6bfbd9db7` |
+| `openstates_api_changelog.html` | `https://docs.openstates.org/api-v3/changelog/` | not found in the sources read | `f19aa8d95084f753cfcdf8b7c8890a2a15dede6045d89075bcc3246964b2c729` |
+| `openstates_openapi.json` | `https://v3.openstates.org/openapi.json` | not found in the sources read | `6d7f86636f9d4e4fe9fdb7623eb8090800121fd0f1fde825fd7e6409b111c9af` |
 
 The addresses are those in the owner's `saved_addresses.txt` and `saved_addresses_bulk2.txt`; which line belongs to which file is read from the names. The `Bill` field names and the paging members the script reads are those of `openstates_openapi.json`.
