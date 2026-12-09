@@ -435,6 +435,8 @@ def test_the_shipped_table_compares_each_mapped_field(tmp_path):
     fields = [field for _, field in script.COMPARED_FIELDS]
     assert len(entries) == 10 * len(fields)
     assert {entry["field"] for entry in entries} == set(fields)
+    keys = {"identifier", "field", "result", "live_sha256", "bulk_sha256"}
+    assert all(set(entry) == keys for entry in entries)
 
 
 class FakeReply:

@@ -542,7 +542,7 @@ def compare_sample(bills, rows, mapping):
                     "identifier": identifier,
                     "field": field,
                     "result": result,
-                    "api_sha256": sha256_hex(api_text.encode("utf-8")),
+                    "live_sha256": sha256_hex(api_text.encode("utf-8")),
                     "bulk_sha256": bulk_hash,
                 }
             )
