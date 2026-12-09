@@ -518,6 +518,112 @@ def test_a_redirect_to_an_unlisted_place_is_refused(newurl, expected):
 
 
 @pytest.mark.parametrize(
+    "elsewhere",
+    [
+        "https://houstontx.gov/core/Jun1626.pdf",
+        agenda_url("Jun1626") + "?sid=SYNTHSESSION",
+    ],
+)
+def test_a_document_redirected_outside_the_agenda_folder_is_refused(
+    tmp_path, elsewhere
+):
+    """A same-host final address outside the agenda folder stops the run."""
+    site = FakeSite()
+
+    def redirected(url, timeout):
+        if url == agenda_url("Jun1626"):
+            return script.Response(200, elsewhere, make_document("Jun1626"))
+        return None
+
+    site.override = redirected
+    code, _, report = do_run(tmp_path, site)
+    assert code != 0
+    assert failure_classes(report) == ["address_not_allowed"]
+    assert report["steps"]["retrieval"] == "failure"
+    stamp_dir = tmp_path / "out" / report["stamp"]
+    assert not (stamp_dir / "pdf").exists()
+    for data in clone_bytes(tmp_path):
+        assert b"SYNTHSESSION" not in data
+
+
+@pytest.mark.parametrize(
+    ("requested", "final"),
+    [
+        (script.PRIVACY_URL, "https://www.houstontx.gov/core/privacy"),
+        (script.INDEX_URL, "https://houstontx.gov/core/agendaindex"),
+        (agenda_url("Jun1626"), AGENDA_BASE + "blocked/Jun1626.pdf"),
+    ],
+)
+def test_a_final_address_that_robots_disallows_stops_the_run(
+    tmp_path, requested, final
+):
+    """A page or document whose final address robots.txt disallows stops the run."""
+    site = FakeSite()
+    blocked = "/sites/default/files/migrated/citysec/agenda/2026/blocked/"
+    site.robots[BARE_ROBOTS] += f"Disallow: {blocked}\n".encode()
+    bodies = {
+        script.PRIVACY_URL: site.privacy,
+        script.INDEX_URL: site.index,
+        agenda_url("Jun1626"): make_document("Jun1626"),
+    }
+
+    def redirected(url, timeout):
+        if url == requested:
+            return script.Response(200, final, bodies[url])
+        return None
+
+    site.override = redirected
+    code, _, report = do_run(tmp_path, site)
+    assert code != 0
+    assert failure_classes(report) == ["robots_disallowed"]
+    assert report["failures"][0]["subject"] == final
+    is_document = requested.endswith(".pdf")
+    assert site.document_requests() == ([requested] if is_document else [])
+    assert not (tmp_path / "out" / report["stamp"] / "pdf").exists()
+
+
+@pytest.mark.parametrize("suffix", ["?sid=SYNTHSESSION", "#SYNTHFRAGMENT"])
+@pytest.mark.parametrize(
+    ("requested", "expected"),
+    [
+        (BARE_ROBOTS, "robots_unreadable"),
+        (script.PRIVACY_URL, "page_not_usable"),
+        (script.INDEX_URL, "page_not_usable"),
+    ],
+)
+def test_a_page_whose_final_address_has_a_query_or_fragment_is_refused(
+    tmp_path, requested, expected, suffix
+):
+    """A robots, privacy or index page ending at a query or fragment stops the run."""
+    site = FakeSite()
+
+    def redirected(url, timeout):
+        if url == requested:
+            pages = {
+                BARE_ROBOTS: site.robots[BARE_ROBOTS],
+                script.PRIVACY_URL: site.privacy,
+                script.INDEX_URL: site.index,
+            }
+            return script.Response(200, requested + suffix, pages[url])
+        return None
+
+    site.override = redirected
+    code, run_dir, report = do_run(tmp_path, site)
+    assert code != 0
+    assert failure_classes(report) == [expected]
+    assert site.document_requests() == []
+    sources_path = run_dir.parent.parent / "L324_sources" / report["stamp"]
+    sources_path = sources_path / "sources.json"
+    if sources_path.exists():
+        text = sources_path.read_text(encoding="utf-8")
+        assert "?" not in text
+        assert "#" not in text
+    for data in clone_bytes(tmp_path):
+        assert b"SYNTHSESSION" not in data
+        assert b"SYNTHFRAGMENT" not in data
+
+
+@pytest.mark.parametrize(
     ("error", "expected", "attempts"),
     [
         (("timeout", None), "timeout", 3),

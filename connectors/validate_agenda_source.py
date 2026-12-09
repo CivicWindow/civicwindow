@@ -615,7 +615,16 @@ class Run:
                 self.stop("robots", address, "robots_disallowed")
 
     def record_page(self, url, name, response):
-        """Save one source page byte for byte and list it in sources.json."""
+        """Save one source page byte for byte and list it in sources.json.
+
+        A page whose final address has a query or a fragment is refused before
+        anything is written, so no "?" or "#" reaches sources.json.
+        """
+        parts = urllib.parse.urlsplit(response.final_url)
+        if parts.query or parts.fragment:
+            if name.startswith("robots_"):
+                self.stop("robots", name.removeprefix("robots_"), "robots_unreadable")
+            self.stop("pages", name, "page_not_usable")
         fetched_at = iso_time(self.fetcher.last_sent_at)
         file_name = f"{name}.page"
         write_bytes_new(self.stamp_dir / "pages" / file_name, response.body)
@@ -640,6 +649,7 @@ class Run:
             self.stop("pages", name, error.failure_class)
         if not response.body or host_problem(response.final_url):
             self.stop("pages", name, "page_not_usable")
+        self.check_allowed_by_robots([response.final_url])
         self.record_page(url, name, response)
         return response
 
@@ -691,8 +701,12 @@ class Run:
             response = self.fetcher.fetch(candidate.address)
         except FetchError as error:
             self.stop("retrieval", candidate.agenda_id, error.failure_class)
-        if host_problem(response.final_url):
+        # The final address of a redirect must pass the same check as a listed
+        # address. Robots is checked on that final address only, after it was
+        # fetched; intermediate hops are not checked.
+        if address_problem(response.final_url):
             self.stop("retrieval", candidate.agenda_id, "address_not_allowed")
+        self.check_allowed_by_robots([response.final_url])
         retrieved_at = iso_time(self.fetcher.last_sent_at)
         data = response.body
         write_bytes_new(self.stamp_dir / "pdf" / f"{candidate.agenda_id}.pdf", data)

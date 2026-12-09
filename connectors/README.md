@@ -75,7 +75,7 @@ A live run makes network requests. It is started by a person, after the script h
 
     uv --directory <clone>/ml run --locked --extra connectors python -I -B <clone>/connectors/validate_agenda_source.py --out-dir <folder outside the repository>
 
-`--compare <stampA> <stampB>` compares two finished runs from their manifests and makes no network call. Exit code 0 means the pages were saved, 20 agendas were counted, each has a text file and no address was refused. A stamp folder that already exists ends the run with exit code 1 before any report is written; this is deliberate, so that an earlier run's files are never replaced, and it is tested.
+`--compare <stampA> <stampB>` compares two finished runs from their manifests and makes no network call; `--out-dir` is still required with it. Exit code 0 means the pages were saved, 20 agendas were counted, each has a text file and no address was refused. A stamp folder that already exists ends the run with exit code 1; no earlier run's files are replaced, and it is tested.
 
 | Path | Content | Committed |
 |---|---|---|
