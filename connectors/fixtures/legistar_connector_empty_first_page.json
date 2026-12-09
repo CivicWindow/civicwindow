@@ -1,0 +1,16 @@
+{
+  "synthetic": "SYNTHETIC reply shape, written by hand for ticket L328. Copied from no source.",
+  "what": "Five matters wanted, and the first page is an empty list with HTTP 200: the source answered with nothing. No failure, no records, one attempt.",
+  "wanted": 5,
+  "replies": [
+    {
+      "status": 200,
+      "body": []
+    }
+  ],
+  "expected": {
+    "source_ids": [],
+    "attempts": 1,
+    "failure_class": null
+  }
+}

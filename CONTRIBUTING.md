@@ -1,6 +1,6 @@
 # Contributing to CivicWindow
 
-**Status:** Working agreement. Git and automated enforcement are not yet active.
+**Status:** Working agreement. The repository is published, and its branch rules are enforced by rulesets on GitHub.
 
 1. Define a ticket with owner, baseline, acceptance criteria, affected module and prerequisites.
 2. Keep unfinished work on independent ticket branches once Git exists. Record dependencies on other unfinished tickets explicitly.
@@ -26,9 +26,9 @@ Every contributor follows the same conventions, whatever the module, branch or r
 - Setting up a machine: the [development environment guide](docs/operations/DEV_ENVIRONMENT.md).
 - The ticket board and the course mapping: the [ticket-board guide](docs/operations/TICKET_BOARD_SETUP.md).
 
-Enforcement: checked in pull-request review; the `commit-messages` and `commit-format` jobs check commit messages in continuous integration, and they first run on the first pull request after the repository is published.
+Enforcement: checked in pull-request review; the `commit-messages` and `commit-format` jobs check commit messages in continuous integration on every pull request into `dev` and `main`.
 
-**Status:** Proposed. The conventions are written down now. The tools that check them are in the lint and CI configuration, not in the build files: the CI workflows exist and have not run yet, and until their first run, review is the check.
+**Status:** Proposed. The conventions are written down now. The tools that check them are in the lint and CI configuration, not in the build files: the CI workflows in `.github/workflows/` run on every pull request into `dev` and `main`, and review checks what they do not.
 
 ## Commit messages
 
@@ -58,6 +58,6 @@ Example:
 
 A commit template is in [.gitmessage](.gitmessage). To use it in a clone, run `git config commit.template .gitmessage`.
 
-Enforcement: the `commit-messages` job (the closing-keyword rule, required) and the `commit-format` job (the format rules, advisory) check commit messages in continuous integration; an optional local hook is not provided yet. The jobs first run on the first pull request after the repository is published; until then, review is the check.
+Enforcement: the `commit-messages` job (the closing-keyword rule, required) and the `commit-format` job (the format rules, advisory) check commit messages in continuous integration on every pull request into `dev` and `main`; an optional local hook is not provided yet.
 
 The shared policies live in [governance](governance/README.md). No sentence here authorizes an integration or production promotion.

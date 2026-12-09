@@ -1,0 +1,13 @@
+{
+  "synthetic": "SYNTHETIC reply shape, written by hand for ticket L328. Copied from no source.",
+  "what": "The modeled bad token, case two: the source answers HTTP 403. It is not retried, so one attempt is made, and the failure class is http_403, distinct from timeout.",
+  "wanted": 3,
+  "replies": [
+    {"status": 403}
+  ],
+  "expected": {
+    "source_ids": [],
+    "attempts": 1,
+    "failure_class": "http_403"
+  }
+}

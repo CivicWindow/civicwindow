@@ -1,17 +1,17 @@
 package org.civicwindow.data.localstorage
 
-// DRAFT (L340 Phase A, part J). Written, never compiled. No migration code (version 1).
+// DRAFT (L340 Phase A, part J; L333 adds the retrieval log). Written, never compiled. No migration
+// code (version 1).
 //
-// Whole-file draft of L329's RoomLocalStorage.kt after fix round 1 (L329 draft sha256 0d9aeac2...)
-// with two additions: the FilterDao constructor parameter and filterRecords(filter).
-// NOTE: the constructor now takes two parameters, so L329's LocalStorageTest.kt, which built
-// RoomLocalStorage(database.dao()), is replaced by L340's whole-file LocalStorageTest.kt, which
-// builds RoomLocalStorage(database.dao(), database.filterDao()). See FILTERS_DESIGN.md.
+// L333: the constructor takes a third parameter, the FetchEventDao, and the class also implements
+// RetrievalLog. LocalStorageTest.kt and RecordFilterTest.kt are changed to match. See
+// OUTCOMES_DESIGN.md.
 
 class RoomLocalStorage(
     private val dao: LocalStorageDao,
     private val filterDao: FilterDao,
-) : LocalStorage {
+    private val fetchEventDao: FetchEventDao,
+) : LocalStorage, RetrievalLog {
 
     override suspend fun storeJurisdiction(jurisdiction: Jurisdiction) {
         dao.storeJurisdictionRow(jurisdiction.name, jurisdiction.kind)
@@ -28,8 +28,36 @@ class RoomLocalStorage(
         dao.listInterests().map { Interest(kind = it.interestKind, text = it.interestText) }
 
     override suspend fun storeRecord(record: StoredRecord) {
+        validateNewRecord(record)
         dao.storeRecordRows(record)
     }
+
+    override suspend fun storeRetrieval(event: FetchEvent, records: List<StoredRecord>): Long {
+        validateRetrieval(event, records)
+        return dao.storeRetrievalRows(toEntity(event), records)
+    }
+
+    override suspend fun recordOutcome(event: FetchEvent): Long {
+        validateOutcomeOnly(event)
+        return dao.insertFetchEvent(toEntity(event))
+    }
+
+    override suspend fun sourceStatus(
+        sourceKey: String,
+        now: String,
+        staleAfterSeconds: Long,
+    ): SourceStatus =
+        computeSourceStatus(sourceKey, listOutcomes(sourceKey), now, staleAfterSeconds)
+
+    // The time given as `now` and the threshold do not change which event was the last success.
+    override suspend fun lastSuccess(sourceKey: String): String? =
+        computeSourceStatus(sourceKey, listOutcomes(sourceKey), ANY_TIME, 0).lastSuccessAt
+
+    override suspend fun listOutcomes(sourceKey: String): List<FetchEvent> =
+        fetchEventDao.listForSource(sourceKey).map { toEvent(it) }
+
+    override suspend fun sourceKeyOfEvent(fetchEventId: Long?): String? =
+        fetchEventId?.let { fetchEventDao.sourceKeyOf(it) }
 
     override suspend fun listRecords(): List<StoredRecord> {
         val jurisdictions = dao.listJurisdictions().associateBy { it.id }
@@ -61,6 +89,7 @@ class RoomLocalStorage(
                 itemIdentifier = row.itemIdentifier,
                 title = row.title,
                 text = row.text,
+                fetchEventId = row.fetchEventId,
             )
         }
 
@@ -82,5 +111,28 @@ class RoomLocalStorage(
         itemIdentifier = item?.itemIdentifier,
         title = item?.title,
         text = item?.text,
+        fetchEventId = artifact.fetchEventId,
     )
+
+    private fun toEntity(event: FetchEvent): FetchEventEntity = FetchEventEntity(
+        sourceKey = event.sourceKey,
+        finishedAt = event.finishedAt,
+        outcome = event.outcome.name,
+        failureClass = event.failureClass,
+        recordCount = event.recordCount,
+        rejectedCount = event.rejectedCount,
+    )
+
+    private fun toEvent(row: FetchEventEntity): FetchEvent = FetchEvent(
+        sourceKey = row.sourceKey,
+        finishedAt = row.finishedAt,
+        outcome = RetrievalOutcome.valueOf(row.outcome),
+        failureClass = row.failureClass,
+        recordCount = row.recordCount,
+        rejectedCount = row.rejectedCount,
+    )
+
+    private companion object {
+        const val ANY_TIME = "2000-01-01T00:00:00Z"
+    }
 }

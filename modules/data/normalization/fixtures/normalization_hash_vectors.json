@@ -1,0 +1,55 @@
+{
+  "synthetic": true,
+  "note": "Content hash vectors (L330). Each sha256 was computed with sha256sum over a file holding exactly the preimage text in UTF-8 with line feeds. v4 is a vector of the hash function only: an empty title is refused by validation.",
+  "vectors": [
+    {
+      "name": "required fields only",
+      "record": {
+        "municipality": "Example City",
+        "source_id": "556",
+        "source_link": "https://example.invalid/api/matters/556"
+      },
+      "preimage": "municipality=12:Example City\nsource_id=3:556\nsource_link=39:https://example.invalid/api/matters/556\n",
+      "sha256": "d9a880066dfd01c18278ca42afa24e93f61f277a279290ac5075466df1344f0f"
+    },
+    {
+      "name": "non-ASCII, lengths in UTF-8 bytes",
+      "record": {
+        "municipality": "Example City",
+        "source_id": "556",
+        "source_link": "https://example.invalid/api/matters/556",
+        "title": "Café señal",
+        "text": "5 € per ride"
+      },
+      "preimage": "municipality=12:Example City\nsource_id=3:556\nsource_link=39:https://example.invalid/api/matters/556\ntitle=12:Café señal\ntext=14:5 € per ride\n",
+      "sha256": "de2e0a1ef7c45f44df5c5f43b2c6560ff6f9ad49d1d537a9042d22c9b0d60fc6"
+    },
+    {
+      "name": "all six, with a line feed inside a value and excluded fields",
+      "record": {
+        "text": "Line one\nLine two",
+        "title": "A title",
+        "item_identifier": "2026-0042",
+        "source_link": "https://example.invalid/api/matters/556",
+        "source_id": "556",
+        "municipality": "Example City",
+        "retrieved_at": "2026-12-01T10:00:00Z",
+        "body_name": "A body",
+        "meeting_date": "2026-12-01"
+      },
+      "preimage": "municipality=12:Example City\nsource_id=3:556\nsource_link=39:https://example.invalid/api/matters/556\nitem_identifier=9:2026-0042\ntitle=7:A title\ntext=17:Line one\nLine two\n",
+      "sha256": "f8defc405fc13a27b33a16e8e0aa3c149863b6c04b09d53628c0ce45f3c41949"
+    },
+    {
+      "name": "an empty title differs from an absent one",
+      "record": {
+        "municipality": "Example City",
+        "source_id": "556",
+        "source_link": "https://example.invalid/api/matters/556",
+        "title": ""
+      },
+      "preimage": "municipality=12:Example City\nsource_id=3:556\nsource_link=39:https://example.invalid/api/matters/556\ntitle=0:\n",
+      "sha256": "db17af6f74718a4cef411156e4ef565e1f20beb4582ea068fc959d1526237cc6"
+    }
+  ]
+}

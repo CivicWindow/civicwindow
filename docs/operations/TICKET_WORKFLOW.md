@@ -1,6 +1,6 @@
 # Ticket workflow
 
-**Status:** Planned issue/PR workflow; tracker and Git are not configured.
+**Status:** In use: tickets are GitHub issues on the organization's Project, and the repository's rulesets guard the branches ([branching policy](../../governance/BRANCHING_POLICY.md)). Rules marked provisional may change.
 
 Each ticket identifies owner, role, feature, acceptance criteria, integration baseline, affected contracts, prerequisites and verification. Work begins on an isolated ticket branch. The role accepts exact reviewed changes after applicable module/contract checks. A blocked ticket records its reason; it does not hold an unrelated completed ticket.
 
