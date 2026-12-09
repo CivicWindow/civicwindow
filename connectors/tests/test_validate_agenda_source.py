@@ -624,6 +624,72 @@ def test_a_page_whose_final_address_has_a_query_or_fragment_is_refused(
 
 
 @pytest.mark.parametrize(
+    ("requested", "name", "final"),
+    [
+        (
+            script.PRIVACY_URL,
+            "privacy",
+            "https://www.houstontx.gov/core/privacy?sid=SYNTHSESSION",
+        ),
+        (
+            script.INDEX_URL,
+            "index",
+            "https://houstontx.gov/core/agendaindex?sid=SYNTHSESSION",
+        ),
+    ],
+)
+def test_a_query_is_refused_before_robots_names_the_page(
+    tmp_path, requested, name, final
+):
+    """A disallowed final address with a query stops before robots names it."""
+    site = FakeSite()
+    for robots in site.robots.values():
+        assert b"Disallow: /core/" in robots
+    bodies = {script.PRIVACY_URL: site.privacy, script.INDEX_URL: site.index}
+
+    def redirected(url, timeout):
+        if url == requested:
+            return script.Response(200, final, bodies[url])
+        return None
+
+    site.override = redirected
+    code, run_dir, report = do_run(tmp_path, site)
+    assert code != 0
+    assert failure_classes(report) == ["page_not_usable"]
+    assert report["failures"][0]["subject"] == name
+    assert site.document_requests() == []
+    stamp = report["stamp"]
+    sources = run_dir.parent.parent / "L324_sources" / stamp / "sources.json"
+    written = [run_dir / "run_report.json", sources]
+    out_stamp = tmp_path / "out" / stamp
+    written += [path for path in out_stamp.rglob("*") if path.is_file()]
+    for path in written:
+        assert b"SYNTHSESSION" not in path.read_bytes()
+    for data in clone_bytes(tmp_path):
+        assert b"SYNTHSESSION" not in data
+
+
+@pytest.mark.parametrize("suffix", ["?sid=SYNTHSESSION", "#SYNTHFRAGMENT"])
+def test_the_www_robots_with_a_query_or_fragment_is_refused(tmp_path, suffix):
+    """The www host's robots.txt ending at a query or fragment stops the run."""
+    site = FakeSite()
+
+    def redirected(url, timeout):
+        if url == WWW_ROBOTS:
+            return script.Response(200, WWW_ROBOTS + suffix, site.robots[url])
+        return None
+
+    site.override = redirected
+    code, _, report = do_run(tmp_path, site)
+    assert code != 0
+    assert failure_classes(report) == ["robots_unreadable"]
+    assert report["failures"][0]["subject"] == "www.houstontx.gov"
+    for data in clone_bytes(tmp_path):
+        assert b"SYNTHSESSION" not in data
+        assert b"SYNTHFRAGMENT" not in data
+
+
+@pytest.mark.parametrize(
     ("error", "expected", "attempts"),
     [
         (("timeout", None), "timeout", 3),

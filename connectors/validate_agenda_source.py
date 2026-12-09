@@ -649,6 +649,11 @@ class Run:
             self.stop("pages", name, error.failure_class)
         if not response.body or host_problem(response.final_url):
             self.stop("pages", name, "page_not_usable")
+        # Refuse a query or fragment before the robots check, which names the
+        # address it refuses, so neither reaches the run report.
+        parts = urllib.parse.urlsplit(response.final_url)
+        if parts.query or parts.fragment:
+            self.stop("pages", name, "page_not_usable")
         self.check_allowed_by_robots([response.final_url])
         self.record_page(url, name, response)
         return response
