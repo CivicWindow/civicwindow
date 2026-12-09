@@ -19,9 +19,13 @@ Use licensed, scrubbed samples with provenance and expected normalization result
 | `openstates_synthetic_jurisdictions.json` | Synthetic: written by hand for ticket L325. Copied from no source. The identifiers and the other state's name are made up. | The jurisdiction and session lookup in the offline tests |
 | `openstates_synthetic_bill.json` | Synthetic: written by hand for ticket L325. Copied from no source. Field names follow the API's description; every value is made up. | The bill template in the offline tests |
 | `openstates_synthetic_bulk_row.csv` | Synthetic: written by hand for ticket L325. Copied from no source. The column names are the real bulk file's header row; every value is made up. | The bulk row template in the offline tests |
+| `agenda_synthetic_index.html`, `agenda_synthetic_privacy.html` | Synthetic: written by hand for ticket L324. Copied from no source. The index has a table of "agenda" and "minutes" links with file names of a month, a day and a year, as the saved index page read for the ticket has; every link is made up. It has 26 agenda links, 24 of them usable: one is after the script's cutoff date and one has a name that is not a date. The privacy page has no terms link. | The agenda script's offline tests |
+| `agenda_synthetic_robots_allow.txt`, `agenda_synthetic_robots_disallow.txt` | Synthetic: written by hand for ticket L324. Copied from no source. The first disallows paths no agenda uses; the second disallows the agenda folder, so a run must stop before any agenda. | The agenda script's offline tests |
 
 The field names and the response shape of the Legistar fixtures are the script's assumptions. No saved page or observed response has verified them. Expected result: the script keeps only the municipality, the ID, the link it forms and the retrieval time. No normalization is tested.
 
 The `legistar_connector_*.json` files are reply shapes, not recorded replies: no real reply was saved or read for them, and the matter fields in them are the same assumption as above. "Recorded fixtures" in the ticket's completion criteria is met only in this weaker sense (the PM's ruling OI-2 on L328). No field beyond `MatterId` is mapped from them.
 
 The tests build unavailable, malformed and changed responses in the test code.
+
+The agenda script's documents are not stored: the offline tests build each made-up PDF body in the test code, and `tests/test_validate_agenda_extraction.py` builds the tiny PDFs that `pypdf` reads (a text PDF, a PDF with no text and a corrupt one). No saved page, agenda or text from the real archive is here.
