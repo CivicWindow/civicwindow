@@ -1,6 +1,7 @@
 package org.civicwindow.data.statelegislative
 
-// DRAFT (L331 Phase A). Written, never compiled (WAITS BLD-1, T-018r2 AC 6). No network import.
+// Not compiled by any role build until BLD-1 and this module's build file are both merged.
+// No network import.
 //
 // What the connector is handed. It reads no file, environment variable or build setting itself.
 
@@ -23,7 +24,7 @@ class HttpReply(val status: Int, val body: ByteArray)
 /**
  * Sends one request and returns its reply, off the caller's thread. It must not follow
  * redirects, add query parts or log headers. It throws [TransportException] when no reply came.
- * No HTTP library is in the catalog (P11 G-1 "HTTP stays no entry"); the binding is the app's.
+ * No HTTP library is in the catalog (the build plan keeps HTTP out); the binding is the app's.
  */
 fun interface HttpTransport {
     suspend fun send(request: HttpRequest): HttpReply
@@ -42,7 +43,7 @@ class BulkFile(val data: ByteArray, val obtainedAt: String)
 
 /**
  * One state and session. WAITS P-1 (L326 decides the state): no value is set in this module.
- * [pageSize] is the `per_page` asked; the API states no maximum (T-003r9:91).
+ * [pageSize] is the `per_page` asked; the API states no maximum.
  */
 data class OpenStatesEntry(
     val stateName: String,

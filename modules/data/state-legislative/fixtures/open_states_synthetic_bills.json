@@ -1,6 +1,6 @@
 {
   "synthetic": true,
-  "note": "SYNTHETIC. Made up for the L331 offline tests; no field was copied from Open States. The ids follow the record address /bills/ocd-bill/{uuid} (T-003r9:90) with a made-up suffix, not a uuid (OI-5). The state and session are placeholders (WAITS P-1).",
+  "note": "SYNTHETIC. Made up for the L331 offline tests; no field was copied from Open States. The ids follow the record address /bills/ocd-bill/{uuid} with a made-up suffix, not a uuid (OI-5). The state and session are placeholders (WAITS P-1).",
   "entry": {
     "state_name": "Synthetic State",
     "jurisdiction": "Synthetic State",

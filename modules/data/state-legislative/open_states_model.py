@@ -1,12 +1,11 @@
-"""Reference model of the Open States connector's rules (ticket L331, Phase A).
+"""Reference model of the Open States connector's rules (ticket L331).
 
-DRAFT, never run. This is a model of the stated rules (T-018r1:20-33 as T-018r2
-amends it), not the Kotlin connector. It asks the API for bills, falls back to
-the bulk file when the API answers HTTP 429, and maps each bill to a civic
-record (L327, v0.1). It works over a transport and a key provider handed to it,
-so a test can run it on synthetic replies. It makes no network call, reads no
-environment setting, key or file, and uses only the standard library. Nothing
-happens on import.
+This is a model of the ticket's stated rules, not the Kotlin connector. It
+asks the API for bills, falls back to the bulk file when the API answers HTTP
+429, and maps each bill to a civic record (L327, v0.1). It works over a
+transport and a key provider handed to it, so a test can run it on synthetic
+replies. It makes no network call, reads no environment setting, key or file,
+and uses only the standard library. Nothing happens on import.
 
 Waits (marked ``WAITS`` below):
 
@@ -17,7 +16,7 @@ Waits (marked ``WAITS`` below):
   the bulk path fails ``bulk_unmapped`` until it is filled. Tests pass a
   synthetic map.
 * OI-3 (whitespace in identifiers) and OI-5 (the shape of ``id``): checked,
-  never repaired; a failure stops the run (T-018r1:32).
+  never repaired; a failure stops the run.
 """
 
 import csv
@@ -30,13 +29,13 @@ API_SCHEME = "https"
 API_HOST = "v3.openstates.org"
 API_ROOT = f"{API_SCHEME}://{API_HOST}"
 BILLS_PATH = "/bills"
-# The record address (T-003r9:90 "/bills/ocd-bill/{uuid}"), built, never fetched.
+# The record address ("/bills/ocd-bill/{uuid}"), built, never fetched.
 RECORD_LINK_PREFIX = f"{API_ROOT}/bills/"
 # OI-5: the ``id`` shape is assumed from the record address above.
 BILL_ID_PATTERN = re.compile(r"^ocd-bill/\S+\Z")
 KEY_HEADER = "X-API-KEY"
 JURISDICTION_KIND = "state"
-# T-003r9:91: ``per_page`` default 10; no maximum stated.
+# The API's ``per_page`` default is 10; no maximum is stated.
 DEFAULT_PAGE_SIZE = 10
 
 PATH_API = "api"
@@ -55,12 +54,12 @@ TITLE_SHAPE = "title_shape"
 BULK_UNMAPPED = "bulk_unmapped"
 BAD_ENTRY = "bad_entry"
 LIMITED_STATUS = 429
-# 401 and 403 are key faults and never fall back (T-018r1:28).
+# 401 and 403 are key faults and never fall back.
 
 # WAITS input 48: the CSV header of each field. Empty until L325 reads them.
 BULK_COLUMNS = {}
 BULK_FIELDS = ("id", "identifier", "title")
-# FIX2 F-3: ``csv.field_size_limit()``'s default. The model doesn't set it (it
+# ``csv.field_size_limit()``'s default. The model doesn't set it (it
 # is process-wide); the Kotlin's ``BulkReader.FIELD_LIMIT`` holds the same value.
 BULK_FIELD_LIMIT = 131072
 
@@ -244,18 +243,18 @@ def add_record(records, seen, record):
 def read_bulk(entry, bulk, wanted, columns):
     """Map the first ``wanted`` rows of the bulk CSV, in file order.
 
-    Malformed rows (FIX1 F-2, CONNECTOR_DESIGN.md §5): ``csv.DictReader``'s
+    Malformed rows (CONNECTOR_DESIGN.md §5): ``csv.DictReader``'s
     reading is the rule. An empty line is skipped; a short row's missing cells
     are None (no id or identifier: ``missing_field``; no title: left out);
     cells past the header are ignored.
 
-    FIX2 (A-135):
+    Parsing:
 
-    * F-1: the reader is non-strict, so a quote left open takes in the rest of
+    * The reader is non-strict, so a quote left open takes in the rest of
       the text and is saved as the last field; the Kotlin does the same.
-    * F-2: each mapped name must appear exactly once in the header; a missing
+    * Each mapped name must appear exactly once in the header; a missing
       or repeated one is ``bulk_unmapped``, so no column is picked by position.
-    * F-3: the header and every row are read inside one ``try``, before any
+    * The header and every row are read inside one ``try``, before any
       row is mapped, so any ``csv.Error`` is ``bad_data`` wherever it lies,
       as in the Kotlin, which parses the whole text first. A field over
       ``BULK_FIELD_LIMIT`` code points is one such error, and the Kotlin
@@ -341,13 +340,14 @@ class Connector:
     def collect(self, wanted, bulk=None):
         """Return a Result with at most ``wanted`` records.
 
-        No key: ``no_key`` and no request. HTTP 429: no retry; the bulk bytes
+        No key (absent, empty or whitespace only): ``no_key`` and no request.
+        HTTP 429: no retry; the bulk bytes
         supply the records (path ``bulk``), or with none supplied the result is
         ``http_429`` with path ``none``. Any other failure keeps the API
         records found before it. An empty answer is a success with no records.
         """
         key = self._key_provider()
-        if not isinstance(key, str) or key == "":
+        if not isinstance(key, str) or key.strip() == "":
             return Result([], NO_KEY, PATH_NONE)
         if wanted < 1:
             return Result([], None, PATH_API)

@@ -14,8 +14,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import org.civicwindow.data.normalization.ConnectorRecord
 
-// DRAFT (L331 Phase A). Written, never compiled. WAITS BLD-1 (the module registered, and the
-// kotlinx-serialization-json catalog entry, P11 AC 3) and this module's build file (AC 7).
+// Not compiled by any role build until BLD-1 (the module registered, and the
+// kotlinx-serialization-json catalog entry) and this module's build file are both merged.
 // No network call: the transport is injected. java.net.URI and URLEncoder only parse and encode
 // text; no socket or connection class is imported.
 //
@@ -50,7 +50,9 @@ class OpenStatesClient(
      */
     suspend fun collect(wanted: Int, bulk: BulkFile? = null): OpenStatesResult {
         val key = keyProvider.key()
-        if (key.isNullOrEmpty()) return OpenStatesResult(emptyList(), FailureClass.NO_KEY, CollectPath.NONE)
+        if (key.isNullOrBlank()) {
+            return OpenStatesResult(emptyList(), FailureClass.NO_KEY, CollectPath.NONE)
+        }
         if (wanted < 1) return OpenStatesResult(emptyList(), null, CollectPath.API)
         val records = mutableListOf<ConnectorRecord>()
         try {
@@ -59,9 +61,15 @@ class OpenStatesClient(
             if (error.failureClass != FailureClass.http(FailureClass.LIMITED_STATUS)) {
                 return OpenStatesResult(records.toList(), error.failureClass, CollectPath.API)
             }
-            if (bulk == null) return OpenStatesResult(emptyList(), error.failureClass, CollectPath.NONE)
+            if (bulk == null) {
+                return OpenStatesResult(emptyList(), error.failureClass, CollectPath.NONE)
+            }
             return try {
-                OpenStatesResult(BulkReader.read(entry, bulk, wanted, columns), null, CollectPath.BULK)
+                OpenStatesResult(
+                    BulkReader.read(entry, bulk, wanted, columns),
+                    null,
+                    CollectPath.BULK,
+                )
             } catch (bulkError: OpenStatesException) {
                 OpenStatesResult(emptyList(), bulkError.failureClass, CollectPath.BULK)
             }
@@ -76,7 +84,8 @@ class OpenStatesClient(
         while (records.size < wanted) {
             val reply = parseJson(send(pageUrl(page, size), key))
             val retrievedAt = clock.now()
-            val obj = reply as? JsonObject ?: throw OpenStatesException(FailureClass.UNEXPECTED_SHAPE)
+            val obj = reply as? JsonObject
+                ?: throw OpenStatesException(FailureClass.UNEXPECTED_SHAPE)
             val results = obj["results"] as? JsonArray
             val pagination = obj["pagination"] as? JsonObject
             if (results == null || pagination == null || results.size > size) {
@@ -84,7 +93,9 @@ class OpenStatesClient(
             }
             for (item in results.take(wanted - records.size)) {
                 val record = OpenStatesMapper.map(entry, rawBill(item), retrievedAt)
-                if (!seen.add(record.sourceId!!)) throw OpenStatesException(FailureClass.DUPLICATE_IDS)
+                if (!seen.add(record.sourceId!!)) {
+                    throw OpenStatesException(FailureClass.DUPLICATE_IDS)
+                }
                 records.add(record)
             }
             val maxPage = (pagination["max_page"] as? JsonPrimitive)?.intOrNull
@@ -154,7 +165,8 @@ class OpenStatesClient(
         }
 
         private fun rawBill(item: Any): RawBill {
-            val bill = item as? JsonObject ?: throw OpenStatesException(FailureClass.UNEXPECTED_SHAPE)
+            val bill = item as? JsonObject
+                ?: throw OpenStatesException(FailureClass.UNEXPECTED_SHAPE)
             return RawBill(text(bill, "id"), text(bill, "identifier"), text(bill, "title"))
         }
 
@@ -172,12 +184,17 @@ class OpenStatesClient(
 
 /** Reads the first `wanted` rows of the bulk CSV, in file order (RFC 4180 quoting). */
 object BulkReader {
-    fun read(entry: OpenStatesEntry, bulk: BulkFile, wanted: Int, columns: BulkColumns?): List<ConnectorRecord> {
+    fun read(
+        entry: OpenStatesEntry,
+        bulk: BulkFile,
+        wanted: Int,
+        columns: BulkColumns?,
+    ): List<ConnectorRecord> {
         if (columns == null) throw OpenStatesException(FailureClass.BULK_UNMAPPED)
         val rows = parseCsv(OpenStatesClient.decodeUtf8(bulk.data))
         val header = rows.firstOrNull() ?: throw OpenStatesException(FailureClass.BULK_UNMAPPED)
         val wantedColumns = listOf(columns.id, columns.identifier, columns.title)
-        // FIX2 F-2: each mapped name must appear exactly once; a missing or repeated one is
+        // Each mapped name must appear exactly once; a missing or repeated one is
         // `bulk_unmapped`, as in the model, so no side picks a column by position.
         if (wantedColumns.any { name -> header.count { it == name } != 1 }) {
             throw OpenStatesException(FailureClass.BULK_UNMAPPED)
@@ -187,13 +204,17 @@ object BulkReader {
         val titleAt = header.indexOf(columns.title)
         val records = mutableListOf<ConnectorRecord>()
         val seen = mutableSetOf<String>()
-        // FIX1 F-2: malformed rows as the model's csv.DictReader reads them (design §5). An empty
+        // Malformed rows as the model's csv.DictReader reads them (design §5). An empty
         // line is skipped; a short row's missing cells are absent (no id or identifier:
         // `missing_field`; no title: left out); cells past the header are ignored.
         for (row in rows.drop(1)) {
             if (records.size >= wanted) break
             if (row.isEmpty()) continue
-            val bill = RawBill(row.getOrNull(idAt), row.getOrNull(identifierAt), row.getOrNull(titleAt))
+            val bill = RawBill(
+                row.getOrNull(idAt),
+                row.getOrNull(identifierAt),
+                row.getOrNull(titleAt),
+            )
             val record = OpenStatesMapper.map(entry, bill, bulk.obtainedAt)
             if (!seen.add(record.sourceId!!)) throw OpenStatesException(FailureClass.DUPLICATE_IDS)
             records.add(record)
@@ -203,16 +224,16 @@ object BulkReader {
 
     /**
      * Python's `csv.field_size_limit()` default: a field of more code points is `bad_data` in the
-     * model, so it is here too (FIX2 F-3).
+     * model, so it is here too.
      */
     internal const val FIELD_LIMIT = 131072
 
     /**
      * Splits CSV text into rows of fields, read as Python's non-strict csv reader reads it.
-     * - An empty line gives an empty row, which [read] skips, as Python gives `[]` (FIX1 F-2).
+     * - An empty line gives an empty row, which [read] skips, as Python gives `[]`.
      * - A quote left open takes in the rest of the text, line breaks included, and is saved as
-     *   the last field at the end, as Python's non-strict reader does (FIX2 F-1).
-     * - A field of more than [FIELD_LIMIT] code points is `bad_data` (FIX2 F-3). It is the only
+     *   the last field at the end, as Python's non-strict reader does.
+     * - A field of more than [FIELD_LIMIT] code points is `bad_data`. It is the only
      *   failure, and the whole text is parsed first, as the model now reads every row first.
      */
     internal fun parseCsv(text: String): List<List<String>> {

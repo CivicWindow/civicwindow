@@ -7,18 +7,18 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// DRAFT (L331 Phase A). Written, never compiled, never run (WAITS BLD-1 and the build file,
-// T-018r2 AC 6). JVM unit tests over a fake transport; the same cases as
-// tests/test_open_states_model.py (T-018r1:44), except its L327-checker and Kotlin-text tests,
-// which only Python can run (FIX1 F-4). Every bill is made up; the key below is a
-// placeholder, not key-shaped. Delta d1: runTest (kotlinx-coroutines-test, added by
-// civicwindow.testing) replaces runBlocking; no test waits on time.
+// Not compiled or run by any role build until BLD-1 and this module's build file are both
+// merged. JVM unit tests over a fake transport; the same cases as
+// tests/test_open_states_model.py, except its L327-checker and Kotlin-text tests,
+// which only Python can run. Every bill is made up; the key below is a
+// placeholder, not key-shaped. runTest (kotlinx-coroutines-test, added by
+// civicwindow.testing) is used; no test waits on time.
 
 private const val PLACEHOLDER = "placeholder-for-tests-only"
 private const val CLOCK_TIME = "2026-12-01T10:00:00Z"
 private const val OBTAINED_AT = "2026-12-01T09:00:00Z"
 
-/** A title of exactly the field limit (FIX2 F-3). */
+/** A title of exactly the field limit. */
 private val AT_LIMIT = "a".repeat(BulkReader.FIELD_LIMIT)
 
 private val ENTRY = OpenStatesEntry("Synthetic State", "Synthetic State", "synthetic-session", 5)
@@ -27,7 +27,7 @@ private val COLUMNS = BulkColumns("synthetic_bill_id", "synthetic_identifier", "
 private fun bill(n: Int, identifier: String = "AB$n", title: String? = "A synthetic bill $n") =
     Triple("ocd-bill/synthetic-%04d".format(n), identifier, title)
 
-// The 12th bill has no title, as in the Python fixture (FIX1 F-4).
+// The 12th bill has no title, as in the Python fixture.
 private val BILLS = (1..11).map { bill(it) } + bill(12, title = null)
 
 /** A JSON string: backslash, quote and every control character escaped. */
@@ -65,7 +65,8 @@ private class FakeTransport(
         val slice = bills.drop((page - 1) * size).take(size)
         val maxPage = maxOf(1, (bills.size + size - 1) / size)
         val results = slice.joinToString(",") { (id, identifier, title) ->
-            "{\"id\":${jsonText(id)},\"identifier\":${jsonText(identifier)},\"title\":${jsonText(title)}}"
+            "{\"id\":${jsonText(id)},\"identifier\":${jsonText(identifier)}," +
+                "\"title\":${jsonText(title)}}"
         }
         val body = "{\"results\":[$results],\"pagination\":{\"per_page\":$size,\"page\":$page," +
             "\"max_page\":$maxPage,\"total_items\":${bills.size}}}"
@@ -74,7 +75,9 @@ private class FakeTransport(
 }
 
 private fun bulkFile(): BulkFile {
-    val rows = BILLS.joinToString("") { (id, identifier, title) -> "$id,$identifier,${title ?: ""},x\r\n" }
+    val rows = BILLS.joinToString("") { (id, identifier, title) ->
+        "$id,$identifier,${title ?: ""},x\r\n"
+    }
     val text = "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_extra\r\n$rows"
     return BulkFile(text.toByteArray(Charsets.UTF_8), OBTAINED_AT)
 }
@@ -94,6 +97,14 @@ class OpenStatesClientTest {
             assertEquals(OpenStatesResult(emptyList(), "no_key", CollectPath.NONE), result)
             assertTrue(transport.calls.isEmpty())
         }
+    }
+
+    @Test
+    fun blankKeyIsANamedErrorAndSendsNothing() = runTest {
+        val transport = FakeTransport(BILLS)
+        val result = client(transport, key = " \t").collect(10, bulkFile())
+        assertEquals(OpenStatesResult(emptyList(), "no_key", CollectPath.NONE), result)
+        assertTrue(transport.calls.isEmpty())
     }
 
     @Test
@@ -219,8 +230,9 @@ class OpenStatesClientTest {
     fun nothingIsRepaired() = runTest {
         val cases = listOf(
             Triple("ocd-bill/synthetic-0001", "AB 1", "t") to "identifier_whitespace",
-            // FIX1 F-1 [GK]: a no-break space and U+001F are whitespace to Python's `\S`.
-            Triple("ocd-bill/synthetic-0001", "AB" + 0xA0.toChar() + "1", "t") to "identifier_whitespace",
+            // [GK]: a no-break space and U+001F are whitespace to Python's `\S`.
+            Triple("ocd-bill/synthetic-0001", "AB" + 0xA0.toChar() + "1", "t") to
+                "identifier_whitespace",
             Triple("ocd-bill/synthetic-0001", "AB\u001F1", "t") to "identifier_whitespace",
             Triple("ocd-bill/synthetic 1", "AB1", "t") to "identifier_whitespace",
             Triple("synthetic-0001", "AB1", "t") to "unexpected_shape",
@@ -234,10 +246,15 @@ class OpenStatesClientTest {
         }
     }
 
-    /** FIX1 F-1 [GK]: the checker's `.` refuses only `\n`, so these titles pass unchanged. */
+    /** [GK]: the checker's `.` refuses only `\n`, so these titles pass unchanged. */
     @Test
     fun lineBreaksOtherThanNewlineStayInATitle() = runTest {
-        for (title in listOf("one\rtwo", "one" + 0x2028.toChar() + "two", "one" + 0x85.toChar() + "two")) {
+        val titles = listOf(
+            "one\rtwo",
+            "one" + 0x2028.toChar() + "two",
+            "one" + 0x85.toChar() + "two",
+        )
+        for (title in titles) {
             val bill = Triple("ocd-bill/synthetic-0001", "AB1", title)
             val result = client(FakeTransport(listOf(bill))).collect(1)
             assertNull(result.failureClass)
@@ -245,7 +262,7 @@ class OpenStatesClientTest {
         }
     }
 
-    /** FIX1 F-4: seven wanted with pages of five gives two requests and seven records. */
+    /** Seven wanted with pages of five gives two requests and seven records. */
     @Test
     fun collectionStopsAtTheWantedCount() = runTest {
         val transport = FakeTransport(BILLS)
@@ -254,21 +271,21 @@ class OpenStatesClientTest {
         assertEquals(2, transport.calls.size)
     }
 
-    /** FIX1 F-4: a bill with no title gives a record with no title. */
+    /** A bill with no title gives a record with no title. */
     @Test
     fun absentTitleIsLeftOut() = runTest {
         val records = client(FakeTransport(BILLS)).collect(12).records
         assertNull(records[11].title)
     }
 
-    /** FIX1 F-4: the same id twice in one run is a named failure. */
+    /** The same id twice in one run is a named failure. */
     @Test
     fun duplicateIdsStopTheRun() = runTest {
         val result = client(FakeTransport(listOf(BILLS[0], BILLS[0]))).collect(2)
         assertEquals("duplicate_ids", result.failureClass)
     }
 
-    /** FIX1 F-2: malformed bulk rows get the model's classes (design §5). */
+    /** Malformed bulk rows get the model's classes (design §5). */
     @Test
     fun malformedBulkRowsFollowTheModel() = runTest {
         val header = "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_extra\r\n"
@@ -277,11 +294,15 @@ class OpenStatesClientTest {
             Triple("ocd-bill/synthetic-0001,AB1,t,x,extra\r\n", null, "t"),
             Triple("ocd-bill/synthetic-0001,AB1\r\n", null, null),
             Triple("ocd-bill/synthetic-0001\r\n", "missing_field", null),
-            // FIX2 F-1: an open quote takes in the rest of the text and is saved.
+            // An open quote takes in the rest of the text and is saved.
             Triple("ocd-bill/synthetic-0001,AB1,\"open title", null, "open title"),
             Triple("ocd-bill/synthetic-0001,AB1,\"open title\r\n", "title_shape", null),
-            Triple("ocd-bill/synthetic-0001,AB1,t,x\r\nocd-bill/synthetic-0002,AB2,\"open\r\n", null, "t"),
-            // FIX2 F-3: the field limit, and a bad field after the wanted row still fails.
+            Triple(
+                "ocd-bill/synthetic-0001,AB1,t,x\r\nocd-bill/synthetic-0002,AB2,\"open\r\n",
+                null,
+                "t",
+            ),
+            // The field limit, and a bad field after the wanted row still fails.
             Triple("ocd-bill/synthetic-0001,AB1,$AT_LIMIT,x\r\n", null, AT_LIMIT),
             Triple("ocd-bill/synthetic-0001,AB1,${AT_LIMIT}a,x\r\n", "bad_data", null),
             Triple(
@@ -304,11 +325,12 @@ class OpenStatesClientTest {
         }
     }
 
-    /** FIX2 F-2: a mapped name must appear exactly once; others may repeat. */
+    /** A mapped name must appear exactly once; others may repeat. */
     @Test
     fun aRepeatedMappedHeaderNameIsRefused() = runTest {
         val cases = listOf(
-            "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_title\r\n" to "bulk_unmapped",
+            "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_title\r\n" to
+                "bulk_unmapped",
             "synthetic_bill_id,synthetic_identifier,synthetic_title,x,x\r\n" to null,
         )
         for ((header, failure) in cases) {
@@ -321,7 +343,7 @@ class OpenStatesClientTest {
         }
     }
 
-    /** FIX2 F-3: the limit is the model's `BULK_FIELD_LIMIT`, Python's csv default. */
+    /** The limit is the model's `BULK_FIELD_LIMIT`, Python's csv default. */
     @Test
     fun theFieldLimitIsPythonsDefault() {
         assertEquals(131072, BulkReader.FIELD_LIMIT)

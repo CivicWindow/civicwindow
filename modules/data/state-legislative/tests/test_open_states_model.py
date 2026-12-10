@@ -1,6 +1,6 @@
-"""Test open_states_model.py (draft, never run).
+"""Test open_states_model.py.
 
-The cases are T-018r1:44's list, run offline over synthetic fixtures. A green
+The cases are the ticket's test list, run offline over synthetic fixtures. A green
 test shows only that the stated rules agree with the synthetic cases and that
 the mapped records pass the L327 checker's rules. It says nothing about the
 real API, the real bulk headers (input 48) or whether the Kotlin compiles.
@@ -97,6 +97,16 @@ def test_no_key_is_a_named_error_and_sends_nothing(missing):
     """AC 1: no key gives ``no_key``, no crash and no request."""
     pages = Pages(BILLS["bills"])
     made = connector(pages, key=missing)
+    result = made.collect(10, bulk_file())
+    assert (result.records, result.failure_class, result.path) == ([], "no_key", "none")
+    assert pages.calls == []
+    assert made.requests_sent == 0
+
+
+def test_blank_key_is_a_named_error_and_sends_nothing():
+    """A whitespace-only key is no key: ``no_key`` and no request."""
+    pages = Pages(BILLS["bills"])
+    made = connector(pages, key=" \t")
     result = made.collect(10, bulk_file())
     assert (result.records, result.failure_class, result.path) == ([], "no_key", "none")
     assert pages.calls == []
@@ -221,7 +231,7 @@ def test_api_and_bulk_give_the_same_ten_identifiers():
 
 
 def test_mapping_fields_and_link():
-    """The mapping of T-018r1:30-31: link built from id, no official page."""
+    """The ticket's mapping: link built from id, no official page."""
     record = connector(Pages(BILLS["bills"])).collect(1).records[0]
     assert record == {
         "municipality": "Synthetic State",
@@ -244,7 +254,7 @@ def test_absent_title_is_left_out():
     ("field", "value", "failure"),
     [
         ("identifier", "AB 1", "identifier_whitespace"),
-        # FIX1 F-1 [GK]: a no-break space and U+001F are whitespace to `\S`.
+        # [GK]: a no-break space and U+001F are whitespace to `\S`.
         ("identifier", "AB" + chr(0xA0) + "1", "identifier_whitespace"),
         ("identifier", "AB" + chr(0x1F) + "1", "identifier_whitespace"),
         ("id", "ocd-bill/synthetic 1", "identifier_whitespace"),
@@ -266,7 +276,7 @@ def test_nothing_is_repaired(field, value, failure):
     ids=["cr", "u2028", "u0085"],
 )
 def test_line_breaks_other_than_newline_stay_in_a_title(title):
-    """FIX1 F-1 [GK]: the checker's ``.`` refuses only a newline."""
+    """[GK]: the checker's ``.`` refuses only a newline."""
     bill = dict(BILLS["bills"][0], title=title)
     result = connector(Pages([bill])).collect(1)
     assert result.failure_class is None
@@ -292,7 +302,7 @@ BULK_HEADER = (
         ("ocd-bill/synthetic-0001,AB1,t,x,extra\r\n", None, "t"),
         ("ocd-bill/synthetic-0001,AB1\r\n", None, None),
         ("ocd-bill/synthetic-0001\r\n", "missing_field", None),
-        # FIX2 F-1: an open quote takes in the rest of the text and is saved.
+        # An open quote takes in the rest of the text and is saved.
         ('ocd-bill/synthetic-0001,AB1,"open title', None, "open title"),
         ('ocd-bill/synthetic-0001,AB1,"open title\r\n', "title_shape", None),
         (
@@ -300,7 +310,7 @@ BULK_HEADER = (
             None,
             "t",
         ),
-        # FIX2 F-3: the field limit, and a bad field after the wanted row still fails.
+        # The field limit, and a bad field after the wanted row still fails.
         (
             "ocd-bill/synthetic-0001,AB1," + "a" * model.BULK_FIELD_LIMIT + ",x\r\n",
             None,
@@ -336,7 +346,7 @@ BULK_HEADER = (
     ],
 )
 def test_malformed_bulk_rows(rows, failure, title):
-    """FIX1 F-2, FIX2 (design §5): csv.DictReader's non-strict reading is the rule."""
+    """Design §5: csv.DictReader's non-strict reading is the rule."""
     bulk = model.BulkFile((BULK_HEADER + rows).encode("utf-8"), BULK["obtained_at"])
     limited = Pages(BILLS["bills"], model.Reply(429))
     result = connector(limited).collect(1, bulk)
@@ -359,7 +369,7 @@ def test_malformed_bulk_rows(rows, failure, title):
     ids=["mapped_name_repeated", "unmapped_name_repeated"],
 )
 def test_a_repeated_mapped_header_name_is_refused(header, failure):
-    """FIX2 F-2: a mapped name must appear exactly once; others may repeat."""
+    """A mapped name must appear exactly once; others may repeat."""
     text = header + "ocd-bill/synthetic-0001,AB1,t,t\r\n"
     bulk = model.BulkFile(text.encode("utf-8"), BULK["obtained_at"])
     limited = Pages(BILLS["bills"], model.Reply(429))
@@ -368,7 +378,7 @@ def test_a_repeated_mapped_header_name_is_refused(header, failure):
 
 
 def test_the_field_limit_is_pythons_default():
-    """FIX2 F-3: the model's stated limit is the csv module's (read, not set)."""
+    """The model's stated limit is the csv module's (read, not set)."""
     assert csv.field_size_limit() == model.BULK_FIELD_LIMIT
 
 
