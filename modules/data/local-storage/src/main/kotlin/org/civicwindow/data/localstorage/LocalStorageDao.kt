@@ -6,13 +6,18 @@ import androidx.room.Query
 import androidx.room.Transaction
 
 // DRAFT (L329 Phase A; L333 adds the fetch_event insert, storeRetrievalRows and its delete line;
-// L330 makes the record insert inside storeRetrievalRows insert-if-absent).
-// Written, never compiled.
+// L330 makes the record insert inside storeRetrievalRows insert-if-absent; L332 adds the delete
+// lines of record_embedding and agenda_item_fts). Written, never compiled.
 //
 // deleteAll() is the one call that deletes everything the app keeps. It runs one
 // `DELETE FROM <table>` query per entity, in one transaction, children first. The offline check
 // reads these `@Query("DELETE FROM ...")` lines as text and fails when the set of tables here
 // differs from the set of entities: a table added later without a delete line is caught.
+//
+// L332's order: record_embedding, then agenda_item_fts, both before agenda_item. The vectors are
+// agenda_item's children; the full-text table reads agenda_item to remove an entry, so it is
+// cleared while its content rows still exist [GK]. Whether Room's delete trigger, which then
+// fires for entries already removed, leaves the index sound is unverified (an open item).
 
 @Dao
 abstract class LocalStorageDao {
@@ -55,6 +60,12 @@ abstract class LocalStorageDao {
 
     @Insert
     abstract suspend fun insertFetchEvent(row: FetchEventEntity): Long
+
+    @Query("DELETE FROM record_embedding")
+    abstract suspend fun deleteRecordEmbeddings()
+
+    @Query("DELETE FROM agenda_item_fts")
+    abstract suspend fun deleteAgendaItemFts()
 
     @Query("DELETE FROM agenda_item")
     abstract suspend fun deleteAgendaItems()
@@ -148,8 +159,14 @@ abstract class LocalStorageDao {
         return eventId
     }
 
+    /**
+     * Deletes every table, children first: `record_embedding`, `agenda_item_fts`, `agenda_item`,
+     * `source_artifact`, `fetch_event`, `interest_profile`, `jurisdiction` (L332's order).
+     */
     @Transaction
     open suspend fun deleteAll() {
+        deleteRecordEmbeddings()
+        deleteAgendaItemFts()
         deleteAgendaItems()
         deleteSourceArtifacts()
         deleteFetchEvents()

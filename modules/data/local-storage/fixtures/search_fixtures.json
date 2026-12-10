@@ -1,0 +1,71 @@
+{
+  "synthetic": true,
+  "note": "Made-up records for the L332 search model. No real municipality, person or address. Hosts are .invalid. The pair hashes are made-up labels, not real digests.",
+  "pairs": {
+    "a": {"model_sha256": "model-hash-a", "companions_sha256": "companions-digest-a"},
+    "b": {"model_sha256": "model-hash-b", "companions_sha256": "companions-digest-b"}
+  },
+  "events": {"1": "alpha-example", "2": "beta-example", "3": "gamma-example"},
+  "sources": {
+    "alpha-example": {"last_success_at": "2026-01-02T00:00:00Z", "suspect_empty_since": null},
+    "beta-example": {"last_success_at": "2026-01-05T00:00:00Z", "suspect_empty_since": "2026-01-06T00:00:00Z"},
+    "gamma-example": {"last_success_at": null, "suspect_empty_since": null}
+  },
+  "records": [
+    {
+      "municipality": "Example City",
+      "source_id": "a-1",
+      "source_link": "https://alpha.example.invalid/1",
+      "retrieved_at": "2026-01-02T00:00:00Z",
+      "content_hash": "1111",
+      "fetch_event_id": 1,
+      "item_identifier": "A-1",
+      "title": "Harbor repairs",
+      "text": "Repairs to the east harbor wall."
+    },
+    {
+      "municipality": "Sample Town",
+      "source_id": "b-1",
+      "source_link": "https://beta.example.invalid/1",
+      "retrieved_at": "2026-01-05T00:00:00Z",
+      "content_hash": "2222",
+      "fetch_event_id": 2,
+      "item_identifier": "B-1",
+      "title": "Library hours",
+      "text": "New opening hours near the harbor."
+    },
+    {
+      "municipality": "Sample Town",
+      "source_id": "g-1",
+      "source_link": "https://gamma.example.invalid/1",
+      "retrieved_at": "2026-01-07T00:00:00Z",
+      "content_hash": "3333",
+      "fetch_event_id": 3,
+      "item_identifier": "G-1",
+      "title": "Harbor lighting",
+      "text": null
+    },
+    {
+      "municipality": "Example City",
+      "source_id": "n-1",
+      "source_link": "https://alpha.example.invalid/2",
+      "retrieved_at": "2026-01-08T00:00:00Z",
+      "content_hash": "4444",
+      "fetch_event_id": null,
+      "item_identifier": "N-1",
+      "title": null,
+      "text": "Harbor notice with no event."
+    },
+    {
+      "municipality": "Example City",
+      "source_id": "u-1",
+      "source_link": "https://alpha.example.invalid/3",
+      "retrieved_at": "2026-01-09T00:00:00Z",
+      "content_hash": "5555",
+      "fetch_event_id": 99,
+      "item_identifier": "U-1",
+      "title": "Harbor survey",
+      "text": "The event id of this record names no event."
+    }
+  ]
+}
