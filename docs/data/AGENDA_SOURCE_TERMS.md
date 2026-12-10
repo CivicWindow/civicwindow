@@ -1,6 +1,6 @@
 # Agenda source: terms and access (Houston, houstontx.gov PDF archive)
 
-**Status: skeleton (ticket L324, Phase A).** Written before any run. Every row marked "Phase B" is filled from the owner's two runs and the lead's reading of them. No run has happened, so no result is claimed here. This is not a legal review and it grants no permission to reuse anything.
+**Status: Phase B results filled (ticket L324).** The script ran twice on 2026-12-10 (stamps `20261210T030008Z` and `20261210T030049Z`), and the lead read the 20 counted texts beside their originals: 20 of 20 readable. The "Runs (Phase B)" table holds the results. This is not a legal review and it grants no permission to reuse anything.
 
 A fact with no source reads "not found in the sources read", never "none" or "no limit". Saved pages are summarized and cited, and only the short wording a fact depends on is quoted. Public access is recorded apart from permission to reuse or redistribute. Saved-file lines below are lines of the files under `handoff/L324_sources/supplied/` (the owner's save of 2026-12-02), which are kept outside this repository.
 
@@ -52,13 +52,13 @@ A fact with no source reads "not found in the sources read", never "none" or "no
 
 | Item | Value |
 |---|---|
-| Script sha256 | Phase B |
-| Run 1: stamp, time, result | Phase B |
-| Run 2: stamp, time, result | Phase B |
-| Comparison: same agenda IDs and document hashes | Phase B |
-| Counted agendas, `needs_ocr` agendas, `extraction_failed` agendas | Phase B |
-| Readable agendas (at least 18 of 20) with a verdict and reason for each | Phase B |
-| Failures | Phase B |
+| Script sha256 | `511cfe87b54e8103a8880b5d0a1a5d778189fc24e606bd30c7b2631b6aae0dbd` in both run reports (`run_report.json:2`) |
+| Run 1: stamp, time, result | `20261210T030008Z`, 2026-12-10T03:00:08Z to 03:00:48Z, `success` (`20261210T030008Z/run_report.json:4-7`) |
+| Run 2: stamp, time, result | `20261210T030049Z`, 2026-12-10T03:00:49Z to 03:01:25Z, `success` (`20261210T030049Z/run_report.json:4-7`) |
+| Comparison: same agenda IDs and document hashes | Yes: 20 and 20 documents, `ids_equal` true, `hashes_equal` true, `differing_ids` empty (`compare_20261210T030008Z_20261210T030049Z.json:4-8`) |
+| Counted agendas, `needs_ocr` agendas, `extraction_failed` agendas | 20, 0, 0 in each run (`run_report.json:29-31`). The index listed 271 links; 270 were selected, 1 was after the cutoff date 2026-11-30 (`:9`, `:26-27`, `:34`) |
+| Readable agendas (at least 18 of 20) with a verdict and reason for each | 20 of 20 "yes". The reason is the same for each: the text shows the meeting body and date where the original shows them, and the item headings in the original's order, with no garbling that stops a person reading an item. Verdicts: Nov1726, Nov1026, Nov0426, Oct2726, Oct2026, Oct1326, Oct0726, Sep2926, Sep2226, Sep1526, Sep0926, Sep0126, Aug2526, Aug1826, Aug1126, Jul2826, Jul2126, Jul1426, Jul0726, Jun2326: yes. Notes, none counted against: struck-through words show as plain text (Oct2726, Sep2926, Sep2226, Aug1826); in Jun2326 the amendment table at the end interleaves two columns where a cell wraps, and each amendment can still be read. Read by the lead on 2026-12-10, each text beside its original |
+| Failures | None: `failures` and `notes` are empty in both run reports (`run_report.json:36-37`), and every step is `success` (`:18-24`) |
 
 ## What is committed
 
