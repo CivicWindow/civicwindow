@@ -21,6 +21,8 @@ CONNECTORS = Path(__file__).resolve().parent.parent
 SCRIPT = CONNECTORS / "validate_agenda_source.py"
 FIXTURES = CONNECTORS / "fixtures"
 AGENDA_BASE = "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/"
+# The year-folder shape of the live index (PM_RULINGS_L324_citysec_folder.md).
+YEAR_BASE = "https://www.houstontx.gov/sites/default/files/citysec/"
 BARE_ROBOTS = "https://houstontx.gov/robots.txt"
 WWW_ROBOTS = "https://www.houstontx.gov/robots.txt"
 NEWEST_TWENTY = [
@@ -277,6 +279,21 @@ def test_only_agenda_links_are_candidates():
         (agenda_url("Jun1626") + "#top", "fragment_not_allowed"),
         ("https://houstontx.gov/other/Jun1626.pdf", "path_not_allowed"),
         (agenda_url("Jun1626")[:-4] + ".html", "path_not_allowed"),
+        (YEAR_BASE + "2026/Nov1726.pdf", None),
+        (YEAR_BASE.replace("www.", "") + "2026/Nov1726.pdf", None),
+        (YEAR_BASE + "2026/Nov1726.pdf?sid=SYNTHETIC", "query_not_allowed"),
+        (YEAR_BASE + "2026/Nov1726.pdf#top", "fragment_not_allowed"),
+        (
+            YEAR_BASE.replace("https://", "https://u:p@") + "2026/Nov1726.pdf",
+            "user_info",
+        ),
+        (YEAR_BASE.replace("https", "http") + "2026/Nov1726.pdf", "not_https"),
+        (YEAR_BASE + "x/2026/Nov1726.pdf", "path_not_allowed"),
+        (YEAR_BASE + "2026/x/Nov1726.pdf", "path_not_allowed"),
+        (YEAR_BASE + "2026/Nov1726.html", "path_not_allowed"),
+        (YEAR_BASE + "Nov1726.pdf", "path_not_allowed"),
+        (YEAR_BASE + "12345/Nov1726.pdf", "path_not_allowed"),
+        (YEAR_BASE + "٢٠٢٦/Nov1726.pdf", "path_not_allowed"),
     ],
 )
 def test_address_checks(address, expected):
@@ -298,6 +315,83 @@ def test_address_checks(address, expected):
 def test_meeting_date_is_read_from_the_file_name(name, expected):
     """The name is a month, a day and a year, in the folder of that year."""
     assert script.parse_meeting_date(AGENDA_BASE[:-5] + name) == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("2026/Nov1726.pdf", date(2026, 11, 17)),
+        ("2025/Nov1726.pdf", None),
+    ],
+)
+def test_meeting_date_is_read_in_the_year_folder(name, expected):
+    """The year-folder names are read by the same rule, unchanged."""
+    assert script.parse_meeting_date(YEAR_BASE + name) == expected
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://houstontx.gov/other/Jun1626.pdf",
+        agenda_url("Jun1626")[:-4] + ".html",
+        "https://houstontx.gov/sites/default/files/migrated/citysec/Jun1626.pdf",
+        "https://houstontx.gov/sites/default/files/Jun1626.pdf",
+        "https://houstontx.gov/sites/default/files/citysec/agenda/Jun1626.pdf",
+        "https://houstontx.gov/",
+    ],
+)
+def test_the_year_rule_refuses_every_path_the_agenda_folder_rule_refuses(address):
+    """Parity with the agenda folder rule: no path it refuses gets in by the new one."""
+    path = script.urllib.parse.urlsplit(address).path
+    assert not path.startswith(script.AGENDA_PATH_PREFIX) or not path.endswith(".pdf")
+    assert script.AGENDA_YEAR_PATH.fullmatch(path) is None
+    assert script.address_problem(address) == "path_not_allowed"
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        on_host("example.invalid"),
+        on_host("u:p@houstontx.gov"),
+        on_host("houstontx.gov:8443"),
+        agenda_url("Jun1626").replace("https", "http"),
+        agenda_url("Jun1626") + "?sid=SYNTHETIC",
+        agenda_url("Jun1626") + "#top",
+    ],
+)
+def test_the_year_folder_gets_the_same_refusals_as_the_agenda_folder(address):
+    """Each host, scheme, port, user-info, query or fragment refusal is the same."""
+    moved = address.replace(
+        "/sites/default/files/migrated/citysec/agenda/", "/sites/default/files/citysec/"
+    )
+    assert moved != address
+    assert script.address_problem(moved) == script.address_problem(address)
+    assert script.address_problem(moved) is not None
+
+
+def test_both_folders_are_selected_together_newest_first(tmp_path):
+    """Year-folder agendas join the old folder's and rank by date; Dec0126 is late."""
+    site = FakeSite()
+    new = [
+        YEAR_BASE + f"2026/{stem}.pdf"
+        for stem in ("Nov0426", "Dec0126", "Nov1726", "Nov1026")
+    ]
+    site.index = add_links(*new)
+    addresses = script.find_agenda_links(site.index, script.INDEX_URL)
+    ordered, counts = script.select_candidates(addresses)
+    ids = [item.agenda_id for item in ordered]
+    assert ids[:5] == ["Nov1726", "Nov1026", "Nov0426", "Jun1626", "Jun0926"]
+    assert "Dec0126" not in ids
+    assert counts == {"address_not_allowed": 0, "unparsed_name": 1, "after_cutoff": 2}
+    code, run_dir, report = do_run(tmp_path, site)
+    assert code == 0
+    assert report["outcome"] == "success"
+    assert report["counts"]["address_not_allowed"] == 0
+    assert report["counts"]["counted"] == 20
+    manifest = read_json(run_dir / "manifest.json")
+    counted = [row["agenda_id"] for row in manifest["counted"]]
+    assert counted == ["Nov1726", "Nov1026", "Nov0426"] + NEWEST_TWENTY[:17]
+    assert manifest["counted"][0]["document_address"] == new[2]
 
 
 def test_refused_addresses_are_counted_and_never_reach_a_clone_file(tmp_path):

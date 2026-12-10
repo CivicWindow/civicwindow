@@ -37,6 +37,7 @@ from pathlib import Path
 
 # Addresses come from the saved pages (handoff/L324_sources/supplied) and the
 # PM's ruling PM_RULINGS_L324_source.md. A host or path outside these is refused.
+# The citysec/<year>/ folder rule: PM_RULINGS_L324_citysec_folder.md (d92b67d3).
 INDEX_URL = "https://houstontx.gov/citysec/agenda/agendaindex"
 PRIVACY_URL = "https://www.houstontx.gov/privacy"
 ALLOWED_HOSTS = ("houstontx.gov", "www.houstontx.gov")
@@ -46,6 +47,7 @@ ROBOTS_URLS = {
     "www.houstontx.gov": "https://www.houstontx.gov/robots.txt",
 }
 AGENDA_PATH_PREFIX = "/sites/default/files/migrated/citysec/agenda/"
+AGENDA_YEAR_PATH = re.compile(r"^/sites/default/files/citysec/[0-9]{4}/[^/]+\.pdf$")
 AGENDA_LINK_TEXT = "agenda"
 # Recorded when no terms page is found, as in L323 (PM ruling, question 2).
 TERMS_STATUS = "no terms page found; privacy policy saved"
@@ -176,8 +178,9 @@ def address_problem(address):
     """Return why an agenda address is not allowed, or None if it is.
 
     An allowed address is HTTPS, on an allowed host, with no user-info, no
-    port, no query and no fragment, and with a path under the agenda folder
-    that ends in .pdf.
+    port, no query and no fragment. Its path is under the agenda folder and
+    ends in .pdf, or is a .pdf file directly in a four-digit year folder
+    under /sites/default/files/citysec/.
     """
     problem = host_problem(address)
     if problem:
@@ -188,7 +191,8 @@ def address_problem(address):
     if parts.fragment:
         return "fragment_not_allowed"
     path = parts.path
-    if not path.startswith(AGENDA_PATH_PREFIX) or not path.endswith(".pdf"):
+    in_agenda_folder = path.startswith(AGENDA_PATH_PREFIX) and path.endswith(".pdf")
+    if not in_agenda_folder and AGENDA_YEAR_PATH.fullmatch(path) is None:
         return "path_not_allowed"
     return None
 
