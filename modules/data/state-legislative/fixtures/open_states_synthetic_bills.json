@@ -1,0 +1,24 @@
+{
+  "synthetic": true,
+  "note": "SYNTHETIC. Made up for the L331 offline tests; no field was copied from Open States. The ids follow the record address /bills/ocd-bill/{uuid} (T-003r9:90) with a made-up suffix, not a uuid (OI-5). The state and session are placeholders (WAITS P-1).",
+  "entry": {
+    "state_name": "Synthetic State",
+    "jurisdiction": "Synthetic State",
+    "session": "synthetic-session",
+    "page_size": 5
+  },
+  "bills": [
+    {"id": "ocd-bill/synthetic-0001", "identifier": "AB1", "title": "A synthetic bill one", "openstates_url": "https://openstates.invalid/synthetic/AB1"},
+    {"id": "ocd-bill/synthetic-0002", "identifier": "AB2", "title": "A synthetic bill two", "openstates_url": "https://openstates.invalid/synthetic/AB2"},
+    {"id": "ocd-bill/synthetic-0003", "identifier": "AB3", "title": "A synthetic bill three", "openstates_url": "https://openstates.invalid/synthetic/AB3"},
+    {"id": "ocd-bill/synthetic-0004", "identifier": "AB4", "title": "A synthetic bill four", "openstates_url": "https://openstates.invalid/synthetic/AB4"},
+    {"id": "ocd-bill/synthetic-0005", "identifier": "AB5", "title": "A synthetic bill five", "openstates_url": "https://openstates.invalid/synthetic/AB5"},
+    {"id": "ocd-bill/synthetic-0006", "identifier": "SB1", "title": "A synthetic bill six", "openstates_url": "https://openstates.invalid/synthetic/SB1"},
+    {"id": "ocd-bill/synthetic-0007", "identifier": "SB2", "title": "A synthetic bill seven", "openstates_url": "https://openstates.invalid/synthetic/SB2"},
+    {"id": "ocd-bill/synthetic-0008", "identifier": "SB3", "title": "A synthetic bill eight", "openstates_url": "https://openstates.invalid/synthetic/SB3"},
+    {"id": "ocd-bill/synthetic-0009", "identifier": "SB4", "title": "A synthetic bill nine", "openstates_url": "https://openstates.invalid/synthetic/SB4"},
+    {"id": "ocd-bill/synthetic-0010", "identifier": "SB5", "title": "A synthetic bill ten", "openstates_url": "https://openstates.invalid/synthetic/SB5"},
+    {"id": "ocd-bill/synthetic-0011", "identifier": "AJR1", "title": "A synthetic bill eleven", "openstates_url": "https://openstates.invalid/synthetic/AJR1"},
+    {"id": "ocd-bill/synthetic-0012", "identifier": "SJR1", "openstates_url": "https://openstates.invalid/synthetic/SJR1"}
+  ]
+}

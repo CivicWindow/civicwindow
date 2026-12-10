@@ -1,0 +1,439 @@
+"""Test open_states_model.py (draft, never run).
+
+The cases are T-018r1:44's list, run offline over synthetic fixtures. A green
+test shows only that the stated rules agree with the synthetic cases and that
+the mapped records pass the L327 checker's rules. It says nothing about the
+real API, the real bulk headers (input 48) or whether the Kotlin compiles.
+No key is used: the value below is a placeholder, not key-shaped.
+"""
+
+from __future__ import annotations
+
+import csv
+import importlib.util
+import json
+import sys
+import urllib.parse
+from pathlib import Path
+
+import pytest
+
+MODULE_NAME = "open_states_model"
+MODULE_DIR = Path(__file__).resolve().parent.parent
+MODEL_PATH = MODULE_DIR / "open_states_model.py"
+SCHEMA_RELATIVE = Path("schemas/civic_record/civic_record.schema.json")
+CHECKER_RELATIVE = Path("connectors/check_civic_record.py")
+KOTLIN_DIR = MODULE_DIR / "src/main/kotlin/org/civicwindow/data/statelegislative"
+
+_spec = importlib.util.spec_from_file_location(MODULE_NAME, MODEL_PATH)
+assert _spec is not None
+assert _spec.loader is not None
+model = importlib.util.module_from_spec(_spec)
+sys.modules[MODULE_NAME] = model
+_spec.loader.exec_module(model)
+
+PLACEHOLDER = "placeholder-for-tests-only"
+CLOCK_TIME = "2026-12-01T10:00:00Z"
+
+
+def fixture(name):
+    """Read one fixture file."""
+    text = (MODULE_DIR / "fixtures" / name).read_text(encoding="utf-8")
+    return json.loads(text)
+
+
+BILLS = fixture("open_states_synthetic_bills.json")
+BULK = fixture("open_states_synthetic_bulk.json")
+ENTRY = BILLS["entry"]
+
+
+def bulk_file():
+    """Return the synthetic bulk file as the connector receives it."""
+    return model.BulkFile(BULK["csv_text"].encode("utf-8"), BULK["obtained_at"])
+
+
+class Pages:
+    """A transport that serves the synthetic bills by page and notes each call."""
+
+    def __init__(self, bills, first=None):
+        """Keep the bills; ``first`` replaces the first reply when given."""
+        self.bills = bills
+        self.first = first
+        self.calls = []
+
+    def __call__(self, request):
+        """Answer one request from the bills, by its page and per_page."""
+        self.calls.append(request)
+        if self.first is not None and len(self.calls) == 1:
+            if isinstance(self.first, Exception):
+                raise self.first
+            return self.first
+        query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(request.url).query))
+        page, size = int(query["page"]), int(query["per_page"])
+        start = (page - 1) * size
+        results = self.bills[start : start + size]
+        max_page = max(1, -(-len(self.bills) // size))
+        body = {
+            "results": results,
+            "pagination": {
+                "per_page": size,
+                "page": page,
+                "max_page": max_page,
+                "total_items": len(self.bills),
+            },
+        }
+        return model.Reply(200, json.dumps(body).encode("utf-8"))
+
+
+def connector(transport, key=PLACEHOLDER, columns=None):
+    """Build a connector over a transport, a fixed key provider and clock."""
+    if columns is None:
+        columns = BULK["columns"]
+    return model.Connector(ENTRY, lambda: key, transport, lambda: CLOCK_TIME, columns)
+
+
+@pytest.mark.parametrize("missing", [None, ""])
+def test_no_key_is_a_named_error_and_sends_nothing(missing):
+    """AC 1: no key gives ``no_key``, no crash and no request."""
+    pages = Pages(BILLS["bills"])
+    made = connector(pages, key=missing)
+    result = made.collect(10, bulk_file())
+    assert (result.records, result.failure_class, result.path) == ([], "no_key", "none")
+    assert pages.calls == []
+    assert made.requests_sent == 0
+
+
+def test_key_travels_in_the_header_only():
+    """The key is in ``X-API-KEY`` and never in an address."""
+    pages = Pages(BILLS["bills"])
+    connector(pages).collect(12)
+    assert pages.calls
+    for request in pages.calls:
+        assert request.headers == {"X-API-KEY": PLACEHOLDER}
+        assert PLACEHOLDER not in request.url
+        assert "apikey" not in request.url.lower()
+        assert request.url.startswith("https://v3.openstates.org/bills?")
+        assert PLACEHOLDER not in repr(request)
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        model.Reply(401),
+        model.Reply(403),
+        model.Reply(500),
+        model.Reply(302),
+        model.Reply(200, b"not json"),
+        model.TransportError(f"failure text that holds {PLACEHOLDER}"),
+    ],
+    ids=["401", "403", "500", "302", "bad_json", "transport"],
+)
+def test_error_text_never_contains_the_key(first):
+    """No failure class, result text or error text carries the key."""
+    result = connector(Pages(BILLS["bills"], first)).collect(10)
+    assert result.failure_class is not None
+    assert PLACEHOLDER not in result.failure_class
+    assert PLACEHOLDER not in repr(result)
+    assert PLACEHOLDER not in str(model.ConnectorError(result.failure_class))
+
+
+def test_redirect_is_refused_and_not_followed():
+    """A 3xx reply ends the run; no second request goes out."""
+    pages = Pages(BILLS["bills"], model.Reply(302))
+    result = connector(pages).collect(10, bulk_file())
+    assert (result.failure_class, result.path) == ("redirect_refused", "api")
+    assert len(pages.calls) == 1
+
+
+def test_429_goes_to_bulk_without_retry():
+    """HTTP 429: one request, then the bulk bytes supply the records."""
+    pages = Pages(BILLS["bills"], model.Reply(429))
+    result = connector(pages).collect(10, bulk_file())
+    assert (result.failure_class, result.path) == (None, "bulk")
+    assert len(pages.calls) == 1
+    assert len(result.records) == 10
+    assert {r["retrieved_at"] for r in result.records} == {BULK["obtained_at"]}
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_401_and_403_do_not_fall_back(status):
+    """A key fault is reported, never hidden behind the bulk file."""
+    pages = Pages(BILLS["bills"], model.Reply(status))
+    result = connector(pages).collect(10, bulk_file())
+    assert result.records == []
+    assert (result.failure_class, result.path) == (f"http_{status}", "api")
+    assert len(pages.calls) == 1
+
+
+def test_429_without_bulk_bytes_gives_the_429_class_and_path_none():
+    """F-3: no bulk bytes after a 429."""
+    pages = Pages(BILLS["bills"], model.Reply(429))
+    result = connector(pages).collect(10)
+    assert (result.records, result.failure_class, result.path) == (
+        [],
+        "http_429",
+        "none",
+    )
+
+
+def test_bulk_waits_for_the_real_headers():
+    """WAITS input 48: with the empty column map the bulk path is refused."""
+    assert model.BULK_COLUMNS == {}
+    pages = Pages(BILLS["bills"], model.Reply(429))
+    made = model.Connector(ENTRY, lambda: PLACEHOLDER, pages, lambda: CLOCK_TIME)
+    result = made.collect(10, bulk_file())
+    assert (result.records, result.failure_class) == ([], "bulk_unmapped")
+
+
+def test_fewer_bills_than_wanted_is_a_success():
+    """Twelve bills for fifty wanted: all twelve, no failure, three pages."""
+    pages = Pages(BILLS["bills"])
+    result = connector(pages).collect(50)
+    assert (len(result.records), result.failure_class, result.path) == (12, None, "api")
+    assert len(pages.calls) == 3
+
+
+def test_collection_stops_at_the_wanted_count():
+    """Seven wanted with pages of five: two requests, seven records."""
+    pages = Pages(BILLS["bills"])
+    result = connector(pages).collect(7)
+    assert len(result.records) == 7
+    assert len(pages.calls) == 2
+
+
+def test_empty_answer_is_a_success_with_no_records():
+    """The source answered with nothing."""
+    pages = Pages([])
+    result = connector(pages).collect(10)
+    assert (result.records, result.failure_class, result.path) == ([], None, "api")
+    assert len(pages.calls) == 1
+
+
+def test_api_and_bulk_give_the_same_ten_identifiers():
+    """AC 2 on synthetic data: the same ten (source_id, identifier) pairs."""
+    from_api = connector(Pages(BILLS["bills"])).collect(10)
+    limited = Pages(BILLS["bills"], model.Reply(429))
+    from_bulk = connector(limited).collect(10, bulk_file())
+    pairs_api = [(r["source_id"], r["item_identifier"]) for r in from_api.records]
+    pairs_bulk = [(r["source_id"], r["item_identifier"]) for r in from_bulk.records]
+    assert len(pairs_api) == 10
+    assert pairs_api == pairs_bulk
+
+
+def test_mapping_fields_and_link():
+    """The mapping of T-018r1:30-31: link built from id, no official page."""
+    record = connector(Pages(BILLS["bills"])).collect(1).records[0]
+    assert record == {
+        "municipality": "Synthetic State",
+        "source_id": "ocd-bill/synthetic-0001",
+        "source_link": "https://v3.openstates.org/bills/ocd-bill/synthetic-0001",
+        "retrieved_at": CLOCK_TIME,
+        "jurisdiction_kind": "state",
+        "item_identifier": "AB1",
+        "title": "A synthetic bill one",
+    }
+
+
+def test_absent_title_is_left_out():
+    """A bill with no title gives a record with no title key."""
+    records = connector(Pages(BILLS["bills"])).collect(12).records
+    assert "title" not in records[11]
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "failure"),
+    [
+        ("identifier", "AB 1", "identifier_whitespace"),
+        # FIX1 F-1 [GK]: a no-break space and U+001F are whitespace to `\S`.
+        ("identifier", "AB" + chr(0xA0) + "1", "identifier_whitespace"),
+        ("identifier", "AB" + chr(0x1F) + "1", "identifier_whitespace"),
+        ("id", "ocd-bill/synthetic 1", "identifier_whitespace"),
+        ("id", "synthetic-0001", "unexpected_shape"),
+        ("title", " leading space", "title_shape"),
+        ("title", "two\nlines", "title_shape"),
+    ],
+)
+def test_nothing_is_repaired(field, value, failure):
+    """OI-3, OI-5 and OP-1: a value the schema refuses stops the run."""
+    bill = dict(BILLS["bills"][0], **{field: value})
+    result = connector(Pages([bill])).collect(1)
+    assert (result.records, result.failure_class) == ([], failure)
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["one\rtwo", "one" + chr(0x2028) + "two", "one" + chr(0x85) + "two"],
+    ids=["cr", "u2028", "u0085"],
+)
+def test_line_breaks_other_than_newline_stay_in_a_title(title):
+    """FIX1 F-1 [GK]: the checker's ``.`` refuses only a newline."""
+    bill = dict(BILLS["bills"][0], title=title)
+    result = connector(Pages([bill])).collect(1)
+    assert result.failure_class is None
+    assert result.records[0]["title"] == title
+
+
+def test_duplicate_ids_stop_the_run():
+    """The same id twice in one run is a named failure."""
+    bills = [BILLS["bills"][0], BILLS["bills"][0]]
+    result = connector(Pages(bills)).collect(2)
+    assert result.failure_class == "duplicate_ids"
+
+
+BULK_HEADER = (
+    "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_extra\r\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("rows", "failure", "title"),
+    [
+        ("\r\nocd-bill/synthetic-0001,AB1,t,x\r\n", None, "t"),
+        ("ocd-bill/synthetic-0001,AB1,t,x,extra\r\n", None, "t"),
+        ("ocd-bill/synthetic-0001,AB1\r\n", None, None),
+        ("ocd-bill/synthetic-0001\r\n", "missing_field", None),
+        # FIX2 F-1: an open quote takes in the rest of the text and is saved.
+        ('ocd-bill/synthetic-0001,AB1,"open title', None, "open title"),
+        ('ocd-bill/synthetic-0001,AB1,"open title\r\n', "title_shape", None),
+        (
+            'ocd-bill/synthetic-0001,AB1,t,x\r\nocd-bill/synthetic-0002,AB2,"open\r\n',
+            None,
+            "t",
+        ),
+        # FIX2 F-3: the field limit, and a bad field after the wanted row still fails.
+        (
+            "ocd-bill/synthetic-0001,AB1," + "a" * model.BULK_FIELD_LIMIT + ",x\r\n",
+            None,
+            "a" * model.BULK_FIELD_LIMIT,
+        ),
+        (
+            "ocd-bill/synthetic-0001,AB1,"
+            + "a" * (model.BULK_FIELD_LIMIT + 1)
+            + ",x\r\n",
+            "bad_data",
+            None,
+        ),
+        (
+            "ocd-bill/synthetic-0001,AB1,t,x\r\n"
+            + "ocd-bill/synthetic-0002,AB2,"
+            + "a" * (model.BULK_FIELD_LIMIT + 1)
+            + ",x\r\n",
+            "bad_data",
+            None,
+        ),
+    ],
+    ids=[
+        "blank_line_skipped",
+        "long_row",
+        "short_row_no_title",
+        "short_row_no_identifier",
+        "open_quote_at_end",
+        "open_quote_takes_the_line_break",
+        "open_quote_after_the_wanted_row",
+        "field_at_the_limit",
+        "field_over_the_limit",
+        "field_over_the_limit_after_the_wanted_row",
+    ],
+)
+def test_malformed_bulk_rows(rows, failure, title):
+    """FIX1 F-2, FIX2 (design §5): csv.DictReader's non-strict reading is the rule."""
+    bulk = model.BulkFile((BULK_HEADER + rows).encode("utf-8"), BULK["obtained_at"])
+    limited = Pages(BILLS["bills"], model.Reply(429))
+    result = connector(limited).collect(1, bulk)
+    assert (result.failure_class, result.path) == (failure, "bulk")
+    if failure is None:
+        assert result.records[0].get("title") == title
+    else:
+        assert result.records == []
+
+
+@pytest.mark.parametrize(
+    ("header", "failure"),
+    [
+        (
+            "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_title\r\n",
+            "bulk_unmapped",
+        ),
+        ("synthetic_bill_id,synthetic_identifier,synthetic_title,x,x\r\n", None),
+    ],
+    ids=["mapped_name_repeated", "unmapped_name_repeated"],
+)
+def test_a_repeated_mapped_header_name_is_refused(header, failure):
+    """FIX2 F-2: a mapped name must appear exactly once; others may repeat."""
+    text = header + "ocd-bill/synthetic-0001,AB1,t,t\r\n"
+    bulk = model.BulkFile(text.encode("utf-8"), BULK["obtained_at"])
+    limited = Pages(BILLS["bills"], model.Reply(429))
+    result = connector(limited).collect(1, bulk)
+    assert (result.failure_class, result.path) == (failure, "bulk")
+
+
+def test_the_field_limit_is_pythons_default():
+    """FIX2 F-3: the model's stated limit is the csv module's (read, not set)."""
+    assert csv.field_size_limit() == model.BULK_FIELD_LIMIT
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://v3.openstates.org/bills",
+        "https://openstates.org/bills",
+        "https://v3.openstates.org:8443/bills",
+        "https://v3.openstates.org/bills?apikey=x",
+    ],
+)
+def test_only_https_to_the_api_host_is_allowed(url):
+    """The address guard refuses other schemes, hosts, ports and key queries."""
+    assert not model.is_allowed_address(url)
+
+
+def repo_file(relative):
+    """Return a repository file above this module, or None before it lands."""
+    for folder in MODULE_DIR.parents:
+        if (folder / relative).is_file():
+            return folder / relative
+    return None
+
+
+def test_mapped_records_pass_the_l327_checker():
+    """AC 5: API and bulk records pass check_civic_record.py's rules."""
+    schema_file = repo_file(SCHEMA_RELATIVE)
+    checker_file = repo_file(CHECKER_RELATIVE)
+    if schema_file is None or checker_file is None:
+        pytest.skip("the L327 schema or checker is not above the module: not landed")
+    spec = importlib.util.spec_from_file_location("check_civic_record", checker_file)
+    assert spec is not None
+    assert spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    schema = json.loads(schema_file.read_text(encoding="utf-8"))
+    assert checker.check_schema(schema) == []
+    from_api = connector(Pages(BILLS["bills"])).collect(12).records
+    limited = Pages(BILLS["bills"], model.Reply(429))
+    from_bulk = connector(limited).collect(12, bulk_file()).records
+    assert len(from_api) == len(from_bulk) == 12
+    for record in from_api + from_bulk:
+        assert checker.check_record(schema, record) == []
+
+
+def test_kotlin_text_carries_the_same_names():
+    """The header, host, link prefix and failure classes appear in the Kotlin."""
+    text = "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted(KOTLIN_DIR.glob("*.kt"))
+    )
+    for value in (
+        model.KEY_HEADER,
+        model.API_HOST,
+        model.RECORD_LINK_PREFIX,
+        model.JURISDICTION_KIND,
+        model.NO_KEY,
+        model.REDIRECT_REFUSED,
+        model.NETWORK_ERROR,
+        model.BAD_DATA,
+        model.UNEXPECTED_SHAPE,
+        model.MISSING_FIELD,
+        model.DUPLICATE_IDS,
+        model.IDENTIFIER_WHITESPACE,
+        model.TITLE_SHAPE,
+        model.BULK_UNMAPPED,
+    ):
+        assert f'"{value}"' in text
