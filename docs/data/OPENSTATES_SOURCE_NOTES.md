@@ -1,6 +1,6 @@
 # State source: Open States API and bulk data (Wisconsin)
 
-**Status: two runs succeeded on 2026-12-09 with the same 50 identifiers (ticket L325, Phase C).** The results are under "Results". The secret scan is the owner's and is not recorded here yet. This is not a legal review and it grants no permission to reuse anything.
+**Status: two runs succeeded on 2026-12-09 with the same 50 identifiers (ticket L325, Phase C).** The results, and the secret scan, are under "Results". This is not a legal review and it grants no permission to reuse anything.
 
 A fact with no source reads "not found in the sources read", never "none". The saved pages are the owner's saves; they are kept outside this repository. Their file names and sha256 are under "Sources". The date each was saved: not found in the sources read (the owner's address lists hold addresses only).
 
@@ -115,7 +115,7 @@ Differences between the bulk rows and the API may come from timing.
 | Run 2: stamp, result, bills | `20261209T170040Z`: success, all steps successful, 50 bills from the API, 2655 bulk identifiers, 9 requests |
 | Same identifiers in both runs | yes: `compare_20261209T165752Z_20261209T170040Z.json` holds `"same_identifiers": true` and `"differing_identifiers": []`. Both `ids.txt` have sha256 `0eb6ac9943e67754850b0f23896e35d1f90ea5fe48c23f598cde6b321723759e` |
 | Sample comparison summary | ten sample bills, five fields each: 30 `same`, 20 `differs`, none missing. `id`, `title` and `subject` are the same for all ten. `classification` and `jurisdiction` differ for all ten. Both runs' `sample_comparison.json` are byte-identical |
-| Secret scan (run by the owner) | not run yet |
+| Secret scan | passed: Gitleaks 8.30.1 with the repository's `.gitleaks.toml`, on the branch head `9bef3b8f` before its merge as pull request #182: a history scan (35 commits) and a directory scan, each "no leaks found" |
 | Failures | none in the two runs above. Why run 2 made 9 requests against run 1's 7 is not recorded in its report |
 
 **Earlier runs.** Earlier scripts were run on 2026-12-09 before these two. Two runs of the paged script (sha256 `5ecfe741ff931d28317dac88da97ee6a4f9f121fb69ed6fff02ab7ae34d2dd82`) failed with `repeated_bill` (see "Why the paged sort was dropped"). Two successful runs of the script before the digest key was renamed (sha256 `303c099f0a69b0cbf188df57a9a8aa0cd403563eb88b4cdde158992033521e27`) gave the same identifiers and the same result counts as the runs above. None of those runs' files is committed here; they are kept outside this repository as the owner's run evidence.
