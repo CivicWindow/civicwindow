@@ -1,6 +1,6 @@
 """Validate the Legistar Web API source for two municipalities (ticket L323).
 
-This is a validation script, not the runtime connector. It probes seven
+This is a validation script, not the runtime connector. It probes ten
 candidate clients without a token, saves the source pages, retrieves the same
 matters twice for the first two clients that answer, checks one stored link per
 city and shows that a timeout is handled. It sends no token, reads no
@@ -52,6 +52,8 @@ PROBE_RESOURCE = "bodies"
 # Atlanta's client name is "atlantaga"; "atlantacityga" and "raleighnc" got an
 # edge "Access Denied". Raleigh is not on Legistar, so its county's client,
 # "wake", takes Raleigh's place (owner's browser check of 2026-12-10).
+# The last three are the owner-verified clients for Houston and Miami (owner's
+# verification of 2026-12-10). Washington, DC is not on Legistar.
 CANDIDATES = (
     ("madison", "Madison"),
     ("seattle", "Seattle"),
@@ -60,6 +62,9 @@ CANDIDATES = (
     ("wake", "Raleigh (Wake County)"),
     ("austintexas", "Austin"),
     ("nyc", "New York City"),
+    ("harriscountytx", "Harris County, TX"),
+    ("houstonisd", "Houston ISD"),
+    ("miamidade", "Miami-Dade County"),
 )
 
 # Assumed values. None has a cited source. The run checks them and fails

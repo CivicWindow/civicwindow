@@ -186,8 +186,8 @@ def test_success_stores_four_fields_and_exits_zero(tmp_path):
     assert report["steps"]["failure_case"] == "success"
 
 
-def test_probe_asks_all_seven_in_order_and_picks_first_two(tmp_path):
-    """All seven are probed in order; the first two that qualify are chosen."""
+def test_probe_asks_all_ten_in_order_and_picks_first_two(tmp_path):
+    """All ten are probed in order; the first two that qualify are chosen."""
     source = FakeSource()
     source.probe_errors = {
         "madison": script.FetchError("http_401", 401),
@@ -203,16 +203,19 @@ def test_probe_asks_all_seven_in_order_and_picks_first_two(tmp_path):
         "wake",
         "austintexas",
         "nyc",
+        "harriscountytx",
+        "houstonisd",
+        "miamidade",
     ]
     assert report["chosen_cities"] == ["seattle", "charlottenc"]
     assert entries[0]["failure_class"] == "http_401"
     assert entries[0]["status"] == 401
     assert entries[2]["failure_class"] == "http_403"
     probes = [url for url, _ in source.calls if "/bodies" in url]
-    assert len(probes) == 7
+    assert len(probes) == 10
     for url, _ in source.calls:
         lowered = url.lower()
-        assert not any(word in lowered for word in ("miami", "houston", "washington"))
+        assert "washington" not in lowered
 
 
 def test_fewer_than_two_qualify_stops_the_run(tmp_path):
@@ -225,7 +228,7 @@ def test_fewer_than_two_qualify_stops_the_run(tmp_path):
     code, _, report = do_run(tmp_path, source)
     assert code != 0
     assert failure_classes(report) == ["fewer_than_two_qualify"]
-    assert len(source.calls) == 7
+    assert len(source.calls) == 10
 
 
 @pytest.mark.parametrize(
@@ -832,7 +835,7 @@ def noted_runs(monkeypatch):
 
 
 def test_without_client_main_runs_over_all_candidates(tmp_path, monkeypatch):
-    """With no --client the run gets the seven candidates."""
+    """With no --client the run gets the ten candidates."""
     seen = noted_runs(monkeypatch)
     assert script.main(["--pages-dir", str(tmp_path)]) == 0
     assert len(seen) == 1
@@ -877,6 +880,8 @@ def test_unusable_client_arguments_stop_before_the_run(tmp_path, monkeypatch, cl
         ["wake", "atlantaga"],
         ["madison", "seattle"],
         ["austintexas", "nyc"],
+        ["harriscountytx", "houstonisd"],
+        ["miamidade", "madison"],
     ],
 )
 def test_client_problem_accepts_the_current_candidates(clients):
