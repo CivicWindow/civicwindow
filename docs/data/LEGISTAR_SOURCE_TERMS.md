@@ -24,7 +24,7 @@ One row for each candidate, in probe order [S6]. Each probe requested `https://w
 
 The sources read do not say why a candidate answered 500 or 403, and no token need is inferred from those answers. The earlier run's probe gave the same status for all seven [R2]. Charlotte and Austin qualified but were not used: the rule takes the first two and never moves to another city.
 
-Washington, DC, Miami and Houston are not candidates and are never requested.
+Washington, DC is not on Legistar and is never requested. Candidates are the 10 owner-verified clients (owner, 2026-12-10).
 
 **Note on recorded times (audit finding F-1 of A-003).** In this run's records, the times in `probe.json` (`time`), in each `run_summary.json` (request `time`) and in `sources.json` (`fetched_at`) were read before the request's pause. For every request after the first they run early by at least 1 second, and by more after a retry. `retrieved_at` in the held `matters.jsonl` files was read after the reply and is right. The script was later changed (ticket L358) to record the time the request is sent, after the pause, and for a retried request the first attempt's time. L323's runs were not repeated, so these committed records keep the early times. This covers the records of both L323 runs, including `probe.json` of the earlier failed run (stamp `20261201T000118Z`). The changed script's sha256 is `c050fe355666156dea4d7d6c688c160acc1ca751507de2b8c6f3342792b69fcb`.
 
@@ -46,6 +46,27 @@ Washington, DC, Miami and Houston are not candidates and are never requested.
 | Retrieval outcome: run 2 (time, result) | 2026-12-01T03:40:05Z: success, 50 records, 50 unique IDs, same ID set as run 1 [S5, S7] | 2026-12-01T03:40:09Z: success, 50 records, 50 unique IDs, same ID set as run 1 [S5, S8] |
 | Failures | Earlier run: stopped before retrieval, `terms_link_not_found`. Successful run: the deliberate timeout was handled [S9]. See "Failures" | Earlier run: stopped before retrieval, `terms_link_not_found`. Successful run: no failure recorded; the timeout case was not made for this city [S5]. See "Failures" |
 | Sources (address, fetch time, sha256) | [S1], [S2], [S3] | [S1], [S2], [S4] |
+
+## Additional municipalities (L361)
+
+**Status: not yet run.** The rows below are filled from the records and saved pages of the L361 run. When the script finds no terms link on the API's Help page, the status "no terms of use found" and the evidence it records with it are a default for its output: they come from the Help page search and L323's read, and are not a finding about Charlotte's or Austin's own terms. Each city's terms rows are filled from a search of that city's saved pages.
+
+| Column | Third municipality | Fourth municipality |
+|---|---|---|
+| Municipality | not yet run | not yet run |
+| Pool citation | not yet run | not yet run |
+| Base address | not yet run | not yet run |
+| Access terms: public access | not yet run | not yet run |
+| Access terms: reuse and redistribution | not yet run | not yet run |
+| Authentication and token need | not yet run | not yet run |
+| Rate limits | not yet run | not yet run |
+| Formats | not yet run | not yet run |
+| Query and selection rule | not yet run | not yet run |
+| Link kind | not yet run | not yet run |
+| Retrieval outcome: run 1 (time, result) | not yet run | not yet run |
+| Retrieval outcome: run 2 (time, result) | not yet run | not yet run |
+| Failures | not yet run | not yet run |
+| Sources (address, fetch time, sha256) | not yet run | not yet run |
 
 ## Access terms
 
