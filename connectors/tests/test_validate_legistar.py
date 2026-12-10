@@ -186,21 +186,20 @@ def test_success_stores_four_fields_and_exits_zero(tmp_path):
     assert report["steps"]["failure_case"] == "success"
 
 
-def test_probe_asks_all_seven_in_order_and_picks_first_two(tmp_path):
-    """All seven are probed in order; the first two that qualify are chosen."""
+def test_probe_asks_all_six_in_order_and_picks_first_two(tmp_path):
+    """All six are probed in order; the first two that qualify are chosen."""
     source = FakeSource()
     source.probe_errors = {
         "madison": script.FetchError("http_401", 401),
-        "atlantacityga": script.FetchError("http_403", 403),
+        "atlantaga": script.FetchError("http_403", 403),
     }
     _, run_dir, report = do_run(tmp_path, source)
     entries = read_json(run_dir / "probe.json")
     assert [entry["client"] for entry in entries] == [
         "madison",
         "seattle",
-        "atlantacityga",
+        "atlantaga",
         "charlottenc",
-        "raleighnc",
         "austintexas",
         "nyc",
     ]
@@ -209,7 +208,7 @@ def test_probe_asks_all_seven_in_order_and_picks_first_two(tmp_path):
     assert entries[0]["status"] == 401
     assert entries[2]["failure_class"] == "http_403"
     probes = [url for url, _ in source.calls if "/bodies" in url]
-    assert len(probes) == 7
+    assert len(probes) == 6
     for url, _ in source.calls:
         lowered = url.lower()
         assert not any(word in lowered for word in ("miami", "houston", "washington"))
@@ -225,7 +224,7 @@ def test_fewer_than_two_qualify_stops_the_run(tmp_path):
     code, _, report = do_run(tmp_path, source)
     assert code != 0
     assert failure_classes(report) == ["fewer_than_two_qualify"]
-    assert len(source.calls) == 7
+    assert len(source.calls) == 6
 
 
 @pytest.mark.parametrize(
@@ -832,7 +831,7 @@ def noted_runs(monkeypatch):
 
 
 def test_without_client_main_runs_over_all_candidates(tmp_path, monkeypatch):
-    """With no --client the run gets L323's seven candidates."""
+    """With no --client the run gets the six candidates."""
     seen = noted_runs(monkeypatch)
     assert script.main(["--pages-dir", str(tmp_path)]) == 0
     assert len(seen) == 1
@@ -868,6 +867,38 @@ def test_unusable_client_arguments_stop_before_the_run(tmp_path, monkeypatch, cl
         script.main(argv)
     assert caught.value.code == 2
     assert seen == []
+
+
+@pytest.mark.parametrize(
+    "clients",
+    [
+        ["atlantaga", "charlottenc"],
+        ["madison", "seattle"],
+        ["austintexas", "nyc"],
+    ],
+)
+def test_client_problem_accepts_the_current_candidates(clients):
+    """Two different current candidates are accepted (BL-PRJ-021)."""
+    assert script.client_problem(clients) is None
+
+
+@pytest.mark.parametrize("removed", ["atlantacityga", "raleighnc"])
+def test_client_problem_refuses_the_removed_names(removed):
+    """The names the owner's browser check found denied are refused."""
+    assert script.client_problem([removed, "charlottenc"]) is not None
+    assert script.client_problem(["charlottenc", removed]) is not None
+
+
+def test_named_candidates_keep_the_order_given():
+    """The named candidates come back in the order given, with their names."""
+    assert script.named_candidates(["austintexas", "atlantaga"]) == (
+        ("austintexas", "Austin"),
+        ("atlantaga", "Atlanta"),
+    )
+    assert script.named_candidates(["atlantaga", "austintexas"]) == (
+        ("atlantaga", "Atlanta"),
+        ("austintexas", "Austin"),
+    )
 
 
 def test_named_clients_are_the_only_ones_requested(tmp_path):

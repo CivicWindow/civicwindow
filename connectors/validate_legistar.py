@@ -1,6 +1,6 @@
 """Validate the Legistar Web API source for two municipalities (ticket L323).
 
-This is a validation script, not the runtime connector. It probes seven
+This is a validation script, not the runtime connector. It probes six
 candidate clients without a token, saves the source pages, retrieves the same
 matters twice for the first two clients that answer, checks one stored link per
 city and shows that a timeout is handled. It sends no token, reads no
@@ -48,12 +48,14 @@ TERMS_EVIDENCE = (
     "d5cb08eeedfe38593a5fc1f06bc8156ae28a06ea65f6e6c994ac7bda5597c811"
 )
 PROBE_RESOURCE = "bodies"
+# Ticket L361: the owner's browser check of 2026-12-10 (BL-PRJ-021) found
+# Atlanta's client name is "atlantaga"; "atlantacityga" and "raleighnc" got an
+# edge "Access Denied". Raleigh is removed from the candidates.
 CANDIDATES = (
     ("madison", "Madison"),
     ("seattle", "Seattle"),
-    ("atlantacityga", "Atlanta"),
+    ("atlantaga", "Atlanta"),
     ("charlottenc", "Charlotte"),
-    ("raleighnc", "Raleigh"),
     ("austintexas", "Austin"),
     ("nyc", "New York City"),
 )
