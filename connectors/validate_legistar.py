@@ -1,6 +1,6 @@
 """Validate the Legistar Web API source for two municipalities (ticket L323).
 
-This is a validation script, not the runtime connector. It probes the nine
+This is a validation script, not the runtime connector. It probes the 11
 candidate clients without a token, saves the source pages, retrieves the same
 matters twice for the first two clients that answer, checks one stored link per
 city and shows that a timeout is handled. It sends no token, reads no
@@ -60,8 +60,11 @@ PROBE_RESOURCE = "bodies"
 # Atlanta's client name is "atlantaga"; "atlantacityga" and "raleighnc" got an
 # edge "Access Denied". Raleigh is not on Legistar, so its county's client,
 # "wake", takes Raleigh's place (owner's browser check of 2026-12-10).
-# The last three are the owner-verified clients for Houston and Miami (owner's
-# verification of 2026-12-10). Washington, DC is not on Legistar.
+# harriscountytx, houstonisd and miamidade are the owner-verified clients for
+# Houston and Miami (owner's verification of 2026-12-10). Washington, DC is not
+# on Legistar. nyc needs a token and is left out; it is the first candidate for
+# a later token phase. occompt takes its place and seminolecountyfl is added,
+# both owner-verified (owner, 2026-12-11).
 CANDIDATES = (
     ("madison", "Madison"),
     ("seattle", "Seattle"),
@@ -69,10 +72,11 @@ CANDIDATES = (
     ("charlottenc", "Charlotte"),
     ("wake", "Raleigh (Wake County)"),
     ("austintexas", "Austin"),
-    # Slot for the owner's replacement city (L361): not yet named.
+    ("occompt", "Winter Park, FL (occompt)"),
     ("harriscountytx", "Harris County, TX"),
     ("houstonisd", "Houston ISD"),
     ("miamidade", "Miami-Dade County"),
+    ("seminolecountyfl", "Seminole County, FL"),
 )
 
 # Assumed values. None has a cited source. The run checks them and fails
@@ -969,7 +973,7 @@ def main(argv=None):
     parser.add_argument(
         "--recent",
         action="store_true",
-        help="fetch the newest matters, events and persons of nine clients",
+        help="fetch the newest matters, events and persons of the candidate clients",
     )
     parser.add_argument(
         "--client",

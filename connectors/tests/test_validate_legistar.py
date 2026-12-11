@@ -186,8 +186,8 @@ def test_success_stores_four_fields_and_exits_zero(tmp_path):
     assert report["steps"]["failure_case"] == "success"
 
 
-def test_probe_asks_all_ten_in_order_and_picks_first_two(tmp_path):
-    """All nine are probed in order; the first two that qualify are chosen."""
+def test_probe_asks_all_in_order_and_picks_first_two(tmp_path):
+    """All 11 are probed in order; the first two that qualify are chosen."""
     source = FakeSource()
     source.probe_errors = {
         "madison": script.FetchError("http_401", 401),
@@ -202,16 +202,18 @@ def test_probe_asks_all_ten_in_order_and_picks_first_two(tmp_path):
         "charlottenc",
         "wake",
         "austintexas",
+        "occompt",
         "harriscountytx",
         "houstonisd",
         "miamidade",
+        "seminolecountyfl",
     ]
     assert report["chosen_cities"] == ["seattle", "charlottenc"]
     assert entries[0]["failure_class"] == "http_401"
     assert entries[0]["status"] == 401
     assert entries[2]["failure_class"] == "http_403"
     probes = [url for url, _ in source.calls if "/bodies" in url]
-    assert len(probes) == 9
+    assert len(probes) == 11
     for url, _ in source.calls:
         lowered = url.lower()
         assert "washington" not in lowered
@@ -227,7 +229,7 @@ def test_fewer_than_two_qualify_stops_the_run(tmp_path):
     code, _, report = do_run(tmp_path, source)
     assert code != 0
     assert failure_classes(report) == ["fewer_than_two_qualify"]
-    assert len(source.calls) == 9
+    assert len(source.calls) == 11
 
 
 @pytest.mark.parametrize(
@@ -834,7 +836,7 @@ def noted_runs(monkeypatch):
 
 
 def test_without_client_main_runs_over_all_candidates(tmp_path, monkeypatch):
-    """With no --client the run gets the nine candidates."""
+    """With no --client the run gets the 11 candidates."""
     seen = noted_runs(monkeypatch)
     assert script.main(["--pages-dir", str(tmp_path)]) == 0
     assert len(seen) == 1
@@ -881,6 +883,7 @@ def test_unusable_client_arguments_stop_before_the_run(tmp_path, monkeypatch, cl
         ["austintexas", "harriscountytx"],
         ["harriscountytx", "houstonisd"],
         ["miamidade", "madison"],
+        ["occompt", "seminolecountyfl"],
     ],
 )
 def test_client_problem_accepts_the_current_candidates(clients):
@@ -1090,10 +1093,12 @@ def read_lines(path):
     return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
 
 
-def test_candidates_are_the_nine_without_nyc():
+def test_candidates_are_the_eleven_without_nyc():
     """The client nyc is not a candidate, and no client is left out."""
     assert "nyc" not in RECENT_NAMES
-    assert len(RECENT_NAMES) == 9
+    assert len(RECENT_NAMES) == 11
+    assert RECENT_NAMES[6] == "occompt"
+    assert RECENT_NAMES[-1] == "seminolecountyfl"
     assert not hasattr(script, "RECENT_EXCLUDED")
 
 
@@ -1119,7 +1124,7 @@ def test_recent_requests_ask_for_json():
 
 
 def test_recent_run_requests_each_client_three_times(tmp_path):
-    """Each of the nine gets matters, events and persons, in that order."""
+    """Each candidate gets matters, events and persons, in that order."""
     source = RecentSource()
     code, run_dir, report = do_recent(tmp_path, source)
     assert code == 0
