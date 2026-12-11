@@ -9,10 +9,16 @@ environment variable, key or settings file, and uses only the standard library.
 With ``--client <id>`` added twice (ticket L361), it probes only those two
 candidates, in the order given, and both must answer.
 
+With ``--recent`` (ticket L361), it asks each client but nyc for its ten newest
+matters and events and its persons list, as JSON, and keeps only the listed
+fields of each record, under ``docs/data/L361_recent/<stamp>/``. A client
+that fails is skipped and named in the report.
+
 Nothing happens on import. A live run makes network requests and is started by
 a person::
 
     python -I -B connectors/validate_legistar.py --pages-dir <folder>
+    python -I -B connectors/validate_legistar.py --recent
 
 The pages folder must be outside the repository.
 """
@@ -104,11 +110,18 @@ RUN_NAMES = ("run1", "run2")
 class FetchError(Exception):
     """A request or a response check that failed, named by its failure class."""
 
-    def __init__(self, failure_class, status=None):
-        """Keep the failure class and the HTTP status, if there was one."""
+    def __init__(self, failure_class, status=None, error_type=None, reason_type=None):
+        """Keep the failure class and the HTTP status, if there was one.
+
+        ``error_type`` and ``reason_type`` are the type names of the network
+        error and of its reason, when the transport saw one. Only type names
+        are kept, never an error's text.
+        """
         super().__init__(failure_class)
         self.failure_class = failure_class
         self.status = status
+        self.error_type = error_type
+        self.reason_type = reason_type
 
 
 class StopRunError(Exception):
@@ -155,9 +168,9 @@ class HttpsOnlyRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def build_request(url):
+def build_request(url, accept="*/*"):
     """Build a GET request that carries no credential."""
-    headers = {"User-Agent": USER_AGENT, "Accept": "*/*"}
+    headers = {"User-Agent": USER_AGENT, "Accept": accept}
     return urllib.request.Request(url, headers=headers, method="GET")
 
 
@@ -168,25 +181,37 @@ def build_opener():
     )
 
 
-def urllib_transport(url, timeout):
+def type_name(value):
+    """Return the type name of an object, never its text."""
+    return type(value).__name__
+
+
+def urllib_transport(url, timeout, accept="*/*"):
     """Request an address over the network and return its response."""
     if not is_https(url):
         raise FetchError("not_https")
     try:
-        with build_opener().open(build_request(url), timeout=timeout) as reply:
+        request = build_request(url, accept)
+        with build_opener().open(request, timeout=timeout) as reply:
             body = reply.read(MAX_BODY_BYTES + 1)
             unread = getattr(reply, "length", None)
             status = reply.status
             final_url = reply.geturl()
     except urllib.error.HTTPError as error:
-        raise FetchError(http_failure_class(error.code), error.code) from None
+        raise FetchError(
+            http_failure_class(error.code), error.code, type_name(error)
+        ) from None
     except urllib.error.URLError as error:
         timed_out = isinstance(error.reason, TimeoutError)
-        raise FetchError("timeout" if timed_out else "network_error") from None
-    except TimeoutError:
-        raise FetchError("timeout") from None
-    except (OSError, http.client.HTTPException):
-        raise FetchError("network_error") from None
+        raise FetchError(
+            "timeout" if timed_out else "network_error",
+            error_type=type_name(error),
+            reason_type=type_name(error.reason),
+        ) from None
+    except TimeoutError as error:
+        raise FetchError("timeout", error_type=type_name(error)) from None
+    except (OSError, http.client.HTTPException) as error:
+        raise FetchError("network_error", error_type=type_name(error)) from None
     if len(body) > MAX_BODY_BYTES:
         raise FetchError("response_too_large", status)
     if unread:
@@ -698,11 +723,15 @@ class Run:
             "timeout_seconds": FAILURE_TIMEOUT_SECONDS,
             "outcome": "not_shown",
             "failure_class": None,
+            "error_type": None,
+            "reason_type": None,
         }
         try:
             self.fetcher.fetch(url, timeout=FAILURE_TIMEOUT_SECONDS, retries=0)
         except FetchError as error:
             summary["failure_class"] = error.failure_class
+            summary["error_type"] = error.error_type
+            summary["reason_type"] = error.reason_type
             if error.failure_class == "timeout":
                 summary["outcome"] = "handled"
         if self.fetcher.last_sent_at is not None:
@@ -724,6 +753,171 @@ class Run:
         ):
             self.report["outcome"] = "success"
         write_json(self.run_dir / "run_report.json", self.report)
+
+
+# Ticket L361, --recent mode: the newest matters and events of each client, and
+# its persons list reduced to four fields. The URL forms are the owner's
+# (LEGISTAR_CLIENTS_20261210.md:4-5); the persons form is the conductor's order.
+# nyc needs a token (probe.json of run 20261211T000520Z: 403), so it is left out.
+RECENT_EXCLUDED = ("nyc",)
+RECENT_ACCEPT = "application/json"
+RECENT_TOP = 10
+RECENT_RESOURCES = ("matters", "events", "persons")
+# Kept fields, by name; every other field is dropped. Field names are unverified
+# (A-1). MatterText*, MatterEXText*, MatterRequester and MatterNotes are never
+# kept: they carry staff emails. Persons keep no name, email, phone, address,
+# fax or URL field.
+RECENT_FIELDS = {
+    "matters": (
+        "MatterId",
+        "MatterGuid",
+        "MatterIntroDate",
+        "MatterBodyName",
+        "MatterTypeName",
+        "MatterStatusName",
+        "MatterName",
+        "MatterTitle",
+        "MatterLastModifiedUtc",
+    ),
+    "events": (
+        "EventId",
+        "EventGuid",
+        "EventDate",
+        "EventTime",
+        "EventBodyName",
+        "EventAgendaStatusName",
+        "EventLastModifiedUtc",
+    ),
+    "persons": (
+        "PersonId",
+        "PersonGuid",
+        "PersonActiveFlag",
+        "PersonLastModifiedUtc",
+    ),
+}
+# The field whose largest value is reported as the newest date.
+RECENT_DATE_FIELD = {
+    "matters": "MatterLastModifiedUtc",
+    "events": "EventDate",
+    "persons": "PersonLastModifiedUtc",
+}
+
+
+def recent_clients():
+    """Return the candidates of the --recent mode, in list order."""
+    return tuple(c for c in CANDIDATES if c[0] not in RECENT_EXCLUDED)
+
+
+def recent_url(client, resource):
+    """Form one --recent address exactly as the owner's URL forms give it."""
+    base = f"{API_ROOT}/{client}/{resource}"
+    if resource == "matters":
+        return f"{base}?$top={RECENT_TOP}&$orderby=MatterLastModifiedUtc%20desc"
+    if resource == "events":
+        return f"{base}?$top={RECENT_TOP}&$orderby=EventDate%20desc"
+    return base
+
+
+def keep_fields(record, resource):
+    """Return a record reduced to its kept fields; a missing one is null."""
+    if not isinstance(record, dict):
+        raise FetchError("unexpected_shape", 200)
+    kept = {}
+    for name in RECENT_FIELDS[resource]:
+        value = record.get(name)
+        if not (value is None or isinstance(value, (str, int, float, bool))):
+            raise FetchError("unexpected_shape", 200)
+        kept[name] = value
+    return kept
+
+
+def newest_date(records, resource):
+    """Return the largest date text of the records, or None."""
+    field = RECENT_DATE_FIELD[resource]
+    dates = [r[field] for r in records if isinstance(r[field], str) and r[field]]
+    return max(dates) if dates else None
+
+
+def recent_resource(fetcher, client, resource):
+    """Request one resource of one client and return its kept records."""
+    response = fetcher.fetch(recent_url(client, resource))
+    page = parse_json(response.body)
+    if not isinstance(page, list):
+        raise FetchError("unexpected_shape", 200)
+    if resource != "persons" and len(page) > RECENT_TOP:
+        raise FetchError("unexpected_shape", 200)
+    return [keep_fields(record, resource) for record in page]
+
+
+def run_recent(clone_root, transport, sleep, clock, candidates=None):
+    """Do one --recent run and return its exit code: 0 only if all passed.
+
+    A client whose request fails is skipped: its later resources are not
+    requested and nothing of it is written but its row in the report.
+    """
+    candidates = recent_clients() if candidates is None else candidates
+    stamp = clock().strftime("%Y%m%dT%H%M%SZ")
+    run_dir = clone_root / "docs" / "data" / "L361_recent" / stamp
+    if run_dir.exists():
+        print("FAILED step=start city=- class=stamp_folder_exists", file=sys.stderr)
+        return 1
+    run_dir.mkdir(parents=True)
+    fetcher = Fetcher(transport, sleep, clock)
+    report = {
+        "script_sha256": sha256_hex(Path(__file__).read_bytes()),
+        "python_version": platform.python_version(),
+        "stamp": stamp,
+        "started_at": iso_time(clock()),
+        "ended_at": None,
+        "outcome": "failure",
+        "excluded": list(RECENT_EXCLUDED),
+        "clients": {},
+    }
+    try:
+        for client, municipality in candidates:
+            row = {"municipality": municipality, "status": "success"}
+            report["clients"][client] = row
+            for resource in RECENT_RESOURCES:
+                entry = {"url": recent_url(client, resource), "time": None}
+                row[resource] = entry
+                try:
+                    records = recent_resource(fetcher, client, resource)
+                except FetchError as error:
+                    entry["status"] = error.status
+                    entry["failure_class"] = error.failure_class
+                    row["status"] = "skipped"
+                    row["skipped_because"] = f"{resource}:{error.failure_class}"
+                    print(
+                        f"FAILED step=recent:{resource} city={client} "
+                        f"class={error.failure_class}",
+                        file=sys.stderr,
+                    )
+                    break
+                finally:
+                    if fetcher.last_sent_at is not None:
+                        entry["time"] = iso_time(fetcher.last_sent_at)
+                entry["status"] = 200
+                entry["count"] = len(records)
+                entry["newest_date"] = newest_date(records, resource)
+                lines = "".join(json.dumps(r) + "\n" for r in records)
+                data = lines.encode("utf-8")
+                write_bytes_new(run_dir / client / f"{resource}.jsonl", data)
+                entry["sha256"] = sha256_hex(data)
+        if all(row["status"] == "success" for row in report["clients"].values()):
+            report["outcome"] = "success"
+    except KeyboardInterrupt:
+        report["interrupted"] = True
+    except Exception as error:
+        report["internal_error"] = type_name(error)
+    finally:
+        report["ended_at"] = iso_time(clock())
+        write_json(run_dir / "run_report.json", report)
+    return 0 if report["outcome"] == "success" else 1
+
+
+def json_transport(url, timeout):
+    """Request an address over the network, asking for JSON."""
+    return urllib_transport(url, timeout, RECENT_ACCEPT)
 
 
 def run(pages_dir, clone_root, transport, sleep, clock, candidates=CANDIDATES):
@@ -754,9 +948,13 @@ def main(argv=None):
     )
     parser.add_argument(
         "--pages-dir",
-        required=True,
         type=Path,
         help="a folder outside the repository for the saved source pages",
+    )
+    parser.add_argument(
+        "--recent",
+        action="store_true",
+        help="fetch the newest matters, events and persons of nine clients",
     )
     parser.add_argument(
         "--client",
@@ -766,13 +964,19 @@ def main(argv=None):
         help="give twice to probe only those two candidates, in the order given",
     )
     arguments = parser.parse_args(argv)
+    clone_root = Path(__file__).resolve().parent.parent
+    if arguments.recent:
+        if arguments.pages_dir is not None or arguments.clients is not None:
+            parser.error("--recent takes no --pages-dir or --client")
+        return run_recent(clone_root, json_transport, time.sleep, utc_now)
+    if arguments.pages_dir is None:
+        parser.error("give --pages-dir, or --recent")
     candidates = CANDIDATES
     if arguments.clients is not None:
         problem = client_problem(arguments.clients)
         if problem:
             parser.error(problem)
         candidates = named_candidates(arguments.clients)
-    clone_root = Path(__file__).resolve().parent.parent
     return run(
         arguments.pages_dir,
         clone_root,

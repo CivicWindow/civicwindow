@@ -1,0 +1,55 @@
+{
+  "script_sha256": "2c59f6c9562bae47852c66621747add42675019962e14291814cd8e9e78de359",
+  "python_version": "3.13.17",
+  "stamp": "20261211T000520Z",
+  "started_at": "2026-12-11T00:05:20Z",
+  "ended_at": "2026-12-11T00:05:47Z",
+  "outcome": "failure",
+  "selection_rule": "filter 'MatterId gt 0', order 'MatterId asc', first N records by paging",
+  "link_kind": "API record address",
+  "chosen_cities": [
+    "madison",
+    "seattle"
+  ],
+  "steps": {
+    "pages_dir": "success",
+    "probe": "success",
+    "pages": "success",
+    "retrieval": "success",
+    "failure_case": "failure"
+  },
+  "terms_links_found": [],
+  "cities": {
+    "madison": {
+      "run1": "success",
+      "run2": "success",
+      "id_sets_equal": true,
+      "differing_id_count": 0,
+      "differing_ids": [],
+      "link_check": {
+        "source_id": "556",
+        "result": "same_matter"
+      }
+    },
+    "seattle": {
+      "run1": "success",
+      "run2": "success",
+      "id_sets_equal": true,
+      "differing_id_count": 0,
+      "differing_ids": [],
+      "link_check": {
+        "source_id": "1785",
+        "result": "same_matter"
+      }
+    }
+  },
+  "failures": [
+    {
+      "step": "failure_case",
+      "city": "madison",
+      "failure_class": "network_error"
+    }
+  ],
+  "terms_status": "no terms of use found",
+  "terms_evidence": "PM planner read read_legistar_terms.md sha256 d5cb08eeedfe38593a5fc1f06bc8156ae28a06ea65f6e6c994ac7bda5597c811"
+}
