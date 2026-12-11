@@ -1,0 +1,458 @@
+"""The metrics and the run, on synthetic fixtures. No model is loaded."""
+
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+from ml.evaluation.relevance import rank, ranking
+
+# Best first. The label at position K differs from the ones beside it.
+ORDERED = ["relevant", "near_match", "irrelevant"] * 2
+MIXED = ["relevant", "near_match", "irrelevant", "relevant", "irrelevant"]
+
+
+def pair(number, interest="i", label="relevant"):
+    """Return one synthetic judged pair."""
+    return {
+        "pair_id": f"p{number}",
+        "interest_id": interest,
+        "interest_text": "query",
+        "municipality": "Exampleville",
+        "source_id": f"S-{number}",
+        "source_link": f"https://example.invalid/{number}",
+        "record_text": f"text {number}",
+        "label": label,
+        "near_match_reason": "wrong_time" if label == "near_match" else None,
+        "judge_id": "a",
+        "prompt_sha256": "0" * 64,
+    }
+
+
+def relabel(pairs, labels, judge_id):
+    """Return copies of the pairs with new labels, as another judge's file."""
+    return [
+        dict(
+            p,
+            label=label,
+            judge_id=judge_id,
+            near_match_reason="wrong_time" if label == "near_match" else None,
+        )
+        for p, label in zip(pairs, labels, strict=True)
+    ]
+
+
+def embed(text):
+    """Return the same vector for every text, so every score ties."""
+    return [1.0, 0.0]
+
+
+# Fails on: K off by one in either direction.
+def test_precision_counts_exactly_the_first_k():
+    """Check P@3 and P@5 on a list with known hits."""
+    no, yes = "irrelevant", "relevant"
+    labels = [no, no, yes, no, yes, yes]
+    assert ranking.precision_at_k(labels, 3, ranking.STRICT) == pytest.approx(1 / 3)
+    assert ranking.precision_at_k(labels, 5, ranking.STRICT) == pytest.approx(2 / 5)
+
+
+# Fails on: near_match counted in strict, or left out of lenient.
+def test_near_match_counts_only_in_lenient():
+    """Check that a near-match counts in lenient precision only."""
+    assert ranking.precision_at_k(ORDERED, 3, ranking.STRICT) == pytest.approx(1 / 3)
+    assert ranking.precision_at_k(ORDERED, 3, ranking.LENIENT) == pytest.approx(2 / 3)
+    assert ranking.precision_at_k(ORDERED, 5, ranking.STRICT) == pytest.approx(2 / 5)
+    assert ranking.precision_at_k(ORDERED, 5, ranking.LENIENT) == pytest.approx(4 / 5)
+
+
+# Fails on: dividing by what there is, or padding a short list.
+def test_fewer_than_k_records_is_an_error():
+    """Check that fewer than K judged records is an error."""
+    with pytest.raises(ValueError, match="at least 5"):
+        ranking.precision_at_k(ORDERED[:4], 5, ranking.STRICT)
+
+
+# Fails on: ascending order.
+def test_the_highest_score_is_first():
+    """Check that the best score ranks first."""
+    pairs = [pair(1), pair(2), pair(3)]
+    scores = {"p1": 0.1, "p2": 0.9, "p3": 0.5}
+    ranked = ranking.rank_pairs(pairs, scores, seed=1)
+    assert [p["pair_id"] for p in ranked] == ["p2", "p3", "p1"]
+
+
+# Fails on: ties kept in input order, broken by label, or not by the seed.
+def test_ties_are_broken_by_the_seed_alone():
+    """Check that equal scores are ordered by the seed alone."""
+    pairs = [pair(n) for n in range(8)]
+    scores = {p["pair_id"]: 0.5 for p in pairs}
+
+    def order(items, seed):
+        """Return the pair ids in ranked order."""
+        return [p["pair_id"] for p in ranking.rank_pairs(items, scores, seed)]
+
+    first = order(pairs, 1)
+    assert order(list(reversed(pairs)), 1) == first
+    relabelled = [dict(p, label="irrelevant") for p in pairs]
+    assert order(relabelled, 1) == first
+    assert any(order(pairs, seed) != first for seed in range(2, 8))
+
+
+# Fails on: a dot product used as the cosine.
+def test_cosine_ignores_length():
+    """Check that the cosine does not depend on vector length."""
+    assert ranking.cosine([10.0, 0.0], [1.0, 1.0]) == pytest.approx(
+        ranking.cosine([1.0, 0.0], [1.0, 1.0])
+    )
+    with pytest.raises(ValueError):
+        ranking.cosine([0.0, 0.0], [1.0, 1.0])
+
+
+# Fails on: the owner's change ignored, or a second judge's label applied.
+def test_the_owner_review_replaces_a_label_and_the_second_judge_does_not():
+    """Check that the owner's label is used and the second judge's is not."""
+    primary = [pair(n, label="relevant") for n in range(5)]
+    review = [dict(primary[0], label="irrelevant", judge_id="owner")]
+    second = [dict(primary[1], label="irrelevant", judge_id="b")]
+    report = rank.run(primary, review, second, embed, seed=1)
+    assert report["mean"]["strict"]["p@5"] == pytest.approx(4 / 5)
+    assert report["reviewed_pairs"] == 1
+    assert report["agreement"]["percent_agreement"] == 0.0
+
+
+# J-2. Fails on: any second-judge label reaching the labels or the precision.
+def test_every_second_label_changed_leaves_labels_and_precision_byte_equal():
+    """Check that changing every second label changes no label and no precision."""
+    primary = [pair(n, label=v) for n, v in enumerate(MIXED)]
+    agrees = relabel(primary, MIXED, "b")
+    flipped = ["irrelevant", "relevant", "relevant", "irrelevant", "relevant"]
+    differs = relabel(primary, flipped, "b")
+    assert all(a["label"] != b["label"] for a, b in zip(agrees, differs, strict=True))
+    before = rank.run(primary, [], agrees, embed, seed=1)
+    after = rank.run(primary, [], differs, embed, seed=1)
+    for key in ("mean", "per_interest"):
+        dumped = [json.dumps(r[key], sort_keys=True) for r in (before, after)]
+        assert dumped[0] == dumped[1]
+    labels = {p["pair_id"]: p["label"] for p in primary}
+    assert ranking.final_labels(primary, []) == labels
+    assert before["agreement"] != after["agreement"]
+
+
+# Fails on: only one interest reported, or interests ranked together.
+def test_the_mean_is_over_interests():
+    """Check that the mean is taken over interests ranked apart."""
+    primary = [pair(n, "i1", "relevant") for n in range(5)]
+    primary += [pair(n, "i2", "irrelevant") for n in range(5, 10)]
+    labels = ranking.final_labels(primary, [])
+    scores = {p["pair_id"]: 0.0 for p in primary}
+    report = ranking.evaluate(primary, labels, scores, seed=1)
+    assert report["mean"]["strict"] == {"p@3": 0.5, "p@5": 0.5}
+    assert report["headline"] == "strict"
+
+
+# J-3. Fails on: percent agreement reported as kappa, or chance agreement left out.
+def test_kappa_on_a_known_table():
+    """Check agreement 3/4 and kappa 0.5 on a hand-computed table, with n."""
+    labels = ["relevant"] * 2 + ["irrelevant"] * 2
+    primary = [pair(n, label=v) for n, v in enumerate(labels)]
+    second = relabel(primary, ["relevant"] + ["irrelevant"] * 3, "b")
+    result = ranking.agreement(primary, second)
+    assert result["overlap_pairs"] == 4
+    assert round(result["percent_agreement"], 4) == 0.75
+    assert round(result["cohen_kappa"], 4) == 0.5
+
+
+# J-3. Fails on: a division by zero, or a figure printed without its count.
+def test_kappa_is_undefined_when_both_judges_use_one_label():
+    """Check that one shared label gives kappa None, printed as undefined with n."""
+    primary = [pair(n) for n in range(3)]
+    result = ranking.agreement(primary, relabel(primary, ["relevant"] * 3, "b"))
+    assert result["cohen_kappa"] is None
+    assert result["percent_agreement"] == 1.0
+    assert rank.figure(result["cohen_kappa"], 3) == "undefined (n=3)"
+    assert rank.figure(result["percent_agreement"], 3) == "1.0000 (n=3)"
+
+
+# J-3. Fails on: all-disagree mistaken for no data, or n = 0 taken as agreement.
+def test_all_pairs_disagreeing_and_no_overlap():
+    """Check the all-disagree case, and that an empty overlap is refused."""
+    primary = [pair(n) for n in range(4)]
+    result = ranking.agreement(primary, relabel(primary, ["irrelevant"] * 4, "b"))
+    assert result["percent_agreement"] == 0.0
+    assert result["cohen_kappa"] == 0.0
+    with pytest.raises(ValueError, match="no overlap"):
+        ranking.agreement(primary, [])
+
+
+# J-4. Fails on: a normal interval in place of Wilson, or a bound outside 0 to 1.
+@pytest.mark.parametrize(
+    ("errors", "n", "low", "high"),
+    [(0, 10, 0.0, 0.2775), (10, 10, 0.7225, 1.0), (2, 10, 0.0567, 0.5098)],
+)
+def test_wilson_interval_on_hand_values(errors, n, low, high):
+    """Check the 95% Wilson interval at e=0, e=n and a middle case."""
+    result = ranking.wilson_interval(errors, n)
+    assert result == pytest.approx((low, high), abs=1e-4)
+
+
+# J-4. Fails on: no reviewed pair, or more errors than pairs, given an interval.
+@pytest.mark.parametrize(("errors", "n"), [(0, 0), (3, 2), (-1, 2)])
+def test_wilson_interval_refuses_impossible_counts(errors, n):
+    """Check that n = 0 and counts outside 0 to n are refused."""
+    with pytest.raises(ValueError, match="no Wilson interval"):
+        ranking.wilson_interval(errors, n)
+
+
+# J-4. Fails on: the owner's error rate taken from the second judge, or no e and n.
+def test_the_owner_review_has_its_own_interval_with_e_and_n():
+    """Check that the owner's review is scored against the primary, with e and n."""
+    primary = [pair(n) for n in range(5)]
+    review = [dict(primary[0], label="irrelevant", judge_id="owner")]
+    review.append(dict(primary[1], judge_id="owner"))
+    second = relabel(primary, ["irrelevant"] * 5, "b")
+    report = rank.run(primary, review, second, embed, seed=1)
+    owner = report["owner_review"]
+    assert (owner["errors"], owner["reviewed"]) == (1, 2)
+    assert owner["wilson_95"] == pytest.approx(ranking.wilson_interval(1, 2))
+    printed = "\n".join(rank.summary_lines(report))
+    assert "owner review: 1 errors in 2, 95% Wilson" in printed
+
+
+# J-5. Fails on: a flag missed, flags in the second file's order, or a label changed.
+def test_the_flags_list_each_disagreement_in_primary_order():
+    """Check the flags: each differing pair, primary order, both labels, no change."""
+    primary = [pair(n, label=v) for n, v in enumerate(MIXED)]
+    kept = json.dumps(primary, sort_keys=True)
+    second = list(reversed(relabel(primary, ["relevant"] * 5, "b")))
+    flags = ranking.disagreement_flags(primary, second)
+    assert flags == [
+        {"pair_id": "p1", "primary": "near_match", "second": "relevant"},
+        {"pair_id": "p2", "primary": "irrelevant", "second": "relevant"},
+        {"pair_id": "p4", "primary": "irrelevant", "second": "relevant"},
+    ]
+    result = ranking.agreement(primary, second)
+    agreed = round(result["percent_agreement"] * result["overlap_pairs"])
+    assert len(flags) == result["overlap_pairs"] - agreed
+    assert json.dumps(primary, sort_keys=True) == kept
+
+
+# J-6. Fails on: a branch on the judge's name, so another judge is treated otherwise.
+@pytest.mark.parametrize("judge_id", ["synthetic-judge-s", "synthetic-judge-c"])
+def test_another_judge_gets_the_same_checks_and_results(judge_id):
+    """Check that J-1, J-2 and J-5 give the same results for any judge_id."""
+    primary = [pair(n, label=v) for n, v in enumerate(MIXED)]
+    second = relabel(primary, ["relevant"] * 5, judge_id)
+    base = relabel(primary, ["relevant"] * 5, "b")
+    report = rank.run(primary, [], second, embed, seed=1)
+    expected = rank.run(primary, [], base, embed, seed=1)
+    for key in ("mean", "per_interest", "agreement", "flags"):
+        assert report[key] == expected[key]
+    outside = [dict(second[0], pair_id="p999")]
+    with pytest.raises(ValueError, match="p999: not in the primary file"):
+        rank.run(primary, [], outside, embed, seed=1)
+
+
+# Fails on: a run with no second judge accepted (G-T4 requires one).
+def test_a_run_without_the_second_judge_is_refused():
+    """Check that a run with no second file is refused."""
+    primary = [pair(n) for n in range(5)]
+    with pytest.raises(ValueError, match="second judge"):
+        rank.run(primary, [], [], embed, seed=1)
+
+
+# Fails on: the judges of each file not recorded in the report.
+def test_the_report_names_each_judge():
+    """Check that the report records each file's judge_id."""
+    primary = [pair(n) for n in range(5)]
+    second = [dict(primary[0], judge_id="synthetic-judge-s")]
+    report = rank.run(primary, [], second, embed, seed=1)
+    assert report["judges"] == {"primary": ["a"], "second": ["synthetic-judge-s"]}
+
+
+def words_plus_prompt(text):
+    """Count tokens as a stand-in tokenizer: 3 for the prompt, then one per word."""
+    return 3 + len(text.split())
+
+
+# Fails on: the prompt left out of the count, a text exactly at the limit refused, or a
+# text over the limit not named with its side.
+def test_length_check_counts_the_prompt_and_names_the_side():
+    """Check the limit is inclusive, counts the prompt and names the side."""
+    short, edge, long = pair(1), pair(2), pair(3)
+    edge["record_text"] = "w " * 7  # 3 + 7 = 10, at the limit
+    long["record_text"] = "w " * 8  # 3 + 8 = 11, over the limit
+    result = ranking.length_check([short, edge, long], words_plus_prompt, 3, 10)
+    expected = {"pair_id": "p3", "side": "record_text", "tokens": 11}
+    assert result["over_length"] == [expected]
+    assert result["prompt_tokens"] == 3
+    assert result["max_tokens"] == 10
+
+
+# Fails on: the interest side not measured.
+def test_length_check_measures_the_interest_too():
+    """Check that the interest text is measured too."""
+    item = pair(1)
+    item["interest_text"] = "w " * 9
+    result = ranking.length_check([item], words_plus_prompt, 3, 10)
+    assert [o["side"] for o in result["over_length"]] == ["interest_text"]
+
+
+# Fails on: a prompt that fills the whole limit passing the check.
+def test_a_prompt_that_fills_the_limit_is_an_error():
+    """Check that a prompt filling the limit is an error."""
+    with pytest.raises(ValueError, match="prompt alone"):
+        ranking.length_check([pair(1)], words_plus_prompt, 10, 10)
+
+
+# Fails on: the check not reaching the report.
+def test_the_run_puts_the_length_check_in_the_report():
+    """Check that the run writes the length check into the report."""
+    primary = [pair(n) for n in range(5)]
+    second = [dict(primary[0], judge_id="synthetic-judge-s")]
+    fit = (words_plus_prompt, 3, 4)  # "query" is 4 tokens: fits; "text N" is 5: over
+    report = rank.run(primary, [], second, embed, seed=1, fit=fit)
+    over = report["length_check"]["over_length"]
+    assert [o["side"] for o in over] == ["record_text"] * 5
+
+
+# Fails on: a run with no length limit breaking, or inventing a check.
+def test_a_run_without_a_limit_has_no_length_check():
+    """Check that a run with no limit has no length check."""
+    primary = [pair(n) for n in range(5)]
+    second = [dict(primary[0], judge_id="synthetic-judge-s")]
+    report = rank.run(primary, [], second, embed, seed=1)
+    assert report["length_check"] is None
+
+
+def write_lines(path, pairs):
+    """Write the pairs to a JSONL file."""
+    path.write_text("".join(json.dumps(p) + "\n" for p in pairs), encoding="utf-8")
+
+
+def command(tmp_path, monkeypatch, fit, second_pairs="default"):
+    """Run ``rank.main`` on small files, with a fake model in place of the real one.
+
+    Returns the argument list, the output path and a list that records each model load.
+    """
+    primary = [pair(n) for n in range(5)]
+    write_lines(tmp_path / "primary.jsonl", primary)
+    if second_pairs == "default":
+        second = dict(primary[0], judge_id="synthetic-judge-s")
+        write_lines(tmp_path / "second.jsonl", [second])
+    else:
+        (tmp_path / "second.jsonl").write_text(second_pairs, encoding="utf-8")
+    loads = []
+
+    def fake_load_baseline(seed):
+        """Record the load and return a fake model."""
+        loads.append(seed)
+        model = {"name": "fake", "sha256": "0" * 64, "prompt_name": None}
+        return embed, model, fit
+
+    monkeypatch.setattr(rank, "load_baseline", fake_load_baseline)
+    out = tmp_path / "report.json"
+    argv = [
+        "--judgments", str(tmp_path / "primary.jsonl"),
+        "--second", str(tmp_path / "second.jsonl"),
+        "--seed", "1",
+        "--out", str(out),
+    ]  # fmt: skip
+    return argv, out, loads
+
+
+# Fails on: the refusal removed, or no report-free exit, when a text is over the limit.
+def test_main_refuses_a_text_over_the_limit(tmp_path, monkeypatch, capsys):
+    """Check that main exits 1 with no report when a text is over the limit."""
+    argv, out, _ = command(tmp_path, monkeypatch, (words_plus_prompt, 3, 4))
+    assert rank.main(argv) == 1
+    assert not out.exists()
+    assert "--allow-truncated" in capsys.readouterr().err
+
+
+# Fails on: the opt-out ignored, or the over-length texts not listed in the report.
+def test_main_allow_truncated_writes_the_report_with_the_list(tmp_path, monkeypatch):
+    """Check that --allow-truncated writes the report with the over-length list."""
+    argv, out, _ = command(tmp_path, monkeypatch, (words_plus_prompt, 3, 4))
+    assert rank.main([*argv, "--allow-truncated"]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert len(report["length_check"]["over_length"]) == 5
+    assert report["model"]["name"] == "fake"
+
+
+# Fails on: the refusal firing when every text fits.
+def test_main_accepts_texts_within_the_limit(tmp_path, monkeypatch):
+    """Check that main exits 0 when every text fits."""
+    argv, out, _ = command(tmp_path, monkeypatch, (words_plus_prompt, 3, 100))
+    assert rank.main(argv) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["length_check"]["over_length"] == []
+
+
+# Fails on: the guard `check and` taken out, so that `check["over_length"]` is read
+# when there is no length limit (fit is None, check is None): main would raise
+# TypeError instead of writing the report.
+def test_main_without_a_length_limit_writes_the_report(tmp_path, monkeypatch):
+    """Check that main writes the report when there is no length limit."""
+    argv, out, _ = command(tmp_path, monkeypatch, None)
+    assert rank.main(argv) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["length_check"] is None
+
+
+# R-3, R-7. Fails on: the shares or plan fixed in code, unprinted, or no headline.
+def test_main_reads_and_prints_the_proposed_run_parameters(
+    tmp_path, monkeypatch, capsys
+):
+    """Check the PROPOSED parameters are read, written and printed, headline first."""
+    argv, out, _ = command(tmp_path, monkeypatch, None)
+    assert rank.main([*argv, "--overlap-share", "0.3"]) == 0
+    plan = json.loads(out.read_text(encoding="utf-8"))["run_parameters"]
+    assert plan == {
+        "status": "PROPOSED",
+        "overlap_share": 0.3,
+        "review_share": 0.2,
+        "interests": 15,
+        "pairs_per_interest": 12,
+        "min_pairs": 150,
+        "min_near_match": 30,
+    }
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[0].startswith("headline: strict p@3=")
+    assert any(line.startswith("run parameters (PROPOSED): ") for line in printed)
+    assert "agreement: 1.0000 (n=1)" in printed
+    assert "kappa: undefined (n=1)" in printed
+
+
+# R-6. Fails on: the model loaded before an empty second file is found.
+@pytest.mark.parametrize("content", ["", "\n"])
+def test_an_empty_second_file_is_refused_before_the_model_loads(
+    tmp_path, monkeypatch, capsys, content
+):
+    """Check that an empty second file exits 1 before any model load."""
+    argv, out, loads = command(
+        tmp_path, monkeypatch, (words_plus_prompt, 3, 100), second_pairs=content
+    )
+    assert rank.main(argv) == 1
+    assert loads == []
+    assert not out.exists()
+    assert "second.jsonl" in capsys.readouterr().err
+
+
+# R-4. Fails on: a module-level import of L110's code in rank.py.
+def test_importing_rank_does_not_import_the_model_code():
+    """Check, in a fresh interpreter, that importing rank leaves L110 unimported."""
+    code = (
+        "import sys; import ml.evaluation.relevance.rank; "
+        "print('ml.conversion.convert_models' in sys.modules)"
+    )
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    assert result.stdout.strip() == "False"

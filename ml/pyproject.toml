@@ -40,6 +40,7 @@ dev = [
 [tool.pytest.ini_options]
 # Tests live in ml/tests; the project's choice (no standard covers the folder name).
 testpaths = ["tests"]
+pythonpath = [".."]
 
 [tool.coverage.run]
 # Branch coverage is switched on (the coverage.py documentation turns it on with the --branch flag).
