@@ -1,6 +1,6 @@
 name: Feature
 description: A unit of feature work for one role.
-title: "[Feature]: "
+title: "[L<nnn>] "
 labels: ["type: feature"]
 body:
   - type: dropdown

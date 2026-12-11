@@ -30,7 +30,8 @@
         {"column": "source_id", "kotlin_type": "String", "schema_property": "source_id", "reason": "L327 required field; SDD line 316"},
         {"column": "source_url", "kotlin_type": "String", "schema_property": "source_link", "reason": "SDD line 816 (source URL); L327 source_link"},
         {"column": "retrieved_at", "kotlin_type": "String", "schema_property": "retrieved_at", "reason": "L327 required field; SDD line 815 (retrieved at)"},
-        {"column": "content_hash", "kotlin_type": "String?", "schema_property": "content_hash", "reason": "SDD line 816 (content hash); L327 optional field"}
+        {"column": "content_hash", "kotlin_type": "String?", "schema_property": "content_hash", "reason": "SDD line 816 (content hash); L327 optional field"},
+        {"column": "fetch_event_id", "kotlin_type": "Long?", "schema_property": null, "reason": "set by this module, not a connector field: SDD line 828 (fetch events yield artifacts); no declared foreign key, a proposal (L333)"}
       ]
     },
     {
@@ -42,6 +43,39 @@
         {"column": "item_identifier", "kotlin_type": "String?", "schema_property": "item_identifier", "reason": "SDD line 819; L327 optional field"},
         {"column": "title", "kotlin_type": "String?", "schema_property": "title", "reason": "SDD line 819; L327 optional field"},
         {"column": "text", "kotlin_type": "String?", "schema_property": "text", "reason": "SDD line 819; L327 optional field"}
+      ]
+    },
+    {
+      "table": "fetch_event",
+      "sdd": "SDD line 815",
+      "columns": [
+        {"column": "id", "kotlin_type": "Long", "schema_property": null, "reason": "row identifier, a proposal (SDD line 802)"},
+        {"column": "source_key", "kotlin_type": "String", "schema_property": null, "reason": "the registry entry's client value, not a record field; a proposal (L333)"},
+        {"column": "finished_at", "kotlin_type": "String", "schema_property": null, "reason": "when the retrieval ended: SDD line 815 (retrieved at); not a record field"},
+        {"column": "outcome", "kotlin_type": "String", "schema_property": null, "reason": "SDD line 815 (outcome); the four values are a proposal (L333)"},
+        {"column": "failure_class", "kotlin_type": "String?", "schema_property": null, "reason": "why a retrieval failed, not a record field; a proposal (L333)"},
+        {"column": "record_count", "kotlin_type": "Int", "schema_property": null, "reason": "records of this retrieval, not a record field; a proposal (L333)"},
+        {"column": "rejected_count", "kotlin_type": "Int", "schema_property": null, "reason": "records refused in this retrieval, not a record field; a proposal (L333)"}
+      ]
+    },
+    {
+      "table": "agenda_item_fts",
+      "sdd": "SDD line 804",
+      "columns": [
+        {"column": "title", "kotlin_type": "String?", "schema_property": null, "reason": "full-text index over agenda_item.title, not a second copy of a record field (L332)"},
+        {"column": "text", "kotlin_type": "String?", "schema_property": null, "reason": "full-text index over agenda_item.text, not a second copy of a record field (L332)"}
+      ]
+    },
+    {
+      "table": "record_embedding",
+      "sdd": "SDD line 804",
+      "columns": [
+        {"column": "id", "kotlin_type": "Long", "schema_property": null, "reason": "row identifier, a proposal (SDD line 802)"},
+        {"column": "agenda_item_id", "kotlin_type": "Long", "schema_property": null, "reason": "foreign key to agenda_item.id, delete cascades; a proposal (L332)"},
+        {"column": "model_sha256", "kotlin_type": "String", "schema_property": null, "reason": "required; the hash of the model that made the vector, one half of the pair (L332, AI's R-5); not a connector record field; no model is chosen (L121)"},
+        {"column": "companions_sha256", "kotlin_type": "String", "schema_property": null, "reason": "required; the digest of the model's companion files, the other half of the pair (L332, AI's R-5); not a connector record field"},
+        {"column": "dimension", "kotlin_type": "Int", "schema_property": null, "reason": "number of values in the vector; derived data, not a connector record field"},
+        {"column": "vector", "kotlin_type": "ByteArray", "schema_property": null, "reason": "32-bit floats, little-endian, dimension x 4 bytes; derived data, not a connector record field"}
       ]
     }
   ],

@@ -24,7 +24,7 @@ One row for each candidate, in probe order [S6]. Each probe requested `https://w
 
 The sources read do not say why a candidate answered 500 or 403, and no token need is inferred from those answers. The earlier run's probe gave the same status for all seven [R2]. Charlotte and Austin qualified but were not used: the rule takes the first two and never moves to another city.
 
-Washington, DC, Miami and Houston are not candidates and are never requested.
+Washington, DC is not on Legistar and is never requested. Candidates are the 10 owner-verified clients (owner, 2026-12-10).
 
 **Note on recorded times (audit finding F-1 of A-003).** In this run's records, the times in `probe.json` (`time`), in each `run_summary.json` (request `time`) and in `sources.json` (`fetched_at`) were read before the request's pause. For every request after the first they run early by at least 1 second, and by more after a retry. `retrieved_at` in the held `matters.jsonl` files was read after the reply and is right. The script was later changed (ticket L358) to record the time the request is sent, after the pause, and for a retried request the first attempt's time. L323's runs were not repeated, so these committed records keep the early times. This covers the records of both L323 runs, including `probe.json` of the earlier failed run (stamp `20261201T000118Z`). The changed script's sha256 is `c050fe355666156dea4d7d6c688c160acc1ca751507de2b8c6f3342792b69fcb`.
 
@@ -46,6 +46,27 @@ Washington, DC, Miami and Houston are not candidates and are never requested.
 | Retrieval outcome: run 2 (time, result) | 2026-12-01T03:40:05Z: success, 50 records, 50 unique IDs, same ID set as run 1 [S5, S7] | 2026-12-01T03:40:09Z: success, 50 records, 50 unique IDs, same ID set as run 1 [S5, S8] |
 | Failures | Earlier run: stopped before retrieval, `terms_link_not_found`. Successful run: the deliberate timeout was handled [S9]. See "Failures" | Earlier run: stopped before retrieval, `terms_link_not_found`. Successful run: no failure recorded; the timeout case was not made for this city [S5]. See "Failures" |
 | Sources (address, fetch time, sha256) | [S1], [S2], [S3] | [S1], [S2], [S4] |
+
+## Additional municipalities (L361)
+
+**Status: filled from the L361 run of 2026-12-11, stamp `20261211T003739Z`**, run with `--client charlottenc --client austintexas` and `connectors/validate_legistar.py` sha256 `57bc059c5503a8f294aee8bb3fbc6f0420fb9e7a44b96a395c4b3209c34f05e2` [L1]. The run's outcome is `failure`, for the failure case only: probe, pages and retrieval succeeded [L1] (see "Failures"). When the script finds no terms link on the API's Help page, the status "no terms of use found" and the evidence it records with it are a default for its output: they come from the Help page search and L323's read, and are not a finding about Charlotte's or Austin's own terms. Each city's terms rows are filled from a search of that city's saved pages.
+
+| Column | Third municipality | Fourth municipality |
+|---|---|---|
+| Municipality | Charlotte [L1, L2] | Austin [L1, L2] |
+| Pool citation | `docs/design/SOFTWARE_DESIGN_DOCUMENT.md` line 159 | `docs/design/SOFTWARE_DESIGN_DOCUMENT.md` line 159 |
+| Base address | `https://webapi.legistar.com/v1/charlottenc` [L3] | `https://webapi.legistar.com/v1/austintexas` [L4] |
+| Access terms: public access | No terms of use found (see "Access terms"). Requests with no token succeeded [L2, L3] | No terms of use found (see "Access terms"). Requests with no token succeeded [L2, L4] |
+| Access terms: reuse and redistribution | Permission to reuse or redistribute: not found in the sources read | Permission to reuse or redistribute: not found in the sources read |
+| Authentication and token need | The probe, both retrievals and one record request succeeded with no token [L1, L2, L3]. Other operations: not tested. See "Usage notes" on tokens | The probe, both retrievals and one record request succeeded with no token [L1, L2, L4]. Other operations: not tested. See "Usage notes" on tokens |
+| Rate limits | Not found in the sources read. A cap on the size of one reply is under "Usage notes" | Not found in the sources read. A cap on the size of one reply is under "Usage notes" |
+| Formats | The run parsed the replies as JSON [L1, L3]. Other formats: not found in the sources read | The run parsed the replies as JSON [L1, L4]. Other formats: not found in the sources read |
+| Query and selection rule | `matters?$filter=MatterId gt 0&$orderby=MatterId asc&$top=50&$skip=0` (URL-encoded in the request); one request per retrieval [L3]. See "Selection rule" | `matters?$filter=MatterId gt 0&$orderby=MatterId asc&$top=50&$skip=0` (URL-encoded in the request); one request per retrieval [L4]. See "Selection rule" |
+| Link kind | API record address, `.../v1/charlottenc/matters/<MatterId>`, not a public web page. The link for ID 1626 returned the same matter; the other links were not requested [L1] | API record address, `.../v1/austintexas/matters/<MatterId>`, not a public web page. The link for ID 1637 returned the same matter; the other links were not requested [L1] |
+| Retrieval outcome: run 1 (time, result) | 2026-12-11T00:37:53Z: success, 50 records, 50 unique IDs [L3] | 2026-12-11T00:37:56Z: success, 50 records, 50 unique IDs [L4] |
+| Retrieval outcome: run 2 (time, result) | 2026-12-11T00:37:54Z: success, 50 records, 50 unique IDs, same ID set as run 1 [L1, L3] | 2026-12-11T00:37:58Z: success, 50 records, 50 unique IDs, same ID set as run 1 [L1, L4] |
+| Failures | The deliberate timeout was not shown: `network_error` [L5]. See "Failures" | No failure recorded; the timeout case was not made for this city [L1]. See "Failures" |
+| Sources (address, fetch time, sha256) | [L6], [L7], [L8]; the city page search is under "Sources" | [L6], [L7], [L9]; the city page search is under "Sources" |
 
 ## Access terms
 
@@ -80,6 +101,10 @@ The run took the first 50 matters with `MatterId` above 0 in ascending `MatterId
 |---|---|---|
 | `20261201T000118Z` | `page:terms` | `terms_link_not_found`: the Help page had no terms link, and the script of that time (sha256 `298769c09ad05af1cc8f31ea9d4e4531b7a163fc32d88e488d57fe9b85338c74`) stopped before retrieval. The probe had chosen Madison and Seattle. Retrieval and the failure case were not run [R1] |
 | `20261201T033943Z` | failure case, Madison | A request made on purpose with a 0.001 second timeout and no retry. It timed out and was reported as `timeout`, outcome `handled` [S9]. It shows handling of a client-side timeout only |
+| `20261211T000520Z` | failure case, Madison | The same request. It did not time out: `failure_class` `network_error`, outcome `not_shown`, so the step and the run's outcome are `failure` (`L323_run/20261211T000520Z/run_report.json`, lines 46-52) |
+| `20261211T003739Z` | failure case, Charlotte | The same request. It did not time out: `failure_class` `network_error`, `error_type` `URLError`, `reason_type` `OSError`, outcome `not_shown`, so the step and the run's outcome are `failure` [L5]. The script counts only `timeout` as handled (`connectors/validate_legistar.py`, lines 735-746). Retrieval succeeded for both cities [L1], and the validation rule of ADR-0010 (rule 1) names no failure-case step |
+
+On 2026-12-11 the 0.001 second request gave `network_error`, not `timeout`, in 2 of 2 runs (`fail_timeout/run_summary.json` of each). The later run records `URLError` and `OSError`; the earlier run's record has no error type field. The sources read do not say why.
 
 A token refusal (HTTP 401 or 403) on a matters request did not occur in these runs. The offline tests use made-up responses and show nothing about the real service.
 
@@ -109,3 +134,19 @@ Run records, under `docs/data/`:
 | S9 | `L323_run/20261201T033943Z/fail_timeout/run_summary.json` |
 | R1 | `L323_run/20261201T000118Z/run_report.json`, sha256 `da4bae7929ea223a87332ef4cc2fed0d3b680c698d86a650f8df499274543a58` |
 | R2 | `L323_run/20261201T000118Z/probe.json` |
+
+L361 run records and pages (the "Additional municipalities (L361)" rows), under `docs/data/`:
+
+| Key | Source |
+|---|---|
+| L1 | `L323_run/20261211T003739Z/run_report.json` |
+| L2 | `L323_run/20261211T003739Z/probe.json` |
+| L3 | `L323_run/20261211T003739Z/charlottenc/run1/run_summary.json` and `charlottenc/run2/run_summary.json` |
+| L4 | `L323_run/20261211T003739Z/austintexas/run1/run_summary.json` and `austintexas/run2/run_summary.json` |
+| L5 | `L323_run/20261211T003739Z/fail_timeout/run_summary.json` |
+| L6 | `https://webapi.legistar.com/Help` (`help.page`), 2026-12-11T00:37:41Z, `9f2193296fc70184f30822d0a021508bb64d8d428dc0d42d67c1484acb98df64` |
+| L7 | `https://webapi.legistar.com/Home/Examples` (`examples.page`), 2026-12-11T00:37:43Z, `8a8b8b46f0ba5681835203a6bd6fb1601f943d0c3ed29901394e4dac22219109` |
+| L8 | `https://charlottenc.legistar.com/`, which ended at `https://charlottenc.legistar.com/Calendar.aspx` (`site_charlottenc.page`), 2026-12-11T00:37:44Z, `df0863d12f9db599da72bfb276f99652c4b858849b2cede24b3ba751686394a8` |
+| L9 | `https://austintexas.legistar.com/`, which ended at `https://austintexas.legistar.com/Calendar.aspx` (`site_austintexas.page`), 2026-12-11T00:37:48Z, `9da6a970028bce43d7f3335de1661529b6be5dee72d015ce91357ddf28515180` |
+
+The entries L6 to L9 are in `L323_sources/20261211T003739Z/sources.json`. All answered HTTP 200. The whole pages are kept outside this repository. L6 and L7 have the same sha256 as S1 and S2. The two city pages, L8 and L9, were searched for "terms of use", "terms of service", "terms and conditions", "privacy", "legal", "licen" and "copyright", case-insensitive, not read in full: each search found 0 matching lines.

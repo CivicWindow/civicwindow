@@ -3,11 +3,13 @@ package org.civicwindow.data.localstorage
 import androidx.room.Database
 import androidx.room.RoomDatabase
 
-// DRAFT (L340 Phase A, part J). Written, never compiled.
+// DRAFT (L333 Phase A; L332 Phase A adds the agenda_item_fts and record_embedding entities and
+// the searchDao() accessor). Written, never compiled.
 //
-// Whole-file draft of L329's LocalDatabase.kt (L329 draft sha256 2e2603a9...) with ONE addition:
-// the filterDao() accessor. No entity, no column and no version change: Room schema version 1
-// with exportSchema = true, no migration code.
+// L333 adds the fetch_event entity and the fetchEventDao() accessor. The schema stays at version 1,
+// edited in place, with exportSchema = true and no migration code, until the first release (PM
+// ruling, PM_RULINGS_data_schema_L361_roster.md row 1). There is no fallbackToDestructiveMigration:
+// a test device with the older file is reinstalled.
 
 @Database(
     entities = [
@@ -15,6 +17,9 @@ import androidx.room.RoomDatabase
         InterestProfileEntity::class,
         SourceArtifactEntity::class,
         AgendaItemEntity::class,
+        FetchEventEntity::class,
+        AgendaItemFtsEntity::class,
+        RecordEmbeddingEntity::class,
     ],
     version = 1,
     exportSchema = true,
@@ -23,6 +28,10 @@ abstract class LocalDatabase : RoomDatabase() {
     abstract fun dao(): LocalStorageDao
 
     abstract fun filterDao(): FilterDao
+
+    abstract fun fetchEventDao(): FetchEventDao
+
+    abstract fun searchDao(): SearchDao
 
     companion object {
         const val SCHEMA_VERSION = 1

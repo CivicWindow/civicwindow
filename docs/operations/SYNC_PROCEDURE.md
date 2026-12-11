@@ -6,4 +6,4 @@ An accepted shared-foundation change enters a reviewed integration baseline. Ide
 
 Carry production hotfixes back to `dev` and affected role baselines. Record changed contract versions, migrations and supported transition period. The automation script may prepare/check an update but may not silently grant approval or discard work.
 
-An update is an ordinary ticket: `feature/<n>-sync-<what>` with the lead's own local number (provisional). Its pull request brings the new `dev` into the affected role branch and notes for each change whether it applies and what was checked. A hotfix is carried the same way, linked to its ticket. A conflict stops the update until a reviewer resolves it. Provisional.
+An update is an ordinary ticket: `feature/<id>-sync-<what>` with the lead's own `L` id (provisional). Its pull request brings the new `dev` into the affected role branch and notes for each change whether it applies and what was checked. A hotfix is carried the same way, linked to its ticket. A conflict stops the update until a reviewer resolves it. Provisional.

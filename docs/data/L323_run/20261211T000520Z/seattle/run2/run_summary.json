@@ -1,0 +1,16 @@
+{
+  "client": "seattle",
+  "run": "run2",
+  "requests": [
+    {
+      "url": "https://webapi.legistar.com/v1/seattle/matters?$filter=MatterId%20gt%200&$orderby=MatterId%20asc&$top=50&$skip=0",
+      "time": "2026-12-11T00:05:45Z"
+    }
+  ],
+  "outcome": "success",
+  "failure_class": null,
+  "record_count": 50,
+  "unique_id_count": 50,
+  "matters_sha256": "f58a009bfe1949dab570b9ba0ed9218db4344d82b1c867e45b20e689b3cdad52",
+  "ids_sha256": "706dc24d78df41f9d45fd020e83cf23d1cd9ca26cc73286db3b00d77b49584d5"
+}
