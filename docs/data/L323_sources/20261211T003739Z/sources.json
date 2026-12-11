@@ -1,0 +1,38 @@
+[
+  {
+    "requested_url": "https://webapi.legistar.com/Help",
+    "final_url": "https://webapi.legistar.com/Help",
+    "fetched_at": "2026-12-11T00:37:41Z",
+    "http_status": 200,
+    "bytes": 41921,
+    "sha256": "9f2193296fc70184f30822d0a021508bb64d8d428dc0d42d67c1484acb98df64",
+    "file_name": "help.page"
+  },
+  {
+    "requested_url": "https://webapi.legistar.com/Home/Examples",
+    "final_url": "https://webapi.legistar.com/Home/Examples",
+    "fetched_at": "2026-12-11T00:37:43Z",
+    "http_status": 200,
+    "bytes": 5802,
+    "sha256": "8a8b8b46f0ba5681835203a6bd6fb1601f943d0c3ed29901394e4dac22219109",
+    "file_name": "examples.page"
+  },
+  {
+    "requested_url": "https://charlottenc.legistar.com/",
+    "final_url": "https://charlottenc.legistar.com/Calendar.aspx",
+    "fetched_at": "2026-12-11T00:37:44Z",
+    "http_status": 200,
+    "bytes": 1188794,
+    "sha256": "df0863d12f9db599da72bfb276f99652c4b858849b2cede24b3ba751686394a8",
+    "file_name": "site_charlottenc.page"
+  },
+  {
+    "requested_url": "https://austintexas.legistar.com/",
+    "final_url": "https://austintexas.legistar.com/Calendar.aspx",
+    "fetched_at": "2026-12-11T00:37:48Z",
+    "http_status": 200,
+    "bytes": 219944,
+    "sha256": "9da6a970028bce43d7f3335de1661529b6be5dee72d015ce91357ddf28515180",
+    "file_name": "site_austintexas.page"
+  }
+]
