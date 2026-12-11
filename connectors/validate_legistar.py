@@ -1,6 +1,6 @@
 """Validate the Legistar Web API source for two municipalities (ticket L323).
 
-This is a validation script, not the runtime connector. It probes ten
+This is a validation script, not the runtime connector. It probes the 11
 candidate clients without a token, saves the source pages, retrieves the same
 matters twice for the first two clients that answer, checks one stored link per
 city and shows that a timeout is handled. It sends no token, reads no
@@ -9,7 +9,7 @@ environment variable, key or settings file, and uses only the standard library.
 With ``--client <id>`` added twice (ticket L361), it probes only those two
 candidates, in the order given, and both must answer.
 
-With ``--recent`` (ticket L361), it asks each client but nyc for its ten newest
+With ``--recent`` (ticket L361), it asks each candidate client for its ten newest
 matters and events and its persons list, as JSON, and keeps only the listed
 fields of each record, under ``docs/data/L361_recent/<stamp>/``. A client
 that fails is skipped and named in the report. ``--top N`` (1 to 100, only
@@ -60,8 +60,11 @@ PROBE_RESOURCE = "bodies"
 # Atlanta's client name is "atlantaga"; "atlantacityga" and "raleighnc" got an
 # edge "Access Denied". Raleigh is not on Legistar, so its county's client,
 # "wake", takes Raleigh's place (owner's browser check of 2026-12-10).
-# The last three are the owner-verified clients for Houston and Miami (owner's
-# verification of 2026-12-10). Washington, DC is not on Legistar.
+# harriscountytx, houstonisd and miamidade are the owner-verified clients for
+# Houston and Miami (owner's verification of 2026-12-10). Washington, DC is not
+# on Legistar. nyc needs a token and is left out; it is the first candidate for
+# a later token phase. occompt takes its place and seminolecountyfl is added,
+# both owner-verified (owner, 2026-12-11).
 CANDIDATES = (
     ("madison", "Madison"),
     ("seattle", "Seattle"),
@@ -69,10 +72,11 @@ CANDIDATES = (
     ("charlottenc", "Charlotte"),
     ("wake", "Raleigh (Wake County)"),
     ("austintexas", "Austin"),
-    ("nyc", "New York City"),
+    ("occompt", "Winter Park, FL (occompt)"),
     ("harriscountytx", "Harris County, TX"),
     ("houstonisd", "Houston ISD"),
     ("miamidade", "Miami-Dade County"),
+    ("seminolecountyfl", "Seminole County, FL"),
 )
 
 # Assumed values. None has a cited source. The run checks them and fails
@@ -760,8 +764,6 @@ class Run:
 # Ticket L361, --recent mode: the newest matters and events of each client, and
 # its persons list reduced to four fields. The URL forms are the owner's
 # (LEGISTAR_CLIENTS_20261210.md:4-5); the persons form is the conductor's order.
-# nyc needs a token (probe.json of run 20261211T000520Z: 403), so it is left out.
-RECENT_EXCLUDED = ("nyc",)
 RECENT_ACCEPT = "application/json"
 RECENT_TOP = 10  # the default of --top
 RECENT_TOP_MIN = 1
@@ -805,11 +807,6 @@ RECENT_DATE_FIELD = {
     "events": "EventDate",
     "persons": "PersonLastModifiedUtc",
 }
-
-
-def recent_clients():
-    """Return the candidates of the --recent mode, in list order."""
-    return tuple(c for c in CANDIDATES if c[0] not in RECENT_EXCLUDED)
 
 
 def recent_url(client, resource, top=RECENT_TOP):
@@ -877,7 +874,7 @@ def run_recent(clone_root, transport, sleep, clock, candidates=None, top=RECENT_
     problem = top_problem(top)
     if problem:
         raise ValueError(problem)
-    candidates = recent_clients() if candidates is None else candidates
+    candidates = CANDIDATES if candidates is None else candidates
     stamp = clock().strftime("%Y%m%dT%H%M%SZ")
     run_dir = clone_root / "docs" / "data" / "L361_recent" / stamp
     if run_dir.exists():
@@ -892,7 +889,6 @@ def run_recent(clone_root, transport, sleep, clock, candidates=None, top=RECENT_
         "started_at": iso_time(clock()),
         "ended_at": None,
         "outcome": "failure",
-        "excluded": list(RECENT_EXCLUDED),
         "top": top,
         "clients": {},
     }
@@ -977,7 +973,7 @@ def main(argv=None):
     parser.add_argument(
         "--recent",
         action="store_true",
-        help="fetch the newest matters, events and persons of nine clients",
+        help="fetch the newest matters, events and persons of the candidate clients",
     )
     parser.add_argument(
         "--client",
