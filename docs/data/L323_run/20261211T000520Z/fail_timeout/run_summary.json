@@ -1,0 +1,12 @@
+{
+  "client": "madison",
+  "requests": [
+    {
+      "url": "https://webapi.legistar.com/v1/madison/matters?$filter=MatterId%20gt%200&$orderby=MatterId%20asc&$top=50&$skip=0",
+      "time": "2026-12-11T00:05:47Z"
+    }
+  ],
+  "timeout_seconds": 0.001,
+  "outcome": "not_shown",
+  "failure_class": "network_error"
+}
