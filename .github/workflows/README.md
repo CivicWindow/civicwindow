@@ -31,9 +31,9 @@ A job's id and its `name:` are the same string, and each name appears once in th
 | `secret-scan` | [`secret-scan.yml`](secret-scan.yml) | yes | no secret is found in the history or the working tree |
 | `commit-format` | [`repo-checks.yml`](repo-checks.yml) | **no, advisory** | the format rules of CONTRIBUTING: the type list, the first-line length, the body wrapping |
 
-The six required checks are the six jobs marked "yes". `commit-format` is listed apart: it reports, and it does not block a merge.
+The six jobs marked "yes" are the checks this file requires. The pull requests ruleset lists two of them as required status checks, `commit-messages` and `secret-scan` (read 2026-12-02; [GitHub setup](../../docs/operations/GITHUB_SETUP.md), step 17). `commit-format` is listed apart: it reports, and it does not block a merge.
 
-**Selecting the required checks.** The project owner selects the six names in the repository settings after publication, once each job has run once. That GitHub shows a check under its job name is confirmed at that first run.
+**Selecting the required checks.** The integrator selects the names in the pull requests ruleset, once each job has run once ([GitHub setup](../../docs/operations/GITHUB_SETUP.md), step 17). GitHub shows a check under its job name.
 
 **Before the first run can pass.** Three sets of files are made by a tool and checked in; they are not written by hand: the Gradle wrapper files (the `android-*` jobs call `./gradlew`), the Gradle lock and verification files if the build needs them, and `ml/uv.lock` (`uv sync --locked` fails without it). The commands that make them are in [`gradle/README.md`](../../gradle/README.md) and [`ml/README.md`](../../ml/README.md). Until they exist, the three `android-*` jobs and `python-checks` are expected to fail, so they cannot yet be selected as required checks.
 

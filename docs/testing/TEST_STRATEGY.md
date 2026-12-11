@@ -28,6 +28,7 @@ Three rules follow. The Kotlin rule rests on the [Kotlin coding conventions](htt
 - Kotlin device tests: `src/androidTest/kotlin/` in the two Android projects (`:app` and `:modules:android:discovery`).
 - Checks across roles: `tests/<kind>/`, where the kind is `contracts`, `end-to-end`, `integration`, `performance` or `workflow`. Shared inputs live in `tests/fixtures/` and `tests/mocks/`, and connector inputs in `connectors/fixtures/`. See the [tests overview](../../tests/README.md).
 - Python tests: `ml/tests/`, in files named `test_*.py`, which is how pytest finds them.
+- Python tests outside `ml/`: in files named `test_*.py`, in a `tests/` folder next to the code they check. The line above covers `ml/` only. Places: `scripts/validation/tests/`, which the Python job in CI runs by name, and, for the Data role, `connectors/tests/` and `modules/data/<module>/tests/` (test files arrive in both with integration PR #158). A folder that `.github/workflows/python.yml` doesn't name isn't run in CI; run it by hand from `ml/` with `uv run pytest <path>`.
 
 ### Kotlin tests
 

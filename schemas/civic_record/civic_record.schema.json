@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://civicwindow.invalid/schemas/civic_record/v0.1",
+  "title": "Civic record",
+  "description": "Version v0.1, a draft. Version rule: the version is the last path part of $id; a change that adds an optional field raises the minor number, and any other change is breaking and needs an ADR (governance/SCHEMA_VERSIONING.md line 5). Author: Data Integration/Platform. Required reviewers: the Android/Product and AI/ML leads (docs/operations/OWNERSHIP_AND_COVERAGE.md line 13). One civic record, as a connector hands it on. Rule (row L327): the official link and the source ID always travel with the record. The API link and the source ID are required; the official page is optional and open, for L328 (ruling OI-4). Evidence: L323 stored exactly four fields per matter (municipality, source_id, source_link, retrieved_at; validate_legistar.py:332-338 at 12aff933), so only those four are required; every other field is optional, because L323's records carry no jurisdiction kind, body, meeting date, title or text, and no per-record content hash (validate_legistar.py:332-338; LEGISTAR_SOURCE_TERMS.md line 86). L323's source_link is an API record address, not a public web page (LEGISTAR_SOURCE_TERMS.md line 42). Optional fields hold the value or are absent; null is invalid. This schema is checked by connectors/check_civic_record.py, which supports only the keywords used here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["municipality", "source_id", "source_link", "retrieved_at"],
+  "properties": {
+    "municipality": {
+      "title": "Jurisdiction name",
+      "description": "Name of the government the record belongs to. Required. Source: SDD line 812 (jurisdiction: name); observed in L323 records as municipality (validate_legistar.py:332-338). Must not be empty.",
+      "type": "string",
+      "pattern": "^\\S.*$"
+    },
+    "source_id": {
+      "title": "Source identifier",
+      "description": "The identifier the source gave the record, kept as text without whitespace. Required. Source: row L327 (item identifier, source IDs travel with the record); SDD line 316 (source identifiers). Observed in L323 as the text of the numeric MatterId (validate_legistar.py:228-237, 329-331). Whether other sources use numbers is unsettled (SDD line 802: the identifiers are not yet settled).",
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "source_link": {
+      "title": "API link (the source URL)",
+      "description": "The address the record was or can be retrieved from, HTTPS only. Required. This is the row's source URL. Source: row L327; SDD line 316 (the original official link); SDD line 816 (source_artifact: source URL). Observed in L323 as source_link, an API record address that returned the same matter for ID 556 and is not a public web page (LEGISTAR_SOURCE_TERMS.md line 42). It satisfies the link rule as an API link only (ruling OI-4); it does not satisfy A8's official link (SDD lines 192-193).",
+      "type": "string",
+      "pattern": "^https://\\S+$"
+    },
+    "retrieved_at": {
+      "title": "Retrieval time",
+      "description": "When the reply was received, in UTC to the second, as YYYY-MM-DDThh:mm:ssZ. Required. Source: row L327 (retrieval time); SDD line 815 (fetch_event: retrieved at). Observed in L323 as retrieved_at, read after the reply (validate_legistar.py:118-120, 316).",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "official_page_link": {
+      "title": "Official page (open field for L328)",
+      "description": "The human-facing official page of the record, HTTPS only. Optional and open: nothing fills it yet and L328 decides how (ruling OI-4). Source: SDD lines 192-193 (A8: official link) and line 483 (the user can follow the official link). Not observed in L323: its link is an API address.",
+      "type": "string",
+      "pattern": "^https://\\S+$"
+    },
+    "content_hash": {
+      "title": "Content hash",
+      "description": "Lowercase hexadecimal SHA-256 of the record's source content, 64 characters. Optional. Source: row L327 (content hash); SDD lines 816-817 (content hash) and line 483 (a changed hash starts a new version). The algorithm is a proposal, taken from the sha256 L323 used for whole pages and files; L323 gave no per-record hash (sources.json; A-003 check 5). Unsettled: SDD line 802.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "jurisdiction_kind": {
+      "title": "Jurisdiction kind",
+      "description": "The kind of government, as free text. Optional. Source: SDD line 812 (jurisdiction: kind). Unsettled: the kind is a proposal and its values are not agreed (SDD lines 796 and 802). Not observed in L323.",
+      "type": "string",
+      "pattern": "^\\S.*$"
+    },
+    "body_name": {
+      "title": "Body name",
+      "description": "Name of the council, board, commission or committee. Optional. Source: row L327 (body); SDD line 813 (government_body: name). Not observed in L323.",
+      "type": "string",
+      "pattern": "^\\S.*$"
+    },
+    "meeting_date": {
+      "title": "Meeting date",
+      "description": "Date of the meeting as YYYY-MM-DD. Optional. Source: row L327 (meeting date); SDD line 818 (meeting: meeting date). The date form is a proposal. Not observed in L323.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "item_identifier": {
+      "title": "Item identifier",
+      "description": "The identifier of the agenda item or matter within its meeting or body, without whitespace. Optional. Source: row L327 (item identifier); SDD line 819 (agenda_item: item identifier). Unsettled: SDD line 802. Not observed in L323, where source_id is the matter ID.",
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "title": {
+      "title": "Title",
+      "description": "Title of the item. Optional. Source: row L327 (title); SDD line 819 (agenda_item: title). Not observed in L323.",
+      "type": "string",
+      "pattern": "^\\S.*$"
+    },
+    "text": {
+      "title": "Text",
+      "description": "Text of the item. Optional. Source text only, kept apart from model output (SDD lines 192-193). Source: row L327 (text); SDD line 819 (agenda_item: text). Not observed in L323.",
+      "type": "string",
+      "pattern": "^[\\s\\S]*\\S[\\s\\S]*$"
+    }
+  }
+}

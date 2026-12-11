@@ -76,7 +76,7 @@ Comparable products already exist. Civic Brief is one, and MuniWatch (https://mu
 | Room / SQLite | The local database technology proposed for records and interests. |
 | OCR | Recovering text from scanned pages. Advanced OCR is a Category B feature. |
 | Role branch | One of the permanent Git branches that hold accepted work by a lead: `role/ai-ml`, `role/android`, `role/data-platform`. |
-| Ticket branch | A short-lived branch for one ticket, named `feature/<n>-<short-name>` or `fix/<n>-<short-name>`. |
+| Ticket branch | A short-lived branch for one ticket, named `feature/<id>-<short-name>` or `fix/<id>-<short-name>`. |
 
 ## 2. Overall Description
 
@@ -851,14 +851,14 @@ Reading the relations: a jurisdiction has government bodies and registered sourc
 - “Has been tested on end device” means a physical Android device: at least one designated tester must have access to one, and emulator-only results do not establish device readiness. Device access is a prerequisite to establish during kickoff, not an already confirmed resource.
 - The repository's coding standards are stated as: “Shared engineering principles, with the decision record, the tool and the command that check each rule. No build or check has run yet: every check below is Proposed, and the first run is the first CI run after the repository is published.”
 - The concrete rules are these. Kotlin and Android code would follow the official Kotlin coding conventions and Android's Kotlin style guide, formatted by ktlint and checked by Android Lint; detekt, which the decision record on the style also names, is added later. Python code would follow PEP 8, formatted and linted by Ruff. Gradle builds would use the Kotlin DSL with one version catalog for every dependency version. A change would pass the formatter and linters before review. The comment standard for “Functions are properly commented” is that every public function is commented, and each comment says what the function does and what it returns: a KDoc comment on every public Kotlin class and function, and a docstring on every public Python function, plus a short comment wherever the reason for the code is not obvious.
-- The code owners file lists, for each area, its lead first and a backup reviewer second, so a lead's own pull request can still get a code-owner review. It is not yet in use: branch protections are not active until the repository is published.
+- The code owners file lists, for each area, its lead first and a backup reviewer second, so a lead's own pull request can still get a code-owner review. It is in use: the pull requests ruleset requires a code owner's review on `dev` and `main`.
 - The pull request template asks for the linked issue, the branch and its baseline, the role, what changed, the checks run and which were not run, the contracts or schemas touched, what is not done yet, and a ready-to-merge list (finished, reviewed by a code owner, short, branch deleted). No pull request has used it yet.
 
 ### Integration Plan
 
 **Source Control**
 
-The course asks for the feature-branch workflow (Gitflow). The repository's branching policy does not use that name; it sets the rules below. The policy's state is: “Design rule; Git and remote branch protections are not active.” So the rules describe how CivicWindow will work, not a practice that already runs. They are quoted from the policy, with the policy's own “Provisional” marks kept. The policy plans one source repository for all branches and states: “Its permanent branches are `main` for approved production source, `dev` for integrated development, and `role/ai-ml`, `role/android`, `role/data-platform` for accepted work by the three leads.”
+The course asks for the feature-branch workflow (Gitflow). The repository's branching policy does not use that name; it sets the rules below. The policy's state is: “Design rule; the branch protections are rulesets on the repository (GitHub setup).” So the rules are in force on GitHub; the entries marked “Provisional” may still change. They are quoted from the policy, with the policy's own “Provisional” marks kept. The policy plans one source repository for all branches and states: “Its permanent branches are `main` for approved production source, `dev` for integrated development, and `role/ai-ml`, `role/android`, `role/data-platform` for accepted work by the three leads.”
 
 Figure 30 shows how a ticket branch reaches the role branches, `dev` and `main`, with the hotfix route and the update route.
 
@@ -868,7 +868,7 @@ Figure 30 shows how a ticket branch reaches the role branches, `dev` and `main`,
 
 *When will branches be created?* A ticket branch is created for each ticket, from a recorded baseline on `dev`:
 
-> **Names:** `feature/<n>-<short-name>` for new work and `fix/<n>-<short-name>` for a bug fix or a hotfix. The short name says what the ticket does, such as `feature/L101-meeting-summary-prompt`. Never name a ticket branch under a role branch, such as `role/ai-ml/...`: Git refuses it.
+> **Names:** `feature/<id>-<short-name>` for new work and `fix/<id>-<short-name>` for a bug fix or a hotfix. The short name says what the ticket does, such as `feature/L101-meeting-summary-prompt`. Never name a ticket branch under a role branch, such as `role/ai-ml/...`: Git refuses it.
 
 > **Base:** a ticket starts from a recorded integration baseline: the short commit id of the `dev` commit it was cut from, written in the ticket and the pull request. A ticket built on an unpromoted prerequisite names that prerequisite there too. Do not cut a ticket from a role branch's tip: the tip may hold other accepted tickets. Provisional.
 
@@ -883,7 +883,7 @@ The repository's worktree guide gives the command: `git switch -c feature/L101-<
 > 3. Path: ticket, role branch, `dev`, `main`. A hotfix goes to `main`, then into `dev` and the affected role branches by the same update route.
 > 4. Pull request keywords: a ticket's pull request into a role branch says “Refs #n”. The integration pull request into `dev` says “Closes #n”, because a closing keyword acts only on a merge into the default branch. Provisional.
 
-For bug fixes the policy says: “Bug fixes are branches too. A bug in lane work uses `fix/` from a recorded baseline. A production hotfix uses `fix/` from `main`.” An update is an ordinary ticket: “`feature/<n>-sync-<what>` with the lead's own local number (provisional). Its pull request brings the new `dev` into the affected role branch and notes for each change whether it applies and what was checked.”
+For bug fixes the policy says: “Bug fixes are branches too. A bug in lane work uses `fix/` from a recorded baseline. A production hotfix uses `fix/` from `main`.” An update is an ordinary ticket: “`feature/<id>-sync-<what>` with the lead's own `L` id (provisional). Its pull request brings the new `dev` into the affected role branch and notes for each change whether it applies and what was checked.”
 
 *What are the major branches?* `main` is the approved production source; `dev` is integrated development; and each lead has a role branch for accepted work: `role/ai-ml`, `role/android` and `role/data-platform`. A role branch is an acceptance lane, not an automatic production selection. The policy's list of permanent branches has no staging branch. The blueprint says a release candidate is an exact integration commit that gets validated before it reaches `main`, and that “a temporary branch, tag or equivalent mechanism can provide a convenient handle” for it.
 

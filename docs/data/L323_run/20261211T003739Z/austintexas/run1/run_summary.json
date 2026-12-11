@@ -1,0 +1,16 @@
+{
+  "client": "austintexas",
+  "run": "run1",
+  "requests": [
+    {
+      "url": "https://webapi.legistar.com/v1/austintexas/matters?$filter=MatterId%20gt%200&$orderby=MatterId%20asc&$top=50&$skip=0",
+      "time": "2026-12-11T00:37:56Z"
+    }
+  ],
+  "outcome": "success",
+  "failure_class": null,
+  "record_count": 50,
+  "unique_id_count": 50,
+  "matters_sha256": "903107d5a1ebf7ad19c4925cbf416a9c43959284a354eeaeae3562d57057fa60",
+  "ids_sha256": "ccf2fab7e9e55815a3f77e3a50fb7745572cc7c0a6af7ce10c2cd447e805b095"
+}

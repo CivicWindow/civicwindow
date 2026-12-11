@@ -1,0 +1,7 @@
+# SYNTHETIC robots.txt, written by hand for ticket L324. Copied from no source.
+# It disallows paths that no agenda address uses, as the saved www.houstontx.gov
+# file does (houston_robots.txt lines 41-78, read for the ticket).
+User-agent: *
+Disallow: /core/
+Disallow: /admin/
+Disallow: /search/
