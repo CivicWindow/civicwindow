@@ -1076,11 +1076,11 @@ class RecentSource:
         return script.Response(200, url, body)
 
 
-def do_recent(tmp_path, source):
+def do_recent(tmp_path, source, **options):
     """Run the --recent mode against a substitute source."""
     clone = tmp_path / "clone"
     clone.mkdir(exist_ok=True)
-    code = script.run_recent(clone, source, source.sleep, FakeClock())
+    code = script.run_recent(clone, source, source.sleep, FakeClock(), **options)
     run_dirs = list((clone / "docs" / "data" / "L361_recent").iterdir())
     assert len(run_dirs) == 1
     return code, run_dirs[0], read_json(run_dirs[0] / "run_report.json")
@@ -1236,7 +1236,7 @@ def test_recent_main_takes_no_pages_dir_or_client(tmp_path, monkeypatch):
     """--recent alone starts the mode; with other options it is refused."""
     seen = []
 
-    def noted(*args):
+    def noted(*args, **options):
         seen.append(args)
         return 0
 
@@ -1250,3 +1250,168 @@ def test_recent_main_takes_no_pages_dir_or_client(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         script.main([])
     assert len(seen) == 1
+
+
+# --- --recent --top N (ticket L361 follow-up) ---
+
+
+def noted_tops(monkeypatch):
+    """Replace run_recent and return the list of top values it is given."""
+    tops = []
+
+    def noted(*args, top=None, **options):
+        tops.append(top)
+        return 0
+
+    monkeypatch.setattr(script, "run_recent", noted)
+    return tops
+
+
+def test_recent_urls_with_top_40_change_only_top():
+    """N=40 changes $top only; the rest of each form, and persons, stay."""
+    root = "https://webapi.legistar.com/v1/madison"
+    assert script.recent_url("madison", "matters", 40) == (
+        f"{root}/matters?$top=40&$orderby=MatterLastModifiedUtc%20desc"
+    )
+    assert script.recent_url("madison", "events", 40) == (
+        f"{root}/events?$top=40&$orderby=EventDate%20desc"
+    )
+    assert script.recent_url("madison", "persons", 40) == f"{root}/persons"
+    assert script.recent_url("madison", "persons", 40) == (
+        script.recent_url("madison", "persons")
+    )
+
+
+def test_recent_run_with_top_40_requests_the_40_forms(tmp_path):
+    """A run with top=40 sends the N=40 URLs and records N in the report."""
+    source = RecentSource()
+    code, _, report = do_recent(tmp_path, source, top=40)
+    assert code == 0
+    assert report["top"] == 40
+    expected = [
+        script.recent_url(client, resource, 40)
+        for client in RECENT_NAMES
+        for resource in script.RECENT_RESOURCES
+    ]
+    assert source.calls == expected
+    assert all("$top=40&" in url for url in source.calls if "/persons" not in url)
+    assert report["clients"]["madison"]["matters"]["url"].endswith(
+        "/matters?$top=40&$orderby=MatterLastModifiedUtc%20desc"
+    )
+
+
+def test_recent_default_top_is_ten(tmp_path, monkeypatch):
+    """Without --top, main passes 10 and the report records 10."""
+    _, _, report = do_recent(tmp_path, RecentSource())
+    assert report["top"] == 10
+    tops = noted_tops(monkeypatch)
+    assert script.main(["--recent"]) == 0
+    assert tops == [10]
+
+
+@pytest.mark.parametrize("value", ["1", "40", "100"])
+def test_recent_top_in_bounds_is_passed_on(monkeypatch, value):
+    """1, 40 and 100 are accepted and reach run_recent as integers."""
+    tops = noted_tops(monkeypatch)
+    assert script.main(["--recent", "--top", value]) == 0
+    assert tops == [int(value)]
+
+
+@pytest.mark.parametrize("value", ["0", "101", "-1", "40.5", "forty", ""])
+def test_recent_top_out_of_bounds_is_refused(monkeypatch, value):
+    """A value outside 1-100, or not a whole number, stops before the run."""
+    tops = noted_tops(monkeypatch)
+    with pytest.raises(SystemExit) as caught:
+        script.main(["--recent", "--top", value])
+    assert caught.value.code == 2
+    assert tops == []
+
+
+@pytest.mark.parametrize("top", [0, 101, -5, True, 40.0, "40", None])
+def test_top_problem_and_run_recent_refuse_unusable_values(tmp_path, top):
+    """The bounds hold for a direct call too, and nothing is written."""
+    assert script.top_problem(top) is not None
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    source = RecentSource()
+    with pytest.raises(ValueError):
+        script.run_recent(clone, source, source.sleep, FakeClock(), top=top)
+    assert source.calls == []
+    assert not (clone / "docs").exists()
+
+
+@pytest.mark.parametrize("top", [1, 10, 40, 100])
+def test_top_problem_accepts_the_bounds(top):
+    """1 to 100 inclusive are usable."""
+    assert script.top_problem(top) is None
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [[], ["--pages-dir", "somewhere"], ["--client", "madison", "--client", "seattle"]],
+)
+def test_top_without_recent_is_refused(monkeypatch, extra):
+    """--top alone, or with the L323 options, stops before any run."""
+    tops = noted_tops(monkeypatch)
+    started = []
+    monkeypatch.setattr(script, "run", lambda *a, **k: started.append(a) or 0)
+    with pytest.raises(SystemExit) as caught:
+        script.main([*extra, "--top", "40"])
+    assert caught.value.code == 2
+    assert tops == []
+    assert started == []
+
+
+class SizedSource(RecentSource):
+    """Answers matters or events with a set number of records."""
+
+    def __init__(self, resource, count):
+        """Every client answers ``resource`` with ``count`` records."""
+        super().__init__()
+        self.resource = resource
+        self.count = count
+
+    def __call__(self, url, timeout):
+        """Serve one request, sized for the chosen resource."""
+        if f"/{self.resource}" in url:
+            self.calls.append(url)
+            make = synthetic_matter if self.resource == "matters" else synthetic_event
+            many = [make(n) for n in range(1, self.count + 1)]
+            return script.Response(200, url, json.dumps(many).encode())
+        return super().__call__(url, timeout)
+
+
+@pytest.mark.parametrize("resource", ["matters", "events"])
+def test_recent_accepts_exactly_n_records(tmp_path, resource):
+    """With top=40, a reply of 40 records is kept in full."""
+    code, run_dir, report = do_recent(tmp_path, SizedSource(resource, 40), top=40)
+    assert code == 0
+    assert report["clients"]["madison"][resource]["count"] == 40
+    assert len(read_lines(run_dir / "madison" / f"{resource}.jsonl")) == 40
+
+
+@pytest.mark.parametrize("resource", ["matters", "events"])
+def test_recent_fails_closed_above_n(tmp_path, resource):
+    """With top=40, a reply of 41 records fails closed and is not written."""
+    code, run_dir, report = do_recent(tmp_path, SizedSource(resource, 41), top=40)
+    assert code != 0
+    assert report["outcome"] == "failure"
+    for client in RECENT_NAMES:
+        row = report["clients"][client]
+        assert row["skipped_because"] == f"{resource}:unexpected_shape"
+        assert "count" not in row[resource]
+        assert not (run_dir / client / f"{resource}.jsonl").exists()
+        assert "persons" not in row
+
+
+def test_recent_guard_follows_n_not_ten(tmp_path):
+    """With top=40, 11 to 40 records pass; with the default, 11 fail."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    code, _, _ = do_recent(tmp_path / "a", SizedSource("matters", 11), top=40)
+    assert code == 0
+    code, _, report = do_recent(tmp_path / "b", SizedSource("matters", 11))
+    assert code != 0
+    assert report["clients"]["madison"]["skipped_because"] == (
+        "matters:unexpected_shape"
+    )

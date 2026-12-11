@@ -12,13 +12,15 @@ candidates, in the order given, and both must answer.
 With ``--recent`` (ticket L361), it asks each client but nyc for its ten newest
 matters and events and its persons list, as JSON, and keeps only the listed
 fields of each record, under ``docs/data/L361_recent/<stamp>/``. A client
-that fails is skipped and named in the report.
+that fails is skipped and named in the report. ``--top N`` (1 to 100, only
+with ``--recent``) asks for the N newest instead of ten.
 
 Nothing happens on import. A live run makes network requests and is started by
 a person::
 
     python -I -B connectors/validate_legistar.py --pages-dir <folder>
     python -I -B connectors/validate_legistar.py --recent
+    python -I -B connectors/validate_legistar.py --recent --top 40
 
 The pages folder must be outside the repository.
 """
@@ -761,7 +763,9 @@ class Run:
 # nyc needs a token (probe.json of run 20261211T000520Z: 403), so it is left out.
 RECENT_EXCLUDED = ("nyc",)
 RECENT_ACCEPT = "application/json"
-RECENT_TOP = 10
+RECENT_TOP = 10  # the default of --top
+RECENT_TOP_MIN = 1
+RECENT_TOP_MAX = 100
 RECENT_RESOURCES = ("matters", "events", "persons")
 # Kept fields, by name; every other field is dropped. Field names are unverified
 # (A-1). MatterText*, MatterEXText*, MatterRequester and MatterNotes are never
@@ -808,14 +812,26 @@ def recent_clients():
     return tuple(c for c in CANDIDATES if c[0] not in RECENT_EXCLUDED)
 
 
-def recent_url(client, resource):
-    """Form one --recent address exactly as the owner's URL forms give it."""
+def recent_url(client, resource, top=RECENT_TOP):
+    """Form one --recent address exactly as the owner's URL forms give it.
+
+    Only the $top value follows ``top``; the persons address takes none.
+    """
     base = f"{API_ROOT}/{client}/{resource}"
     if resource == "matters":
-        return f"{base}?$top={RECENT_TOP}&$orderby=MatterLastModifiedUtc%20desc"
+        return f"{base}?$top={top}&$orderby=MatterLastModifiedUtc%20desc"
     if resource == "events":
-        return f"{base}?$top={RECENT_TOP}&$orderby=EventDate%20desc"
+        return f"{base}?$top={top}&$orderby=EventDate%20desc"
     return base
+
+
+def top_problem(top):
+    """Return why a --top value is refused, or None if it is usable."""
+    if isinstance(top, bool) or not isinstance(top, int):
+        return "--top takes a whole number"
+    if not RECENT_TOP_MIN <= top <= RECENT_TOP_MAX:
+        return f"--top takes {RECENT_TOP_MIN} to {RECENT_TOP_MAX}"
+    return None
 
 
 def keep_fields(record, resource):
@@ -838,23 +854,29 @@ def newest_date(records, resource):
     return max(dates) if dates else None
 
 
-def recent_resource(fetcher, client, resource):
-    """Request one resource of one client and return its kept records."""
-    response = fetcher.fetch(recent_url(client, resource))
+def recent_resource(fetcher, client, resource, top=RECENT_TOP):
+    """Request one resource of one client and return its kept records.
+
+    A matters or events reply of more than ``top`` records fails closed.
+    """
+    response = fetcher.fetch(recent_url(client, resource, top))
     page = parse_json(response.body)
     if not isinstance(page, list):
         raise FetchError("unexpected_shape", 200)
-    if resource != "persons" and len(page) > RECENT_TOP:
+    if resource != "persons" and len(page) > top:
         raise FetchError("unexpected_shape", 200)
     return [keep_fields(record, resource) for record in page]
 
 
-def run_recent(clone_root, transport, sleep, clock, candidates=None):
+def run_recent(clone_root, transport, sleep, clock, candidates=None, top=RECENT_TOP):
     """Do one --recent run and return its exit code: 0 only if all passed.
 
     A client whose request fails is skipped: its later resources are not
     requested and nothing of it is written but its row in the report.
     """
+    problem = top_problem(top)
+    if problem:
+        raise ValueError(problem)
     candidates = recent_clients() if candidates is None else candidates
     stamp = clock().strftime("%Y%m%dT%H%M%SZ")
     run_dir = clone_root / "docs" / "data" / "L361_recent" / stamp
@@ -871,6 +893,7 @@ def run_recent(clone_root, transport, sleep, clock, candidates=None):
         "ended_at": None,
         "outcome": "failure",
         "excluded": list(RECENT_EXCLUDED),
+        "top": top,
         "clients": {},
     }
     try:
@@ -878,10 +901,10 @@ def run_recent(clone_root, transport, sleep, clock, candidates=None):
             row = {"municipality": municipality, "status": "success"}
             report["clients"][client] = row
             for resource in RECENT_RESOURCES:
-                entry = {"url": recent_url(client, resource), "time": None}
+                entry = {"url": recent_url(client, resource, top), "time": None}
                 row[resource] = entry
                 try:
-                    records = recent_resource(fetcher, client, resource)
+                    records = recent_resource(fetcher, client, resource, top)
                 except FetchError as error:
                     entry["status"] = error.status
                     entry["failure_class"] = error.failure_class
@@ -963,12 +986,25 @@ def main(argv=None):
         metavar="ID",
         help="give twice to probe only those two candidates, in the order given",
     )
+    parser.add_argument(
+        "--top",
+        type=int,
+        metavar="N",
+        help="with --recent: ask for the N newest matters and events (1-100, "
+        "default 10)",
+    )
     arguments = parser.parse_args(argv)
     clone_root = Path(__file__).resolve().parent.parent
+    if arguments.top is not None and not arguments.recent:
+        parser.error("--top needs --recent")
     if arguments.recent:
         if arguments.pages_dir is not None or arguments.clients is not None:
             parser.error("--recent takes no --pages-dir or --client")
-        return run_recent(clone_root, json_transport, time.sleep, utc_now)
+        top = RECENT_TOP if arguments.top is None else arguments.top
+        problem = top_problem(top)
+        if problem:
+            parser.error(problem)
+        return run_recent(clone_root, json_transport, time.sleep, utc_now, top=top)
     if arguments.pages_dir is None:
         parser.error("give --pages-dir, or --recent")
     candidates = CANDIDATES
