@@ -1,0 +1,7 @@
+{"contract_version":"v0.1","status":"ok",
+ "record":{"id":"record-1001"},
+ "model":{"sha256":"0000000000000000000000000000000000000000000000000000000000000000","companions_sha256":"3333333333333333333333333333333333333333333333333333333333333333"},
+ "taxonomy_version":"pending-L111",
+ "labels":[
+  {"label_id":"topic_a","confidence":0.91,"threshold":0.5,"uncertain":false},
+  {"label_id":"topic_b","confidence":0.12,"threshold":0.5,"uncertain":true}]}

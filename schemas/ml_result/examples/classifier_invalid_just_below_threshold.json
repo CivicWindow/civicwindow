@@ -1,0 +1,5 @@
+{"contract_version":"v0.1","status":"ok",
+ "record":{"id":"record-1002"},
+ "model":{"name":"example-classifier","sha256":"0000000000000000000000000000000000000000000000000000000000000000","companions_sha256":"3333333333333333333333333333333333333333333333333333333333333333"},
+ "taxonomy_version":"pending-L111",
+ "labels":[{"label_id":"topic_c","confidence":0.4999999999,"threshold":0.5,"uncertain":false,"chunk_index":2}]}

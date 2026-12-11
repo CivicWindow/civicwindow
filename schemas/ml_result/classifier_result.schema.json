@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://civicwindow.invalid/schemas/ml_result/classifier/v0.1",
+  "title": "Classifier result",
+  "description": "Version v0.1, a draft. The contract is contracts/ml_result_contract.md. Rules that depend on more than one field are not expressible in these keywords and are checked by schemas/ml_result/check_ml_result.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "status", "record"],
+  "properties": {
+    "contract_version": {"type": "string", "pattern": "^v0\\.(0|[1-9][0-9]*)$"},
+    "status": {
+      "type": "string",
+      "enum": ["ok", "model_missing", "model_incompatible", "model_hash_mismatch", "model_load_failed", "input_invalid", "inference_failed"]
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 256}
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "sha256", "companions_sha256"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "companions_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "taxonomy_version": {"type": "string", "maxLength": 2048, "pattern": "^\\S.*$"},
+    "labels": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label_id", "confidence", "threshold", "uncertain"],
+        "properties": {
+          "label_id": {"type": "string", "maxLength": 2048, "pattern": "^[^|\\s]+$"},
+          "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+          "threshold": {"type": "number", "minimum": 0, "maximum": 1},
+          "uncertain": {"type": "boolean"},
+          "chunk_index": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}
