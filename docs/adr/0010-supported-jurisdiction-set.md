@@ -1,7 +1,7 @@
 # ADR-0010: Supported jurisdiction set
 
 - Status: Proposed
-- Date: 2026-12-09
+- Date: 2026-12-11
 - Decision-makers: Data Integration/Platform lead, Android/Product lead, AI/ML lead
 - Owner: Data Integration/Platform lead (see [ownership and coverage](../operations/OWNERSHIP_AND_COVERAGE.md))
 - Supersedes: none
@@ -42,7 +42,7 @@ The rule is stated before the remaining results come in, and it does not change 
 | **B. Legistar plus one PDF archive:** Madison, Seattle, Charlotte, Austin, Houston (PDF agenda archive) | 2 (JSON API, PDF) | 5 validated | Nothing in the rules |
 | **C. Wait for every result before writing the record** | — | — | Leaves the downstream work without a proposed set; the rule and the pending states can be written now |
 
-Raleigh, Atlanta and New York City are not options: their Legistar probes failed (see "Failed sources and fallbacks"). Miami and Washington, DC were not Legistar probe candidates ([Legistar source terms](../data/LEGISTAR_SOURCE_TERMS.md), line 27), and no validation ticket names them.
+Raleigh, Atlanta and New York City are not options: their Legistar probes failed (see "Failed sources and fallbacks"). Washington, DC is not a Legistar candidate ([Legistar source terms](../data/LEGISTAR_SOURCE_TERMS.md), line 27).
 
 Two further Legistar clients answered but are not considered, because their newest records are old: `atlantaga` (Atlanta), newest matter 2023-06-21 and newest event 2022-07-19, and `miamidade` (Miami-Dade County), newest matter 2018-07-14 and newest event 2018-06-19 ([L361 recent run](../data/L361_recent/20261211T002112Z/run_report.json), lines 76, 84, 244 and 252).
 
