@@ -1,0 +1,4 @@
+[
+  {"MatterId": 9031, "MatterGuid": "00000000-0000-0000-0000-000000009031", "MatterIntroDate": "2026-01-05T00:00:00", "MatterBodyName": "Synthetic City Council", "MatterTypeName": "Consent Item", "MatterStatusName": "Agenda Ready", "MatterName": "Synthetic matter D", "MatterTitle": "Synthetic title about a bus shelter contract", "MatterLastModifiedUtc": "2026-01-06T10:00:00.000"},
+  {"MatterId": 9032, "MatterGuid": "00000000-0000-0000-0000-000000009032", "MatterIntroDate": "2026-01-01T00:00:00", "MatterBodyName": "Synthetic City Council", "MatterTypeName": "Policy Item", "MatterStatusName": "Approved", "MatterName": null, "MatterTitle": "Synthetic title about tree planting", "MatterLastModifiedUtc": "2026-01-02T09:00:00.000"}
+]
