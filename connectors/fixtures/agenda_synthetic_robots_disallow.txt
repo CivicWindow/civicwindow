@@ -1,0 +1,4 @@
+# SYNTHETIC robots.txt, written by hand for ticket L324. Copied from no source.
+# It disallows the agenda folder, so a run must stop before any agenda.
+User-agent: *
+Disallow: /sites/default/files/migrated/citysec/agenda/

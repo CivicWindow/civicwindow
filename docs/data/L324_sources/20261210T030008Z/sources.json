@@ -1,0 +1,38 @@
+[
+  {
+    "requested_url": "https://houstontx.gov/robots.txt",
+    "final_url": "https://houstontx.gov/robots.txt",
+    "fetched_at": "2026-12-10T03:00:08Z",
+    "http_status": 200,
+    "bytes": 2141,
+    "sha256": "8e8cb58d810473a52cce903be5ffb73d948eef981bbd101cffbf8dc2c02fcf4e",
+    "file_name": "robots_houstontx.gov.page"
+  },
+  {
+    "requested_url": "https://www.houstontx.gov/robots.txt",
+    "final_url": "https://www.houstontx.gov/robots.txt",
+    "fetched_at": "2026-12-10T03:00:10Z",
+    "http_status": 200,
+    "bytes": 2141,
+    "sha256": "8e8cb58d810473a52cce903be5ffb73d948eef981bbd101cffbf8dc2c02fcf4e",
+    "file_name": "robots_www.houstontx.gov.page"
+  },
+  {
+    "requested_url": "https://www.houstontx.gov/privacy",
+    "final_url": "https://www.houstontx.gov/privacy",
+    "fetched_at": "2026-12-10T03:00:11Z",
+    "http_status": 200,
+    "bytes": 90780,
+    "sha256": "a4749050e8c666cf7375cd20c547927347049543ce0a869453e841f52a2e3496",
+    "file_name": "privacy.page"
+  },
+  {
+    "requested_url": "https://houstontx.gov/citysec/agenda/agendaindex",
+    "final_url": "https://houstontx.gov/citysec/agenda/agendaindex",
+    "fetched_at": "2026-12-10T03:00:12Z",
+    "http_status": 200,
+    "bytes": 179499,
+    "sha256": "808ca110566667750cd2bcb8e04755c348172b9b37636a3385b4e743800f77b6",
+    "file_name": "index.page"
+  }
+]

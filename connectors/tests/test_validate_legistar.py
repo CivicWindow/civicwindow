@@ -132,12 +132,12 @@ class FakeSource:
         return self.respond(url, json.dumps(page).encode())
 
 
-def do_run(tmp_path, source, pages_dir=None):
+def do_run(tmp_path, source, pages_dir=None, **options):
     """Run the script against a substitute source in a temporary tree."""
     clone = tmp_path / "clone"
     clone.mkdir(exist_ok=True)
     pages = pages_dir or tmp_path / "pages"
-    code = script.run(pages, clone, source, source.sleep, FakeClock())
+    code = script.run(pages, clone, source, source.sleep, FakeClock(), **options)
     run_dirs = list((clone / "docs" / "data" / "L323_run").iterdir())
     assert len(run_dirs) == 1
     report = read_json(run_dirs[0] / "run_report.json")
@@ -186,33 +186,36 @@ def test_success_stores_four_fields_and_exits_zero(tmp_path):
     assert report["steps"]["failure_case"] == "success"
 
 
-def test_probe_asks_all_seven_in_order_and_picks_first_two(tmp_path):
-    """All seven are probed in order; the first two that qualify are chosen."""
+def test_probe_asks_all_ten_in_order_and_picks_first_two(tmp_path):
+    """All ten are probed in order; the first two that qualify are chosen."""
     source = FakeSource()
     source.probe_errors = {
         "madison": script.FetchError("http_401", 401),
-        "atlantacityga": script.FetchError("http_403", 403),
+        "atlantaga": script.FetchError("http_403", 403),
     }
     _, run_dir, report = do_run(tmp_path, source)
     entries = read_json(run_dir / "probe.json")
     assert [entry["client"] for entry in entries] == [
         "madison",
         "seattle",
-        "atlantacityga",
+        "atlantaga",
         "charlottenc",
-        "raleighnc",
+        "wake",
         "austintexas",
         "nyc",
+        "harriscountytx",
+        "houstonisd",
+        "miamidade",
     ]
     assert report["chosen_cities"] == ["seattle", "charlottenc"]
     assert entries[0]["failure_class"] == "http_401"
     assert entries[0]["status"] == 401
     assert entries[2]["failure_class"] == "http_403"
     probes = [url for url, _ in source.calls if "/bodies" in url]
-    assert len(probes) == 7
+    assert len(probes) == 10
     for url, _ in source.calls:
         lowered = url.lower()
-        assert not any(word in lowered for word in ("miami", "houston", "washington"))
+        assert "washington" not in lowered
 
 
 def test_fewer_than_two_qualify_stops_the_run(tmp_path):
@@ -225,7 +228,7 @@ def test_fewer_than_two_qualify_stops_the_run(tmp_path):
     code, _, report = do_run(tmp_path, source)
     assert code != 0
     assert failure_classes(report) == ["fewer_than_two_qualify"]
-    assert len(source.calls) == 7
+    assert len(source.calls) == 10
 
 
 @pytest.mark.parametrize(
@@ -811,3 +814,604 @@ def test_an_error_before_the_first_clock_reading_is_not_masked():
     with pytest.raises(RuntimeError, match="SYNTHETIC interrupt"):
         script.retrieve_matters(fetcher, "madison", "Madison", timeline.clock)
     assert fetcher.last_sent_at is None
+
+
+# Ticket L361: the optional --client argument.
+NAMED = ["--client", "austintexas", "--client", "charlottenc"]
+NAMED_CANDIDATES = (("austintexas", "Austin"), ("charlottenc", "Charlotte"))
+NAMED_CLIENTS = ["austintexas", "charlottenc"]
+
+
+def noted_runs(monkeypatch):
+    """Replace the run with one that only notes what main gives it."""
+    seen = []
+
+    def noted(*args):
+        seen.append(args)
+        return 0
+
+    monkeypatch.setattr(script, "run", noted)
+    return seen
+
+
+def test_without_client_main_runs_over_all_candidates(tmp_path, monkeypatch):
+    """With no --client the run gets the ten candidates."""
+    seen = noted_runs(monkeypatch)
+    assert script.main(["--pages-dir", str(tmp_path)]) == 0
+    assert len(seen) == 1
+    assert seen[0][0] == tmp_path
+    assert seen[0][-1] == script.CANDIDATES
+
+
+def test_two_clients_are_run_in_the_order_given(tmp_path, monkeypatch):
+    """The two named clients reach the run as given, with their names."""
+    seen = noted_runs(monkeypatch)
+    assert script.main(["--pages-dir", str(tmp_path), *NAMED]) == 0
+    assert len(seen) == 1
+    assert seen[0][-1] == NAMED_CANDIDATES
+
+
+@pytest.mark.parametrize(
+    "clients",
+    [
+        ["charlottenc"],
+        ["charlottenc", "austintexas", "madison"],
+        ["charlottenc", "springfield"],
+        ["charlottenc", "charlottenc"],
+        ["charlottenc", ""],
+    ],
+)
+def test_unusable_client_arguments_stop_before_the_run(tmp_path, monkeypatch, clients):
+    """One value, three, an unknown one or a repeat is refused with no run."""
+    seen = noted_runs(monkeypatch)
+    argv = ["--pages-dir", str(tmp_path)]
+    for client in clients:
+        argv += ["--client", client]
+    with pytest.raises(SystemExit) as caught:
+        script.main(argv)
+    assert caught.value.code == 2
+    assert seen == []
+
+
+@pytest.mark.parametrize(
+    "clients",
+    [
+        ["atlantaga", "charlottenc"],
+        ["wake", "atlantaga"],
+        ["madison", "seattle"],
+        ["austintexas", "nyc"],
+        ["harriscountytx", "houstonisd"],
+        ["miamidade", "madison"],
+    ],
+)
+def test_client_problem_accepts_the_current_candidates(clients):
+    """Two different current candidates are accepted (BL-PRJ-021)."""
+    assert script.client_problem(clients) is None
+
+
+@pytest.mark.parametrize("removed", ["atlantacityga", "raleighnc"])
+def test_client_problem_refuses_the_removed_names(removed):
+    """The names the owner's browser check found denied are refused."""
+    assert script.client_problem([removed, "charlottenc"]) is not None
+    assert script.client_problem(["charlottenc", removed]) is not None
+
+
+def test_named_candidates_keep_the_order_given():
+    """The named candidates come back in the order given, with their names."""
+    assert script.named_candidates(["austintexas", "atlantaga"]) == (
+        ("austintexas", "Austin"),
+        ("atlantaga", "Atlanta"),
+    )
+    assert script.named_candidates(["atlantaga", "austintexas"]) == (
+        ("atlantaga", "Atlanta"),
+        ("austintexas", "Austin"),
+    )
+    assert script.named_candidates(["wake", "charlottenc"]) == (
+        ("wake", "Raleigh (Wake County)"),
+        ("charlottenc", "Charlotte"),
+    )
+
+
+def test_named_clients_are_the_only_ones_requested(tmp_path):
+    """Only the two named are probed and retrieved, in the order given."""
+    source = FakeSource()
+    code, run_dir, report = do_run(tmp_path, source, candidates=NAMED_CANDIDATES)
+    assert code == 0
+    assert report["chosen_cities"] == NAMED_CLIENTS
+    entries = read_json(run_dir / "probe.json")
+    assert [entry["client"] for entry in entries] == NAMED_CLIENTS
+    assert [entry["order"] for entry in entries] == [1, 2]
+    asked = [url for url, _ in source.calls if url.startswith(script.API_ROOT)]
+    clients = {url.removeprefix(script.API_ROOT).split("/")[1] for url in asked}
+    assert clients == set(NAMED_CLIENTS)
+    for client, municipality in NAMED_CANDIDATES:
+        assert report["cities"][client]["id_sets_equal"] is True
+        held = (run_dir / client / "run1" / "matters.jsonl").read_text("utf-8")
+        assert json.loads(held.splitlines()[0])["municipality"] == municipality
+
+
+@pytest.mark.parametrize("failing", NAMED_CLIENTS)
+def test_a_named_client_that_does_not_qualify_stops_the_run(tmp_path, failing):
+    """With one of the two refused, no other city is tried."""
+    source = FakeSource()
+    source.probe_errors = {failing: script.FetchError("http_403", 403)}
+    code, _, report = do_run(tmp_path, source, candidates=NAMED_CANDIDATES)
+    assert code != 0
+    assert failure_classes(report) == ["fewer_than_two_qualify"]
+    assert len(source.calls) == 2
+
+
+# --- failure_case records type names (conductor's order after OB-EX1-061) ---
+
+
+@pytest.mark.parametrize(
+    ("raised", "error_type", "reason_type"),
+    [
+        (
+            urllib.error.URLError(ConnectionRefusedError()),
+            "URLError",
+            "ConnectionRefusedError",
+        ),
+        (urllib.error.URLError(TimeoutError()), "URLError", "TimeoutError"),
+        (urllib.error.URLError("SYNTHETIC reason text"), "URLError", "str"),
+        (ConnectionResetError("SYNTHETIC"), "ConnectionResetError", None),
+        (TimeoutError(), "TimeoutError", None),
+    ],
+)
+def test_transport_keeps_type_names_only(monkeypatch, raised, error_type, reason_type):
+    """The transport keeps the error and reason type names, not their text."""
+
+    class Opener:
+        def open(self, request, timeout):
+            raise raised
+
+    monkeypatch.setattr(script, "build_opener", Opener)
+    with pytest.raises(script.FetchError) as caught:
+        script.urllib_transport("https://example.invalid/", 1)
+    assert caught.value.error_type == error_type
+    assert caught.value.reason_type == reason_type
+
+
+def test_failure_case_records_the_type_names(tmp_path):
+    """The failure-case summary names the error and reason types."""
+    source = FakeSource()
+    source.failure_case_error = script.FetchError(
+        "network_error", error_type="URLError", reason_type="SYNTHETICError"
+    )
+    _, run_dir, _ = do_run(tmp_path, source)
+    summary = read_json(run_dir / "fail_timeout" / "run_summary.json")
+    assert summary["failure_class"] == "network_error"
+    assert summary["error_type"] == "URLError"
+    assert summary["reason_type"] == "SYNTHETICError"
+
+
+# --- --recent mode (ticket L361) ---
+
+RECENT_NAMES = [client for client, _ in script.recent_clients()]
+SYNTHETIC_EMAIL = "synthetic.person@example.invalid"
+SYNTHETIC_PHONE = "555-010-0199"
+SYNTHETIC_NAME = "SYNTHETICFIRST SYNTHETICLAST"
+
+
+def synthetic_matter(number):
+    """Make a matter with every kept field and dropped ones that carry people."""
+    return {
+        "MatterId": number,
+        "MatterGuid": f"SYNTHETIC-GUID-{number}",
+        "MatterIntroDate": "2030-01-01T00:00:00",
+        "MatterBodyName": "SYNTHETIC Council",
+        "MatterTypeName": "Ordinance",
+        "MatterStatusName": "Passed",
+        "MatterName": "SYNTHETIC name",
+        "MatterTitle": "SYNTHETIC title",
+        "MatterLastModifiedUtc": f"2030-01-{number:02d}T00:00:00",
+        "MatterText2": f"contact {SYNTHETIC_EMAIL}",
+        "MatterEXText5": SYNTHETIC_PHONE,
+        "MatterRequester": SYNTHETIC_NAME,
+        "MatterNotes": f"{SYNTHETIC_NAME} {SYNTHETIC_EMAIL}",
+    }
+
+
+def synthetic_event(number):
+    """Make an event with its kept fields and some dropped ones."""
+    return {
+        "EventId": number,
+        "EventGuid": f"SYNTHETIC-EVENT-{number}",
+        "EventDate": f"2030-02-{number:02d}T00:00:00",
+        "EventTime": "9:30 AM",
+        "EventBodyName": "SYNTHETIC Council",
+        "EventAgendaStatusName": "Final",
+        "EventLastModifiedUtc": "2030-02-01T00:00:00",
+        "EventLocation": "SYNTHETIC 1 Main St",
+        "EventComment": SYNTHETIC_EMAIL,
+    }
+
+
+def synthetic_person(number):
+    """Make a person with the four kept fields and every contact field."""
+    return {
+        "PersonId": number,
+        "PersonGuid": f"SYNTHETIC-PERSON-{number}",
+        "PersonActiveFlag": 1,
+        "PersonLastModifiedUtc": f"2030-03-{number:02d}T00:00:00",
+        "PersonFirstName": "SYNTHETICFIRST",
+        "PersonLastName": "SYNTHETICLAST",
+        "PersonFullName": SYNTHETIC_NAME,
+        "PersonEmail": SYNTHETIC_EMAIL,
+        "PersonPhone": SYNTHETIC_PHONE,
+        "PersonCellPhone": SYNTHETIC_PHONE,
+        "PersonFax": SYNTHETIC_PHONE,
+        "PersonAddress1": "SYNTHETIC 1 Main St",
+        "PersonCity1": "SYNTHETIC city",
+        "PersonWWW": "https://example.invalid/person",
+    }
+
+
+class RecentSource:
+    """A substitute transport for the --recent mode."""
+
+    def __init__(self):
+        """Every client answers with synthetic records."""
+        self.calls = []
+        self.sleeps = []
+        self.errors = {}
+
+    def sleep(self, seconds):
+        """Record a pause without waiting."""
+        self.sleeps.append(seconds)
+
+    def __call__(self, url, timeout):
+        """Serve one request."""
+        self.calls.append(url)
+        parts = urllib.parse.urlsplit(url)
+        client, resource = parts.path.strip("/").split("/")[1:3]
+        if (client, resource) in self.errors:
+            raise self.errors[(client, resource)]
+        make = {
+            "matters": synthetic_matter,
+            "events": synthetic_event,
+            "persons": synthetic_person,
+        }[resource]
+        body = json.dumps([make(n) for n in range(1, 4)]).encode()
+        return script.Response(200, url, body)
+
+
+def do_recent(tmp_path, source, **options):
+    """Run the --recent mode against a substitute source."""
+    clone = tmp_path / "clone"
+    clone.mkdir(exist_ok=True)
+    code = script.run_recent(clone, source, source.sleep, FakeClock(), **options)
+    run_dirs = list((clone / "docs" / "data" / "L361_recent").iterdir())
+    assert len(run_dirs) == 1
+    return code, run_dirs[0], read_json(run_dirs[0] / "run_report.json")
+
+
+def read_lines(path):
+    """Read a JSON-lines output."""
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+
+
+def test_recent_clients_are_the_nine_without_nyc():
+    """All candidates but nyc, in list order."""
+    assert "nyc" not in RECENT_NAMES
+    assert len(RECENT_NAMES) == 9
+    assert RECENT_NAMES == [c for c, _ in script.CANDIDATES if c != "nyc"]
+
+
+def test_recent_urls_are_the_owner_forms_exactly():
+    """The three addresses match the given forms character for character."""
+    root = "https://webapi.legistar.com/v1/madison"
+    assert script.recent_url("madison", "matters") == (
+        f"{root}/matters?$top=10&$orderby=MatterLastModifiedUtc%20desc"
+    )
+    assert script.recent_url("madison", "events") == (
+        f"{root}/events?$top=10&$orderby=EventDate%20desc"
+    )
+    assert script.recent_url("madison", "persons") == f"{root}/persons"
+
+
+def test_recent_requests_ask_for_json():
+    """The --recent request carries the JSON accept header and no token."""
+    url = script.recent_url("madison", "matters")
+    request = script.build_request(url, script.RECENT_ACCEPT)
+    assert request.get_header("Accept") == "application/json"
+    headers = {name.lower() for name, _ in request.header_items()}
+    assert headers == {"user-agent", "accept"}
+
+
+def test_recent_run_requests_each_client_three_times(tmp_path):
+    """Each of the nine gets matters, events and persons, in that order."""
+    source = RecentSource()
+    code, run_dir, report = do_recent(tmp_path, source)
+    assert code == 0
+    assert report["outcome"] == "success"
+    expected = [
+        script.recent_url(client, resource)
+        for client in RECENT_NAMES
+        for resource in script.RECENT_RESOURCES
+    ]
+    assert source.calls == expected
+    for client in RECENT_NAMES:
+        row = report["clients"][client]
+        assert row["status"] == "success"
+        for resource in script.RECENT_RESOURCES:
+            assert row[resource]["count"] == 3
+            lines = read_lines(run_dir / client / f"{resource}.jsonl")
+            assert len(lines) == 3
+    assert report["clients"]["madison"]["matters"]["newest_date"] == (
+        "2030-01-03T00:00:00"
+    )
+    assert report["clients"]["madison"]["events"]["newest_date"] == (
+        "2030-02-03T00:00:00"
+    )
+
+
+def test_recent_keeps_only_the_listed_fields(tmp_path):
+    """Each record holds exactly its resource's kept fields."""
+    _, run_dir, _ = do_recent(tmp_path, RecentSource())
+    for resource in script.RECENT_RESOURCES:
+        for record in read_lines(run_dir / "madison" / f"{resource}.jsonl"):
+            assert tuple(record) == script.RECENT_FIELDS[resource]
+
+
+def test_recent_drops_the_matter_text_fields(tmp_path):
+    """A synthetic email in MatterText2 never reaches any output."""
+    _, run_dir, _ = do_recent(tmp_path, RecentSource())
+    for name in script.RECENT_FIELDS["matters"]:
+        assert not name.startswith(("MatterText", "MatterEXText"))
+        assert name not in ("MatterRequester", "MatterNotes")
+    for path in run_dir.rglob("*"):
+        if path.is_file():
+            text = path.read_text("utf-8")
+            assert SYNTHETIC_EMAIL not in text
+            assert "MatterText" not in text
+            assert "MatterRequester" not in text
+
+
+def test_recent_persons_hold_no_name_email_or_phone(tmp_path):
+    """No synthetic name, email, phone, address or URL reaches the output."""
+    _, run_dir, _ = do_recent(tmp_path, RecentSource())
+    assert script.RECENT_FIELDS["persons"] == (
+        "PersonId",
+        "PersonGuid",
+        "PersonActiveFlag",
+        "PersonLastModifiedUtc",
+    )
+    for path in run_dir.rglob("*"):
+        if path.is_file():
+            text = path.read_text("utf-8")
+            for word in (
+                SYNTHETIC_EMAIL,
+                SYNTHETIC_PHONE,
+                "SYNTHETICFIRST",
+                "SYNTHETICLAST",
+                "Main St",
+                "example.invalid/person",
+            ):
+                assert word not in text
+
+
+def test_recent_403_client_is_skipped_and_reported(tmp_path):
+    """A 403 skips that client only; the others are written."""
+    source = RecentSource()
+    source.errors[("wake", "matters")] = script.FetchError("http_403", 403)
+    code, run_dir, report = do_recent(tmp_path, source)
+    assert code != 0
+    assert report["outcome"] == "failure"
+    row = report["clients"]["wake"]
+    assert row["status"] == "skipped"
+    assert row["skipped_because"] == "matters:http_403"
+    assert row["matters"]["status"] == 403
+    assert "events" not in row
+    assert not (run_dir / "wake").exists()
+    assert not any(
+        "/wake/events" in url or "/wake/persons" in url for url in source.calls
+    )
+    others = [client for client in RECENT_NAMES if client != "wake"]
+    for client in others:
+        assert report["clients"][client]["status"] == "success"
+        assert (run_dir / client / "persons.jsonl").exists()
+
+
+def test_recent_refuses_more_than_ten_newest(tmp_path):
+    """A matters reply longer than ten records fails closed."""
+
+    class LongSource(RecentSource):
+        def __call__(self, url, timeout):
+            if "/matters" in url:
+                self.calls.append(url)
+                many = [synthetic_matter(n) for n in range(1, 12)]
+                return script.Response(200, url, json.dumps(many).encode())
+            return super().__call__(url, timeout)
+
+    code, run_dir, report = do_recent(tmp_path, LongSource())
+    assert code != 0
+    assert report["clients"]["madison"]["skipped_because"] == (
+        "matters:unexpected_shape"
+    )
+    assert not (run_dir / "madison").exists()
+
+
+def test_recent_main_takes_no_pages_dir_or_client(tmp_path, monkeypatch):
+    """--recent alone starts the mode; with other options it is refused."""
+    seen = []
+
+    def noted(*args, **options):
+        seen.append(args)
+        return 0
+
+    monkeypatch.setattr(script, "run_recent", noted)
+    assert script.main(["--recent"]) == 0
+    assert seen[0][1] is script.json_transport
+    for extra in (["--pages-dir", str(tmp_path)], ["--client", "madison"]):
+        with pytest.raises(SystemExit) as caught:
+            script.main(["--recent", *extra])
+        assert caught.value.code == 2
+    with pytest.raises(SystemExit):
+        script.main([])
+    assert len(seen) == 1
+
+
+# --- --recent --top N (ticket L361 follow-up) ---
+
+
+def noted_tops(monkeypatch):
+    """Replace run_recent and return the list of top values it is given."""
+    tops = []
+
+    def noted(*args, top=None, **options):
+        tops.append(top)
+        return 0
+
+    monkeypatch.setattr(script, "run_recent", noted)
+    return tops
+
+
+def test_recent_urls_with_top_40_change_only_top():
+    """N=40 changes $top only; the rest of each form, and persons, stay."""
+    root = "https://webapi.legistar.com/v1/madison"
+    assert script.recent_url("madison", "matters", 40) == (
+        f"{root}/matters?$top=40&$orderby=MatterLastModifiedUtc%20desc"
+    )
+    assert script.recent_url("madison", "events", 40) == (
+        f"{root}/events?$top=40&$orderby=EventDate%20desc"
+    )
+    assert script.recent_url("madison", "persons", 40) == f"{root}/persons"
+    assert script.recent_url("madison", "persons", 40) == (
+        script.recent_url("madison", "persons")
+    )
+
+
+def test_recent_run_with_top_40_requests_the_40_forms(tmp_path):
+    """A run with top=40 sends the N=40 URLs and records N in the report."""
+    source = RecentSource()
+    code, _, report = do_recent(tmp_path, source, top=40)
+    assert code == 0
+    assert report["top"] == 40
+    expected = [
+        script.recent_url(client, resource, 40)
+        for client in RECENT_NAMES
+        for resource in script.RECENT_RESOURCES
+    ]
+    assert source.calls == expected
+    assert all("$top=40&" in url for url in source.calls if "/persons" not in url)
+    assert report["clients"]["madison"]["matters"]["url"].endswith(
+        "/matters?$top=40&$orderby=MatterLastModifiedUtc%20desc"
+    )
+
+
+def test_recent_default_top_is_ten(tmp_path, monkeypatch):
+    """Without --top, main passes 10 and the report records 10."""
+    _, _, report = do_recent(tmp_path, RecentSource())
+    assert report["top"] == 10
+    tops = noted_tops(monkeypatch)
+    assert script.main(["--recent"]) == 0
+    assert tops == [10]
+
+
+@pytest.mark.parametrize("value", ["1", "40", "100"])
+def test_recent_top_in_bounds_is_passed_on(monkeypatch, value):
+    """1, 40 and 100 are accepted and reach run_recent as integers."""
+    tops = noted_tops(monkeypatch)
+    assert script.main(["--recent", "--top", value]) == 0
+    assert tops == [int(value)]
+
+
+@pytest.mark.parametrize("value", ["0", "101", "-1", "40.5", "forty", ""])
+def test_recent_top_out_of_bounds_is_refused(monkeypatch, value):
+    """A value outside 1-100, or not a whole number, stops before the run."""
+    tops = noted_tops(monkeypatch)
+    with pytest.raises(SystemExit) as caught:
+        script.main(["--recent", "--top", value])
+    assert caught.value.code == 2
+    assert tops == []
+
+
+@pytest.mark.parametrize("top", [0, 101, -5, True, 40.0, "40", None])
+def test_top_problem_and_run_recent_refuse_unusable_values(tmp_path, top):
+    """The bounds hold for a direct call too, and nothing is written."""
+    assert script.top_problem(top) is not None
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    source = RecentSource()
+    with pytest.raises(ValueError):
+        script.run_recent(clone, source, source.sleep, FakeClock(), top=top)
+    assert source.calls == []
+    assert not (clone / "docs").exists()
+
+
+@pytest.mark.parametrize("top", [1, 10, 40, 100])
+def test_top_problem_accepts_the_bounds(top):
+    """1 to 100 inclusive are usable."""
+    assert script.top_problem(top) is None
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [[], ["--pages-dir", "somewhere"], ["--client", "madison", "--client", "seattle"]],
+)
+def test_top_without_recent_is_refused(monkeypatch, extra):
+    """--top alone, or with the L323 options, stops before any run."""
+    tops = noted_tops(monkeypatch)
+    started = []
+    monkeypatch.setattr(script, "run", lambda *a, **k: started.append(a) or 0)
+    with pytest.raises(SystemExit) as caught:
+        script.main([*extra, "--top", "40"])
+    assert caught.value.code == 2
+    assert tops == []
+    assert started == []
+
+
+class SizedSource(RecentSource):
+    """Answers matters or events with a set number of records."""
+
+    def __init__(self, resource, count):
+        """Every client answers ``resource`` with ``count`` records."""
+        super().__init__()
+        self.resource = resource
+        self.count = count
+
+    def __call__(self, url, timeout):
+        """Serve one request, sized for the chosen resource."""
+        if f"/{self.resource}" in url:
+            self.calls.append(url)
+            make = synthetic_matter if self.resource == "matters" else synthetic_event
+            many = [make(n) for n in range(1, self.count + 1)]
+            return script.Response(200, url, json.dumps(many).encode())
+        return super().__call__(url, timeout)
+
+
+@pytest.mark.parametrize("resource", ["matters", "events"])
+def test_recent_accepts_exactly_n_records(tmp_path, resource):
+    """With top=40, a reply of 40 records is kept in full."""
+    code, run_dir, report = do_recent(tmp_path, SizedSource(resource, 40), top=40)
+    assert code == 0
+    assert report["clients"]["madison"][resource]["count"] == 40
+    assert len(read_lines(run_dir / "madison" / f"{resource}.jsonl")) == 40
+
+
+@pytest.mark.parametrize("resource", ["matters", "events"])
+def test_recent_fails_closed_above_n(tmp_path, resource):
+    """With top=40, a reply of 41 records fails closed and is not written."""
+    code, run_dir, report = do_recent(tmp_path, SizedSource(resource, 41), top=40)
+    assert code != 0
+    assert report["outcome"] == "failure"
+    for client in RECENT_NAMES:
+        row = report["clients"][client]
+        assert row["skipped_because"] == f"{resource}:unexpected_shape"
+        assert "count" not in row[resource]
+        assert not (run_dir / client / f"{resource}.jsonl").exists()
+        assert "persons" not in row
+
+
+def test_recent_guard_follows_n_not_ten(tmp_path):
+    """With top=40, 11 to 40 records pass; with the default, 11 fail."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    code, _, _ = do_recent(tmp_path / "a", SizedSource("matters", 11), top=40)
+    assert code == 0
+    code, _, report = do_recent(tmp_path / "b", SizedSource("matters", 11))
+    assert code != 0
+    assert report["clients"]["madison"]["skipped_because"] == (
+        "matters:unexpected_shape"
+    )

@@ -1,0 +1,2 @@
+# Raw source records are held on disk and never committed (ticket L361, rule of L323).
+**/*.jsonl

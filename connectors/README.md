@@ -1,6 +1,6 @@
 # Source connector support
 
-**Status:** One validation script, `validate_legistar.py`, with offline tests. Its live run of 2026-12-01 (stamp `20261201T033943Z`) succeeded; an earlier run failed. Results are in `docs/data/LEGISTAR_SOURCE_TERMS.md`. No runtime connector is implemented. A draft civic record schema and its offline checker, `check_civic_record.py`, are here (ticket L327); the schema is not approved until the other two leads review it.
+**Status:** Three validation scripts with offline tests: `validate_legistar.py`, `validate_openstates.py` (ticket L325) and `validate_agenda_source.py` (ticket L324). The Legistar live run of 2026-12-01 (stamp `20261201T033943Z`) succeeded; an earlier run failed. Its results are in `docs/data/LEGISTAR_SOURCE_TERMS.md`. The agenda script has had no live run. No runtime connector is implemented. A draft civic record schema and its offline checker, `check_civic_record.py`, are here (ticket L327); the schema is not approved until the other two leads review it.
 
 A reference model of the Legistar connector's rules, `legistar_connector_model.py`, with synthetic reply shapes and a draft registry entry format, is here too (ticket L328); it is a model, not the connector.
 
@@ -10,7 +10,7 @@ Data/Platform owns source registration, approved fixtures and connector checks h
 
 ## Legistar source validation
 
-`validate_legistar.py` checks whether the Legistar Web API gives repeatable retrieval without a token for two municipalities. It probes seven candidates in a fixed order, saves the source pages, retrieves at least 50 matters twice for each of the first two that answer, checks one stored link per city and shows that a timeout is handled. It uses only the standard library.
+`validate_legistar.py` checks whether the Legistar Web API gives repeatable retrieval without a token for two municipalities. It probes ten candidates in a fixed order, saves the source pages, retrieves at least 50 matters twice for each of the first two that answer, checks one stored link per city and shows that a timeout is handled. It uses only the standard library.
 
 The addresses, field names, query parameters, response shape and link form in it began as assumptions, and the code comments still mark them "unverified". `docs/data/LEGISTAR_SOURCE_TERMS.md` records what the live run showed. The script fails with a named failure when a response doesn't match them. The offline tests use made-up responses with the same assumed shape, so they show nothing about the real service.
 
@@ -21,6 +21,10 @@ A live run makes network requests. It is started by a person, after the script h
     python -I -B connectors/validate_legistar.py --pages-dir <folder outside the repository>
 
 One run saves the source pages and then retrieves matters straight after, before anyone has read them. It looks for a terms link on the API's Help page. With one such link it saves the terms page. With none it records the status "no terms of use found" and the evidence for it in `run_report.json`, and saves the API's Examples page instead. With more than one it stops before retrieval. Exit code 0 means every check passed.
+
+With `--client <id>` added twice (ticket L361), a run probes only those two candidates, in the order given, instead of all ten, and both must answer. After the owner's browser check of 2026-12-10 (BL-PRJ-021), ticket L361 renamed Atlanta's client to `atlantaga`, replaced `raleighnc` with Wake County's client, `wake`, for Raleigh, and added the owner-verified `harriscountytx`, `houstonisd` and `miamidade`. Each id is one of the script's candidates and the two differ; anything else is refused before any request. Without `--client` the run is as described above.
+
+    python -I -B connectors/validate_legistar.py --pages-dir <folder outside the repository> --client <id> --client <id>
 
 ### Outputs
 
@@ -66,3 +70,25 @@ A live run needs the owner's own API key, in the environment variable `OPENSTATE
 The same command with `--compare <stamp> <stamp>` compares two runs' identifiers without the key and without a request. Exit code 0 means 50 bills were retrieved, the ten samples were compared or listed as missing and every output was written. Outputs go to `docs/data/L325_run/<stamp>/`; raw answers and sample values stay under `<folder>`. Notes: `docs/data/OPENSTATES_SOURCE_NOTES.md`.
 
 Offline tests, with a made-up key and no network: `tests/test_validate_openstates.py`.
+
+## Agenda source validation
+
+`validate_agenda_source.py` checks whether Houston's PDF agenda archive gives repeatable retrieval without a token. It reads the `robots.txt` of each of the two hosts and the site's privacy page, saves the archive index, picks 20 agenda PDFs by a fixed rule, downloads them, extracts their text with `pypdf` and writes hashes, counts and a manifest. A scanned PDF with no text is listed `needs_ocr` and not counted. A PDF whose text cannot be read stays among the 20 as `extraction_failed`, and the run report notes how many. It uses the standard library, and `pypdf` is imported only inside the extraction function. `pypdf` comes in through the `connectors` extra (L141, #164), not through this ticket. Results and terms are in `docs/data/AGENDA_SOURCE_TERMS.md`.
+
+A live run makes network requests. It is started by a person, after the script has been reviewed, and never through a test or lint tool. Give one folder **outside the repository**:
+
+    uv --directory <clone>/ml run --locked --extra connectors python -I -B <clone>/connectors/validate_agenda_source.py --out-dir <folder outside the repository>
+
+`--compare <stampA> <stampB>` compares two finished runs from their manifests and makes no network call; `--out-dir` is still required with it. Exit code 0 means the pages were saved, 20 agendas were counted, each has a text file and no address was refused. A stamp folder that already exists ends the run with exit code 1; no earlier run's files are replaced, and it is tested.
+
+| Path | Content | Committed |
+|---|---|---|
+| `docs/data/L324_sources/<stamp>/sources.json` | Address, time, status, size, sha256 and file name of each saved page | yes |
+| `docs/data/L324_run/<stamp>/` `run_report.json`, `manifest.json` | Results, counts and one row of hashes per agenda | yes |
+| `docs/data/L324_run/compare_<stampA>_<stampB>.json` | The comparison of two runs | yes |
+| `<folder>/<stamp>/pages/`, `pdf/`, `text/` | The saved pages, the raw PDFs and the extracted text | no: outside the repository |
+
+The offline tests use made-up pages and documents and make no network call. `tests/test_validate_agenda_source.py` needs no extra. `tests/test_validate_agenda_extraction.py` needs `pypdf` and is skipped without it, as it is in continuous integration.
+
+    uv --directory <clone>/ml run --locked pytest -p no:cacheprovider <clone>/connectors/tests/test_validate_agenda_source.py
+    uv --directory <clone>/ml run --locked --extra connectors pytest -p no:cacheprovider <clone>/connectors/tests/test_validate_agenda_extraction.py
