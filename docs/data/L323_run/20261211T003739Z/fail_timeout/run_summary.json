@@ -1,0 +1,14 @@
+{
+  "client": "charlottenc",
+  "requests": [
+    {
+      "url": "https://webapi.legistar.com/v1/charlottenc/matters?$filter=MatterId%20gt%200&$orderby=MatterId%20asc&$top=50&$skip=0",
+      "time": "2026-12-11T00:38:00Z"
+    }
+  ],
+  "timeout_seconds": 0.001,
+  "outcome": "not_shown",
+  "failure_class": "network_error",
+  "error_type": "URLError",
+  "reason_type": "OSError"
+}

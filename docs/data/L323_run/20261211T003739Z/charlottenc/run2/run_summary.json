@@ -1,0 +1,16 @@
+{
+  "client": "charlottenc",
+  "run": "run2",
+  "requests": [
+    {
+      "url": "https://webapi.legistar.com/v1/charlottenc/matters?$filter=MatterId%20gt%200&$orderby=MatterId%20asc&$top=50&$skip=0",
+      "time": "2026-12-11T00:37:54Z"
+    }
+  ],
+  "outcome": "success",
+  "failure_class": null,
+  "record_count": 50,
+  "unique_id_count": 50,
+  "matters_sha256": "70a02dbe76306fb7ce6a090a2a6968d255807332da8ffa24bdee517bb7aca06d",
+  "ids_sha256": "e92821c57e0107d67b8684f069c576cf7edeae7156262bd5f7ea81a23c1287c6"
+}
