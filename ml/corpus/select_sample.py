@@ -25,6 +25,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import random
 import sys
 from collections import defaultdict
@@ -108,24 +109,50 @@ def sha256_of(path):
 
 
 def write_selection(pairs, out_dir, manifest_path, n, seed):
-    """Write ``selection.csv`` and ``selection_header.json`` into ``out_dir``."""
+    """Write ``selection.csv`` and ``selection_header.json`` into ``out_dir``.
+
+    Both files are written under temporary names and renamed only when both are
+    complete. On any failure the partial files are removed, and the folder too if
+    this call created it; then the error is raised again.
+    """
     out_dir = Path(out_dir)
+    created = not out_dir.exists()
     out_dir.mkdir(parents=True, exist_ok=True)
     selection = out_dir / "selection.csv"
-    with open(selection, "w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle, lineterminator="\n")
-        writer.writerow(["client", "id"])
-        writer.writerows(pairs)
-    header = {
-        "n": n,
-        "seed": seed,
-        "rule": RULE,
-        "python_version": sys.version,
-        "manifest_sha256": sha256_of(manifest_path),
-        "selection_sha256": sha256_of(selection),
-    }
-    text = json.dumps(header, indent=2, sort_keys=True) + "\n"
-    (out_dir / "selection_header.json").write_text(text, encoding="utf-8")
+    header_file = out_dir / "selection_header.json"
+    temp_selection = out_dir / ".selection.csv.tmp"
+    temp_header = out_dir / ".selection_header.json.tmp"
+    renamed = []
+    try:
+        with open(temp_selection, "w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle, lineterminator="\n")
+            writer.writerow(["client", "id"])
+            writer.writerows(pairs)
+        header = {
+            "n": n,
+            "seed": seed,
+            "rule": RULE,
+            "python_version": sys.version,
+            "manifest_sha256": sha256_of(manifest_path),
+            "selection_sha256": sha256_of(temp_selection),
+        }
+        text = json.dumps(header, indent=2, sort_keys=True) + "\n"
+        temp_header.write_text(text, encoding="utf-8")
+        os.replace(temp_selection, selection)
+        renamed.append(selection)
+        os.replace(temp_header, header_file)
+    except BaseException:
+        for path in (temp_selection, temp_header, *renamed):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        if created:
+            try:
+                out_dir.rmdir()
+            except OSError:
+                pass
+        raise
     return header
 
 
@@ -156,7 +183,12 @@ def main(argv=None):
     except ValueError as error:
         print(f"select_sample: {error}", file=sys.stderr)
         return 1
-    write_selection(pairs, args.out, args.manifest, args.n, args.seed)
+    try:
+        write_selection(pairs, args.out, args.manifest, args.n, args.seed)
+    except OSError as error:
+        reason = type(error).__name__
+        print(f"select_sample: cannot write the selection ({reason})", file=sys.stderr)
+        return 1
     return 0
 
 
