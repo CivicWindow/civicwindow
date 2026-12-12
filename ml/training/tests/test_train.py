@@ -1,0 +1,549 @@
+# Enforcement: pytest runs this file in the training environment (form F-T3 in
+# docs/ai-ml/L116a-training-env.md); Ruff checks it in the python-checks job of CI.
+"""Tests for the L116 scored first fine-tune.
+
+The test ids and ACs are those of docs/ai-ml/L116-scored-finetune.md: T-1 to T-8b,
+T-10 and T-11 are here; T-9 is the
+phase C run, not a test. T-8 builds a tiny ModernBERT with random weights from the
+L110 copy's config.json and loads that copy's own tokenizer, so it reads no
+weights. If the copy or a file it needs is missing, the tests that use it skip and
+name the file; a skip there means the L110 copy is missing, not a pass.
+
+Every test runs with the network blocked, as in test_training_env.py.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import socket
+import sys
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+import torch
+import transformers
+
+TESTS_DIR = Path(__file__).resolve().parent
+TRAINING_DIR = TESTS_DIR.parent
+SHIPPED_CONFIG = TRAINING_DIR / "config_ft1.toml"
+
+
+def _load_train() -> ModuleType:
+    """Import ml/training/train.py by its path (as test_training_env.py does)."""
+    spec = importlib.util.spec_from_file_location("train", TRAINING_DIR / "train.py")
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load ml/training/train.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+train = _load_train()
+# train.py loads these by path; the tests use the same module objects.
+data = train.data
+score = train.score
+synthetic = train.synthetic
+LABELS = data.LABEL_IDS
+
+
+# The network block, one per test file (as in test_training_env.py).
+
+
+class NetworkBlockedError(RuntimeError):
+    """Raised by any network call made while a test runs."""
+
+
+def _blocked(*args: object, **kwargs: object) -> None:
+    """Refuse a network call."""
+    raise NetworkBlockedError("network access is blocked in these tests")
+
+
+@pytest.fixture(autouse=True)
+def block_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Block socket connects and name lookups for every test."""
+    monkeypatch.setattr(socket.socket, "connect", _blocked)
+    monkeypatch.setattr(socket.socket, "connect_ex", _blocked)
+    monkeypatch.setattr(socket, "create_connection", _blocked)
+    monkeypatch.setattr(socket, "getaddrinfo", _blocked)
+
+
+@pytest.fixture(autouse=True)
+def restore_torch_state() -> Iterator[None]:
+    """Undo fix_seeds' global switches so other test files see torch's defaults."""
+    deterministic = torch.are_deterministic_algorithms_enabled()
+    threads = torch.get_num_threads()
+    yield
+    torch.use_deterministic_algorithms(deterministic)
+    torch.set_num_threads(threads)
+
+
+# The tiny model (T-8): the L110 config and tokenizer; shrunk, random weights.
+
+TINY_CONFIG = """\
+[model]
+id = "ModernBERT-base"
+source = "checkpoints/L110/source/ModernBERT-base"
+class = "ModernBertForSequenceClassification"
+num_labels = 9
+
+[data]
+generator = "training/synthetic.py"
+seed = 7
+size = 18
+eval_size = 9
+
+[train]
+seed = 7
+epochs = 1
+batch_size = 9
+lr = 1.0e-3
+max_length = 16
+threads = 1
+
+[score]
+threshold = 0.5
+"""
+
+# The L110 files T-8 reads and hashes: the config and the three tokenizer files
+# needed for T-8, never the weights.
+TOKENIZER_FILES = (
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+)
+SOURCE_FILES = ("config.json", *TOKENIZER_FILES)
+
+
+def _source(config: dict[str, Any]) -> Path:
+    """Return the L110 copy, or skip and name each needed file that is missing."""
+    source = train.model_source(config)
+    missing = [name for name in SOURCE_FILES if not (source / name).is_file()]
+    if missing:
+        pytest.skip(
+            "L110 source copy not in reach (a stop, not a pass): "
+            f"{source} lacks {', '.join(missing)}"
+        )
+    return source
+
+
+def tiny_factory(
+    config: dict[str, Any],
+) -> tuple[torch.nn.Module, Callable[..., dict[str, torch.Tensor]], Any, dict]:
+    """Build a 2-layer ModernBERT from the local config.json and the L110 tokenizer.
+
+    The weights are random; no weights file is read or hashed (N-2). The tokenizer
+    is the one train.local_model loads, wrapped the same way, so T-8 covers its
+    local load, padding, truncation and the inputs the model accepts.
+
+    NOT VERIFIED against transformers 5.27.1 (the lock at 1849525c; no listed form
+    reads its source): that from_pretrained takes these overrides as keywords, and
+    the attn_implementation and reference_compile keywords. T-8 proves them at
+    phase B.
+    """
+    source = _source(config)
+    tokenizer = transformers.AutoTokenizer.from_pretrained(
+        source, local_files_only=True
+    )
+    model_config = transformers.ModernBertConfig.from_pretrained(
+        source,
+        local_files_only=True,
+        num_hidden_layers=2,
+        hidden_size=32,
+        intermediate_size=64,
+        num_attention_heads=2,
+        num_labels=len(LABELS),
+        problem_type="multi_label_classification",
+        attn_implementation="eager",
+        reference_compile=False,
+    )
+    # layer_types still holds one entry per source layer (22): the keyword above
+    # sets num_hidden_layers after it is built. Keep the first two, or save_pretrained
+    # refuses the config.
+    layers = model_config.num_hidden_layers
+    model_config.layer_types = model_config.layer_types[:layers]
+    model = transformers.ModernBertForSequenceClassification(model_config)
+    assert len(tokenizer) <= model_config.vocab_size
+
+    def tokenize(texts: list[str], max_length: int) -> dict[str, torch.Tensor]:
+        """Tokenize as train.local_model does: padded and cut to ``max_length``."""
+        return tokenizer(
+            texts,
+            padding="max_length",
+            truncation=True,
+            max_length=max_length,
+            return_tensors="pt",
+        )
+
+    identity = {
+        "id": f"{config['model']['id']} (tiny, random init)",
+        "source_files": train.file_hashes(source, list(SOURCE_FILES)),
+        "weights_loaded": False,
+    }
+    return model, tokenize, tokenizer, identity
+
+
+@pytest.fixture
+def tiny_config(tmp_path: Path) -> Path:
+    """Write the tiny run's config to tmp_path."""
+    path = tmp_path / "tiny.toml"
+    path.write_text(TINY_CONFIG, encoding="ascii")
+    return path
+
+
+def _tiny_run(config: Path, out: Path, data_path: Path | None = None) -> dict:
+    """Run train.run with the tiny model and return score.json."""
+    score_path = train.run(config, out, data_path, model_factory=tiny_factory)
+    return json.loads(score_path.read_text(encoding="ascii"))
+
+
+# T-1 (P-6): the entry point refuses bad arguments.
+
+
+def test_t1_main_requires_config_and_out(capsys: pytest.CaptureFixture[str]) -> None:
+    """Check that a missing --config or --out exits non-zero."""
+    for argv in ([], ["--config", "x.toml"], ["--out", "x"]):
+        with pytest.raises(SystemExit) as stop:
+            train.main(argv)
+        assert stop.value.code != 0
+    capsys.readouterr()
+
+
+def test_t1_an_existing_out_is_refused(tiny_config: Path, tmp_path: Path) -> None:
+    """Check that an existing --out dir is refused and left empty."""
+    out = tmp_path / "run"
+    out.mkdir()
+    assert train.main(["--config", str(tiny_config), "--out", str(out)]) == 2
+    assert list(out.iterdir()) == []
+
+
+def test_t1_an_out_inside_the_clone_is_refused(tiny_config: Path) -> None:
+    """Check that an --out inside the clone is refused and not made."""
+    inside = TRAINING_DIR / "not-a-run-dir"
+    assert not inside.exists()
+    assert train.main(["--config", str(tiny_config), "--out", str(inside)]) == 2
+    assert not inside.exists()
+
+
+# T-2 (AC 1): the split.
+
+
+def test_t2_split_is_deterministic_disjoint_and_complete() -> None:
+    """Check one seed gives one split, disjoint and covering all 90 ids."""
+    rows = synthetic.generate(1116, 90)
+    first = data.split(rows, 1116, 18)
+    assert first == data.split(rows, 1116, 18)
+    train_ids = {r["id"] for r in first[0]}
+    eval_ids = {r["id"] for r in first[1]}
+    assert not train_ids & eval_ids
+    assert train_ids | eval_ids == {r["id"] for r in rows}
+    assert (len(train_ids), len(eval_ids)) == (72, 18)
+
+
+def test_t2_every_label_is_in_eval() -> None:
+    """Check that all 9 labels appear in the eval rows."""
+    _, held = data.split(synthetic.generate(1116, 90), 1116, 18)
+    assert {label for row in held for label in row["labels"]} == set(LABELS)
+
+
+def test_t2_a_different_seed_changes_the_split() -> None:
+    """Check that another seed holds out other rows."""
+    rows = synthetic.generate(1116, 90)
+    assert data.split(rows, 1, 18)[1] != data.split(rows, 2, 18)[1]
+
+
+@pytest.mark.parametrize("eval_size", [8, 90])
+def test_t2_an_eval_size_that_cannot_work_is_refused(eval_size: int) -> None:
+    """Check eval_size below the label count, or leaving no train row, raises."""
+    with pytest.raises(ValueError):
+        data.split(synthetic.generate(1116, 90), 1116, eval_size)
+
+
+# T-3 (P-2): multi-hot targets.
+
+
+def test_t3_multi_hot_marks_exactly_the_given_labels() -> None:
+    """Check housing and taxes give 1.0 at their indices and 0.0 elsewhere."""
+    vector = data.multi_hot(["housing", "taxes"])
+    expected = [1.0 if label in ("housing", "taxes") else 0.0 for label in LABELS]
+    assert vector == expected
+
+
+@pytest.mark.parametrize("labels", [["parking"], [], ["housing", "housing"]])
+def test_t3_bad_labels_raise(labels: list[str]) -> None:
+    """Check an unknown, empty or repeated label list raises."""
+    with pytest.raises(ValueError):
+        data.multi_hot(labels)
+
+
+# T-4 (AC 1): the score.
+
+THREE = ["a", "b", "c"]
+
+
+def test_t4_perfect_predictions_give_every_value_one() -> None:
+    """Check perfect predictions give 1.0 for every per-topic and summary value."""
+    y_true = [[1, 0, 1], [0, 1, 0]]
+    result = score.score(y_true, [[0.9, 0.1, 0.8], [0.2, 0.7, 0.1]], 0.5, THREE)
+    for topic in result["per_topic"].values():
+        assert topic == {"precision": 1.0, "recall": 1.0, "f1": 1.0}
+    assert (result["micro_f1"], result["macro_f1"]) == (1.0, 1.0)
+
+
+def test_t4_all_wrong_predictions_give_zero() -> None:
+    """Check all-wrong predictions give 0.0 for every value."""
+    y_true = [[1, 0, 0], [0, 1, 0]]
+    result = score.score(y_true, [[0.1, 0.9, 0.9], [0.9, 0.1, 0.9]], 0.5, THREE)
+    for topic in result["per_topic"].values():
+        assert topic == {"precision": 0.0, "recall": 0.0, "f1": 0.0}
+    assert (result["micro_f1"], result["macro_f1"]) == (0.0, 0.0)
+
+
+def test_t4_a_mixed_case_has_exact_values() -> None:
+    """Check exact per-topic precision, recall and F1, micro F1 and macro F1."""
+    # a: tp1 fp0 fn1; b: tp1 fp1 fn0; c: no positive at all. micro: tp2 fp1 fn1.
+    y_true = [[1, 1, 0], [1, 0, 0]]
+    y_prob = [[0.9, 0.8, 0.1], [0.2, 0.7, 0.3]]
+    result = score.score(y_true, y_prob, 0.5, THREE)
+    topics = result["per_topic"]
+    assert topics["a"] == pytest.approx({"precision": 1.0, "recall": 0.5, "f1": 2 / 3})
+    assert topics["b"] == pytest.approx({"precision": 0.5, "recall": 1.0, "f1": 2 / 3})
+    assert result["micro_f1"] == pytest.approx(4 / 6)
+    assert result["macro_f1"] == pytest.approx(4 / 9)
+    assert result["eval_rows"] == 2
+
+
+def test_t4_a_zero_denominator_gives_zero() -> None:
+    """Check a topic with no true and no predicted positive scores 0.0."""
+    result = score.score([[1, 0, 0]], [[0.9, 0.1, 0.1]], 0.5, THREE)
+    assert result["per_topic"]["c"] == {"precision": 0.0, "recall": 0.0, "f1": 0.0}
+
+
+@pytest.mark.parametrize(
+    ("y_true", "y_prob", "threshold"),
+    [
+        ([], [], 0.5),
+        ([[1, 0, 0]], [], 0.5),
+        ([[1, 0, 0]], [[0.9, 0.1]], 0.5),
+        ([[2, 0, 0]], [[0.9, 0.1, 0.1]], 0.5),
+        ([[1, 0, 0]], [[0.9, 0.1, 0.1]], 1.0),
+    ],
+)
+def test_t4_bad_input_raises(y_true: list, y_prob: list, threshold: float) -> None:
+    """Check empty, mismatched or out-of-range input raises."""
+    with pytest.raises(ValueError):
+        score.score(y_true, y_prob, threshold, THREE)
+
+
+# T-5 (AC 2): seeds.
+
+
+def test_t5_fix_seeds_repeats_draws_and_loader_order() -> None:
+    """Check two seed setups give equal torch.rand draws and DataLoader order."""
+
+    def draw() -> tuple[list[float], list[int]]:
+        train.fix_seeds(5, 1)
+        loader = torch.utils.data.DataLoader(
+            list(range(20)),
+            batch_size=20,
+            shuffle=True,
+            generator=train.loader_generator(5),
+        )
+        return torch.rand(4).tolist(), next(iter(loader)).tolist()
+
+    assert draw() == draw()
+
+
+def test_t5_fix_seeds_reports_what_it_set() -> None:
+    """Check fix_seeds returns the seed, threads and deterministic switch."""
+    record = train.fix_seeds(5, 1)
+    assert record == {"seed": 5, "threads": 1, "deterministic_algorithms": True}
+    assert torch.get_num_threads() == 1
+
+
+# T-6 (P-6): the run opens only allowed paths (AC-3 of L116a's test_training_env.py).
+
+_OPENED: list[str] = []
+_RECORDING: list[bool] = [False]
+
+
+def _audit(event: str, args: tuple[object, ...]) -> None:
+    """Record the path of each open event while recording is on."""
+    if event != "open" or not _RECORDING[0] or not args:
+        return
+    path = args[0]
+    if isinstance(path, (str, bytes, os.PathLike)):
+        _OPENED.append(os.fsdecode(path))
+
+
+sys.addaudithook(_audit)
+
+
+def test_t6_the_run_opens_only_allowed_paths(tmp_path: Path) -> None:
+    """Check train.run opens only ml/training, the source, --data and --out.
+
+    The roots are these four, no wider. A first run, not recorded, does the
+    library's lazy imports, so the recorded second run sees only the run's own
+    opens.
+    """
+    config, _ = train.load_config(SHIPPED_CONFIG)
+    data_path = tmp_path / "rows.jsonl"
+    synthetic.write_jsonl(synthetic.generate(1116, 90), data_path)
+    train.run(SHIPPED_CONFIG, tmp_path / "warm", data_path, tiny_factory)
+    out = tmp_path / "run"
+    _OPENED.clear()
+    _RECORDING[0] = True
+    try:
+        train.run(SHIPPED_CONFIG, out, data_path, tiny_factory)
+    finally:
+        _RECORDING[0] = False
+    opened = [Path(path).resolve() for path in _OPENED]
+    assert opened, "the hook recorded no open; it may be a no-op"
+    roots = [TRAINING_DIR, _source(config), data_path.resolve(), out.resolve()]
+    outside = [p for p in opened if not any(p.is_relative_to(r) for r in roots)]
+    assert not outside, f"opened outside {roots}: {outside}"
+
+
+# T-7 (P-7): config checks.
+
+
+def test_t7_the_shipped_config_loads() -> None:
+    """Check config_ft1.toml passes the schema and gives a sha256."""
+    config, digest = train.load_config(SHIPPED_CONFIG)
+    assert config["model"]["num_labels"] == len(LABELS)
+    assert config["data"]["eval_size"] == 18
+    assert len(digest) == 64
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("lr = 1.0e-3\n", "", "missing key train.lr"),
+        ("lr = 1.0e-3", "lr = 1", "train.lr must be float"),
+        ("num_labels = 9", "num_labels = 8", "num_labels must be 9"),
+        ("threads = 1", "threads = true", "train.threads must be int"),
+        ("eval_size = 9\n", "", "missing key data.eval_size"),
+        ("[score]\nthreshold = 0.5\n", "", "missing section"),
+    ],
+)
+def test_t7_bad_configs_are_refused(
+    tmp_path: Path, old: str, new: str, message: str
+) -> None:
+    """Check a missing key, a wrong type or a wrong num_labels is refused."""
+    assert old in TINY_CONFIG
+    path = tmp_path / "bad.toml"
+    path.write_text(TINY_CONFIG.replace(old, new), encoding="ascii")
+    with pytest.raises(train.ConfigError, match=message):
+        train.load_config(path)
+
+
+# T-8 (AC 1, AC 3) and T-8b (AC 2): the tiny-model smoke run.
+
+SCORE_FIELDS = {
+    "checkpoint_bytes",
+    "config_sha256",
+    "data_digest",
+    "data_source",
+    "elapsed_s",
+    "eval_ids",
+    "metrics",
+    "model_identity",
+    "repeat_tolerance",
+    "seeds",
+    "step_losses",
+    "threshold",
+    "train_rows",
+    "versions",
+}
+
+
+def test_t8_tiny_run_writes_every_field(tiny_config: Path, tmp_path: Path) -> None:
+    """Check the 1-step run's score.json fields, checkpoint, log and hashed files."""
+    record = _tiny_run(tiny_config, tmp_path / "run")
+    assert set(record) == SCORE_FIELDS
+    assert (record["train_rows"], len(record["step_losses"])) == (9, 1)
+    metrics = record["metrics"]
+    assert set(metrics) == {"per_topic", "micro_f1", "macro_f1", "eval_rows"}
+    assert set(metrics["per_topic"]) == set(LABELS)
+    assert metrics["eval_rows"] == len(record["eval_ids"]) == 9
+    identity = record["model_identity"]
+    assert identity["weights_loaded"] is False
+    assert set(identity["source_files"]) == set(SOURCE_FILES)
+    assert record["repeat_tolerance"] == 1e-6
+    assert record["checkpoint_bytes"] > 0
+    assert (tmp_path / "run" / "checkpoint" / "config.json").is_file()
+    assert (tmp_path / "run" / "checkpoint" / "tokenizer_config.json").is_file()
+    assert (tmp_path / "run" / "run.log").is_file()
+
+
+def test_t8b_same_seed_gives_metrics_within_the_tolerance(
+    tiny_config: Path, tmp_path: Path
+) -> None:
+    """Check two same-seed tiny runs give metrics equal within 1e-6."""
+    first = _tiny_run(tiny_config, tmp_path / "a")
+    second = _tiny_run(tiny_config, tmp_path / "b")
+    tolerance = train.REPEAT_TOLERANCE
+    assert score.compare(first["metrics"], second["metrics"], tolerance) == []
+
+
+def test_t8b_compare_reports_a_value_past_the_tolerance() -> None:
+    """Check compare flags a 2e-6 difference and passes a 5e-7 one."""
+    base = {"macro_f1": 0.5, "per_topic": {"a": {"f1": 0.5}}}
+    near = {"macro_f1": 0.5 + 5e-7, "per_topic": {"a": {"f1": 0.5}}}
+    far = {"macro_f1": 0.5, "per_topic": {"a": {"f1": 0.5 + 2e-6}}}
+    assert score.compare(base, near, 1e-6) == []
+    assert [d.split(":")[0] for d in score.compare(base, far, 1e-6)] == [
+        "per_topic.a.f1"
+    ]
+
+
+# T-10: no network.
+
+
+def test_t10_the_block_is_on_and_the_tiny_run_completes(
+    tiny_config: Path, tmp_path: Path
+) -> None:
+    """Check the block raises and T-8 completes under it (the HF hub isn't reached)."""
+    with pytest.raises(NetworkBlockedError):
+        socket.create_connection(("127.0.0.1", 9))
+    assert _tiny_run(tiny_config, tmp_path / "run")["metrics"]["eval_rows"] == 9
+
+
+# T-11 (phase D interface): --data rows.
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        '{"text": "t", "labels": ["housing"]}',
+        '{"id": "x", "labels": ["housing"]}',
+        '{"id": "x", "text": "t"}',
+        '{"id": "x", "text": "t", "labels": "housing"}',
+        '["x", "t", ["housing"]]',
+    ],
+)
+def test_t11_load_rows_refuses_a_bad_row(tmp_path: Path, line: str) -> None:
+    """Check a row missing id, text or labels, or of a wrong shape, is refused."""
+    path = tmp_path / "rows.jsonl"
+    path.write_text(line + "\n", encoding="ascii")
+    with pytest.raises(ValueError, match="line 1"):
+        data.load_rows(path)
+
+
+def test_t11_data_file_runs_the_tiny_path(tiny_config: Path, tmp_path: Path) -> None:
+    """Check --data with a synthetic file runs T-8's path and is recorded as a file.
+
+    The file has 18 rows, not 3: split keeps all 9 labels in eval
+    which 3 rows can't do and still leave a train row.
+    """
+    rows = synthetic.generate(7, 18)
+    data_path = tmp_path / "rows.jsonl"
+    synthetic.write_jsonl(rows, data_path)
+    assert data.load_rows(data_path) == rows
+    record = _tiny_run(tiny_config, tmp_path / "run", data_path)
+    assert record["data_source"] == "file"
+    assert record["data_digest"] == synthetic.digest(rows)
