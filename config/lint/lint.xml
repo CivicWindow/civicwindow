@@ -11,7 +11,13 @@
 -->
 <lint>
     <!-- Out-of-date target SDK: the target level is behind the newest level Lint knows about. -->
-    <issue id="OldTargetApi" severity="fatal" />
+    <issue id="OldTargetApi" severity="warning" />
     <!-- Expired target SDK: the target level no longer meets the store's requirement for apps. -->
+    <!-- ADR-0003 (targetSdk 36 stays -->
     <issue id="ExpiredTargetSdkVersion" severity="fatal" />
+    <issue id="GradleDependency" severity="ignore" />
+    <!-- note that if warningsAsErrors = true in civicwindow.lint.gradle.kts promotes warnings to errors, check what :app:lintDebug reports) -->
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <!-- versions intentionally pinned and bumped as planned work -->
 </lint>

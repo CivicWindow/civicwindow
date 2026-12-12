@@ -34,6 +34,8 @@ Three rules follow. The Kotlin rule rests on the [Kotlin coding conventions](htt
 - A test class is named `<Subject>Test`, for example `VersionCodeTest`.
 - A test function is a backticked sentence in the present tense that says the behavior, for example `` `rejects a part that is out of range` ``.
 - A test that uses a controlled substitute says so in its name or a comment.
+- In `src/test` (unit tests), a test function is a backticked sentence in the present tense that says the behavior, for example `` `rejects a part that is out of range` ``.
+- In `src/androidTest` (device tests), a test function uses underscores instead of spaces (no backticks needed), for example `shows_the_app_name_it_is_given`, because DEX prior to version 040 does not allow spaces in method names; `minSdk` is unchanged.
 
 ### Python tests
 
