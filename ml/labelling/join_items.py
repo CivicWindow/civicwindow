@@ -1,0 +1,204 @@
+"""Join weak labels to the corpus into label_batch.py's items file (L115a).
+
+weak_labels.jsonl (L115a) holds no text, and label_batch.py's items reader needs
+`id`, `text` and `source` (check_item_row, :271-289). This step joins the weak
+labels to corpus.jsonl (L112b) on `id` and writes that items file. label_batch.py
+is not edited.
+
+Command:
+  join --weak weak_labels.jsonl --corpus corpus.jsonl --out DIR [--class-by-queue]
+
+Each item is {"id", "text": the corpus title, "source": the client}, plus
+"class": the queue reason when --class-by-queue is given (on every item, so the
+reader's all-or-none class rule holds). Items are sorted by id, as load_items
+sorts them.
+
+A weak-label id that cannot become an item is a counted refusal, not a stop:
+  missing_in_corpus  the id is not in corpus.jsonl
+  null_title         the corpus record has no title, and `text` must be non-empty
+The header also counts corpus ids with no weak label (missing_in_weak).
+
+Stops (exit 2, nothing written): a duplicate id in either file; a client that
+differs between the two files for one id; a bad line; no item to write; an out
+folder that is not empty, or not under handoff/local/ (the items hold text).
+
+Outputs:
+  items.jsonl       the reader's items, with text; it stays under handoff/local/
+  join_header.json  input and code sha256s, counts, refused ids; no text
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+OUTPUT_FILES = ("items.jsonl", "join_header.json")
+REFUSAL_REASONS = ("missing_in_corpus", "null_title")
+WEAK_FIELDS = ("id", "client", "labels", "queue_reason")
+CORPUS_FIELDS = ("id", "client", "title")
+
+
+class JoinError(Exception):
+    """A refused input. The command exits with `exit_code`."""
+
+    exit_code = 2
+
+
+def sha256_file(path):
+    """Return the sha256 of a file's bytes."""
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def dumps(obj):
+    """Return one JSON line: sorted keys, no spaces, ASCII only."""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def is_id(value):
+    """Return True for a non-empty string id with no line break."""
+    return (
+        isinstance(value, str)
+        and bool(value)
+        and not any(mark in value for mark in "\r\n")
+    )
+
+
+def read_rows(path, what, fields):
+    """Return {id: row} from a JSONL file; refuse a bad line or duplicate id.
+
+    A message names the file, the line and the id only, never a text value.
+    """
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError as err:
+        raise JoinError(f"cannot read the {what}: {type(err).__name__}") from None
+    rows = {}
+    for number, line in enumerate(text.split("\n"), start=1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            raise JoinError(f"{what} line {number}: not valid JSON") from None
+        if not isinstance(row, dict) or any(key not in row for key in fields):
+            raise JoinError(f"{what} line {number}: needs {', '.join(fields)}")
+        if not is_id(row["id"]) or not is_id(row["client"]):
+            raise JoinError(f"{what} line {number}: bad id or client")
+        if row["id"] in rows:
+            raise JoinError(f"{what}: duplicate id {row['id']}")
+        rows[row["id"]] = row
+    return rows
+
+
+def check_out(out):
+    """Refuse an out folder that is not empty or not under handoff/local/."""
+    out = Path(out)
+    parts = [part.casefold() for part in out.resolve().parts]
+    inside = any(
+        parts[i : i + 2] == ["handoff", "local"] for i in range(len(parts) - 1)
+    )
+    if not inside:
+        raise JoinError("the out folder must be under handoff/local/")
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise JoinError("the out folder must be empty or absent")
+    return out
+
+
+def join(weak, corpus, class_by_queue=False):
+    """Return (items, refused) where refused is {reason: sorted ids}."""
+    refused = {reason: [] for reason in REFUSAL_REASONS}
+    items = []
+    for record_id in sorted(weak):
+        row = weak[record_id]
+        match = corpus.get(record_id)
+        if match is None:
+            refused["missing_in_corpus"].append(record_id)
+            continue
+        if match["client"] != row["client"]:
+            raise JoinError(f"{record_id}: the client differs between the files")
+        title = match["title"]
+        if not isinstance(title, str) or not title.strip():
+            refused["null_title"].append(record_id)
+            continue
+        item = {"id": record_id, "text": title, "source": row["client"]}
+        if class_by_queue:
+            item["class"] = row["queue_reason"]
+        items.append(item)
+    return items, refused
+
+
+def build_header(weak_path, corpus_path, weak, corpus, items, refused):
+    """Return the text-free header: hashes, counts and refused ids."""
+    joined_ids = [item["id"] for item in items]
+    return {
+        "weak_labels_sha256": sha256_file(weak_path),
+        "corpus_sha256": sha256_file(corpus_path),
+        "code_sha256": sha256_file(__file__),
+        "items_ids_sha256": hashlib.sha256(
+            "".join(i + "\n" for i in joined_ids).encode("utf-8")
+        ).hexdigest(),
+        "counts": {
+            "weak_labels": len(weak),
+            "corpus": len(corpus),
+            "joined": len(items),
+            "refused": {reason: len(ids) for reason, ids in refused.items()},
+            "missing_in_weak": len(set(corpus) - set(weak)),
+        },
+        "refused_ids": refused,
+    }
+
+
+def run(weak_path, corpus_path, out, class_by_queue=False):
+    """Join the two files and write the two outputs; return the header."""
+    out = check_out(out)
+    weak = read_rows(weak_path, "weak labels", WEAK_FIELDS)
+    corpus = read_rows(corpus_path, "corpus", CORPUS_FIELDS)
+    items, refused = join(weak, corpus, class_by_queue)
+    if not items:
+        raise JoinError("no item to write: the items reader refuses an empty file")
+    header = build_header(weak_path, corpus_path, weak, corpus, items, refused)
+    files = {
+        "items.jsonl": "".join(dumps(item) + "\n" for item in items),
+        "join_header.json": json.dumps(header, indent=2, sort_keys=True) + "\n",
+    }
+    out.mkdir(parents=True, exist_ok=True)
+    for name in OUTPUT_FILES:
+        (out / name).write_bytes(files[name].encode("utf-8"))
+    return header
+
+
+def make_parser():
+    """Return the command-line parser."""
+    parser = argparse.ArgumentParser(
+        prog="join_items", description="Join weak labels to the corpus (L115a)."
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    join_parser = commands.add_parser("join", help="write label_batch.py items")
+    join_parser.add_argument("--weak", required=True, help="weak_labels.jsonl")
+    join_parser.add_argument("--corpus", required=True, help="corpus.jsonl")
+    join_parser.add_argument("--out", required=True, help="under handoff/local/")
+    join_parser.add_argument(
+        "--class-by-queue",
+        action="store_true",
+        help="set each item's class to its queue reason",
+    )
+    return parser
+
+
+def main(argv=None):
+    """Run the command; return its exit code."""
+    args = make_parser().parse_args(argv)
+    try:
+        header = run(args.weak, args.corpus, args.out, args.class_by_queue)
+    except JoinError as err:
+        print(f"join_items: {err}", file=sys.stderr)
+        return err.exit_code
+    print(json.dumps(header["counts"], indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

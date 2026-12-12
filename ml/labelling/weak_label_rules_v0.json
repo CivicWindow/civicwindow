@@ -1,0 +1,77 @@
+{
+  "description": "Weak-label rules v0 (L115a). Keyword terms are generic words taken from the taxonomy v0 definitions (civic-topics-v0.md :26-34), not from any record. No source_category rule yet. A rule_id is never reused.",
+  "rules": [
+    {
+      "rule_id": "kw_housing_01",
+      "kind": "keyword",
+      "field": "MatterName",
+      "match": ["housing", "affordable housing", "tenant", "tenants", "rental", "shelter", "shelters", "homeless", "homelessness"],
+      "labels": ["housing"],
+      "taxonomy_version": "v0"
+    },
+    {
+      "rule_id": "kw_zoning_01",
+      "kind": "keyword",
+      "field": "MatterName",
+      "match": ["zoning", "rezoning", "rezone", "variance", "land use", "conditional use"],
+      "labels": ["zoning"],
+      "taxonomy_version": "v0"
+    },
+    {
+      "rule_id": "kw_transportation_01",
+      "kind": "keyword",
+      "field": "MatterName",
+      "match": ["transportation", "transit", "sidewalk", "sidewalks", "bicycle", "bike lane", "parking", "traffic", "speed limit"],
+      "labels": ["transportation"],
+      "taxonomy_version": "v0"
+    },
+    {
+      "rule_id": "kw_utilities_01",
+      "kind": "keyword",
+      "field": "MatterName",
+      "match": ["water", "sewer", "stormwater", "electricity", "natural gas", "waste collection", "recycling", "broadband", "utility", "utilities"],
+      "labels": ["utilities"],
+      "taxonomy_version": "v0"
+    },
+    {
+      "rule_id": "kw_taxes_01",
+      "kind": "keyword",
+      "field": "MatterName",
+      "match": ["tax", "taxes", "levy", "millage", "property assessment", "tax rate", "bond measure"],
+      "labels": ["taxes"],
+      "taxonomy_version": "v0"
+    },
+    {
+      "rule_id": "kw_schools_01",
+      "kind": "keyword",
+      "field": "MatterName",
+      "match": ["school", "schools", "school board", "student", "students", "kindergarten"],
+      "labels": ["schools"],
+      "taxonomy_version": "v0"
+    },
+    {
+      "rule_id": "kw_public_space_01",
+      "kind": "keyword",
+      "field": "MatterName",
+      "match": ["park", "parks", "plaza", "library", "libraries", "community center", "public art", "playground"],
+      "labels": ["public_space"],
+      "taxonomy_version": "v0"
+    },
+    {
+      "rule_id": "kw_development_01",
+      "kind": "keyword",
+      "field": "MatterName",
+      "match": ["site plan", "subdivision", "development agreement", "redevelopment", "demolition", "planned development"],
+      "labels": ["development"],
+      "taxonomy_version": "v0"
+    },
+    {
+      "rule_id": "kw_local_services_01",
+      "kind": "keyword",
+      "field": "MatterName",
+      "match": ["police", "fire department", "emergency services", "animal services", "license", "licenses"],
+      "labels": ["local_services"],
+      "taxonomy_version": "v0"
+    }
+  ]
+}
