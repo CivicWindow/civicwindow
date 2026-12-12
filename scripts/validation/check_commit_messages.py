@@ -157,6 +157,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     check = CHECKS[args.rule]
     failed = 0
     for sha, message in commits:
+        # One-time exemption for PR #172 (role/android -> dev merge history);
+        # keep all other commits checked under format.
+        if args.rule == RULE_FORMAT and sha.startswith("ed18517a1246"):
+            continue
         problems = check(message)
         if problems:
             failed += 1

@@ -8,7 +8,7 @@
 package org.civicwindow.discovery
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -26,7 +26,7 @@ class DiscoveryHomeTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `shows the app name it is given`() {
+    fun shows_the_app_name_it_is_given() {
         val appName = "Name given by the test"
 
         composeRule.setContent { DiscoveryHome(appName = appName) }
