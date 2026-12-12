@@ -253,3 +253,60 @@ def test_no_network(tmp_path, monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", refuse)
     out = run(tmp_path, "offline", rows(FIXTURE))
     assert (out / "selection.csv").exists()
+
+
+# The tests above are unchanged.
+
+
+def select_argv(manifest, out, n=300):
+    """Return the command line for one run."""
+    return ["select", "--manifest", str(manifest), "--n", str(n), "--out", str(out)]
+
+
+# Fails on: a manifest with a UTF-8 BOM refused as "no column id".
+def test_a_manifest_with_a_utf8_bom_is_accepted(tmp_path):
+    """Check that a BOM manifest gives the same selection as one without."""
+    plain = run(tmp_path, "plain", rows(FIXTURE)) / "selection.csv"
+    manifest = tmp_path / "bom_manifest.csv"
+    with open(manifest, "w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["id", "client"])
+        writer.writeheader()
+        writer.writerows(rows(FIXTURE))
+    assert manifest.read_bytes().startswith(b"\xef\xbb\xbfid,client")
+    out = tmp_path / "bom"
+    assert sel.main(select_argv(manifest, out)) == 0
+    assert (out / "selection.csv").read_bytes() == plain.read_bytes()
+
+
+# Fails on: a repeated id picked twice, or a title in the message.
+def test_a_duplicate_id_exits_2_naming_the_id_only(tmp_path, capsys):
+    """Check that a repeated id exits 2, names only the id and writes nothing."""
+    manifest_rows = rows({"a": 3, "b": 3}, title=True)
+    manifest_rows.append(dict(manifest_rows[1], title="synthetic repeated title"))
+    manifest = tmp_path / "dup.csv"
+    write_manifest(manifest, manifest_rows)
+    out = tmp_path / "out"
+    assert sel.main(select_argv(manifest, out, n=2)) == 2
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert err == "select_sample: duplicate id a-1\n"
+    with pytest.raises(sel.DuplicateIdError, match="a-1"):
+        sel.select_sample(manifest_rows, n=2, seed=115)
+
+
+# Fails on: a repeated id across clients let through.
+def test_the_same_id_under_two_clients_is_refused():
+    """Check that an id repeated under another client is refused as well."""
+    manifest_rows = [*rows({"a": 2}), {"id": "a-0", "client": "b"}]
+    with pytest.raises(sel.DuplicateIdError, match="a-0"):
+        sel.select_sample(manifest_rows, n=1, seed=115)
+
+
+# Fails on: a traceback, or more than one line, for a missing manifest.
+def test_a_missing_manifest_exits_1_with_one_line(tmp_path, capsys):
+    """Check that a missing manifest exits 1 with a one-line message."""
+    out = tmp_path / "out"
+    assert sel.main(select_argv(tmp_path / "absent.csv", out)) == 1
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert err == "select_sample: cannot read the manifest (FileNotFoundError)\n"

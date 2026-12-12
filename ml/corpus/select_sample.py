@@ -12,6 +12,10 @@ title or any record text. It runs in four steps:
 (d) take the first ``quota`` ids of each shuffled list, and return the pairs sorted
     by (client, id).
 
+Every sort and tie by client name or id is Python code-point order (``str``
+comparison: upper case before lower case, no locale). An id that appears twice is
+refused before any quota is computed.
+
 ``random.Random(seed).shuffle`` is fixed only within one Python version, so the
 header the command writes records ``sys.version``. The command makes no network
 call.
@@ -31,6 +35,10 @@ RULE = (
     "(quota=(n*c)//total, rem=(n*c)%total), ties by client name; "
     "random.Random(seed) per client"
 )
+
+
+class DuplicateIdError(ValueError):
+    """An id appears more than once in the manifest. The command exits 2."""
 
 
 def quotas(counts, n):
@@ -59,11 +67,17 @@ def select_sample(manifest_rows, n=300, seed=115):
     """Return ``n`` (client, id) pairs chosen reproducibly from the manifest rows.
 
     Each row is a mapping; only its ``id`` and ``client`` keys are read. The result
-    is sorted by (client, id).
+    is sorted by (client, id). Raise ``DuplicateIdError``, naming the id only, if an
+    id appears twice.
     """
     by_client = defaultdict(list)
+    seen = set()
     for row in manifest_rows:
-        by_client[str(row["client"])].append(str(row["id"]))
+        record_id = str(row["id"])
+        if record_id in seen:
+            raise DuplicateIdError(f"duplicate id {record_id}")
+        seen.add(record_id)
+        by_client[str(row["client"])].append(record_id)
     for ids in by_client.values():
         ids.sort()
     quota = quotas({client: len(ids) for client, ids in by_client.items()}, n)
@@ -76,8 +90,11 @@ def select_sample(manifest_rows, n=300, seed=115):
 
 
 def read_manifest(path):
-    """Return the manifest's rows as (id, client) mappings, reading no other column."""
-    with open(path, encoding="utf-8", newline="") as handle:
+    """Return the manifest's rows as (id, client) mappings, reading no other column.
+
+    ``utf-8-sig`` reads a file with or without a UTF-8 byte-order mark.
+    """
+    with open(path, encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         missing = {"id", "client"} - set(reader.fieldnames or [])
         if missing:
@@ -115,7 +132,9 @@ def write_selection(pairs, out_dir, manifest_path, n, seed):
 def main(argv=None):
     """Run ``select --manifest <csv> --n <n> --seed <seed> --out <dir>``.
 
-    Return 0 on success, or 1 with a message on standard error.
+    Return 0 on success; 2 with a one-line message on standard error for a duplicate
+    id; or 1 with a one-line message for any other refused input, including a
+    manifest that cannot be read. Nothing is written unless the return is 0.
     """
     parser = argparse.ArgumentParser(prog="select_sample")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -127,6 +146,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         pairs = select_sample(read_manifest(args.manifest), args.n, args.seed)
+    except DuplicateIdError as error:
+        print(f"select_sample: {error}", file=sys.stderr)
+        return 2
+    except OSError as error:
+        reason = type(error).__name__
+        print(f"select_sample: cannot read the manifest ({reason})", file=sys.stderr)
+        return 1
     except ValueError as error:
         print(f"select_sample: {error}", file=sys.stderr)
         return 1
