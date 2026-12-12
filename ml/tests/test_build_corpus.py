@@ -1,4 +1,4 @@
-"""Tests for ml/corpus/build_corpus.py (T-029, tests 1 to 8).
+"""Tests for ml/corpus/build_corpus.py (L112b, tests 1 to 8).
 
 Synthetic fixtures only: every title here is written for this file, and no
 fixture holds copy data. No test opens a socket.

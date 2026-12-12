@@ -1,7 +1,4 @@
-"""Sample corpus from the PM's records copy, with no live pull (T-029, L112b).
-
-DRAFT by LEAD_EXEC_2 under GO 71745ddc (E-0205) and its amendment 1 (E-0206),
-phase A. It becomes ml/corpus/build_corpus.py only by a later order (phase B).
+"""Sample corpus from a local records copy, with no live pull (L112b).
 
 Command:
   build --copy DIR --sums SHA256SUMS --out DIR
@@ -15,7 +12,7 @@ ordered by client, then MatterId. Before any write, a privacy scan refuses a
 key-like value.
 
 Outputs:
-  corpus.jsonl         the records, with text; it stays under handoff/local/
+  corpus.jsonl         the records, with text; it stays local, never staged
   corpus_manifest.csv  id, client, title_sha256; no text
   corpus_counts.json   counts per client, the null-title count and the total
   corpus_header.json   the input hashes, this file's sha256, the id-list hash
@@ -283,7 +280,7 @@ def build(copy, sums, out):
 def make_parser():
     """Return the command-line parser."""
     parser = argparse.ArgumentParser(
-        prog="build_corpus", description="Sample corpus from a records copy (T-029)."
+        prog="build_corpus", description="Sample corpus from a records copy (L112b)."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     build_parser = commands.add_parser("build", help="build the corpus from a copy")
