@@ -26,7 +26,7 @@ class DiscoveryHomeTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `shows the app name it is given`() {
+    fun shows_the_app_name_it_is_given() {
         val appName = "Name given by the test"
 
         composeRule.setContent { DiscoveryHome(appName = appName) }
