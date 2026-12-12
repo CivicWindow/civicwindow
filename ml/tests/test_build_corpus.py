@@ -1,0 +1,349 @@
+"""Tests for ml/corpus/build_corpus.py (T-029, tests 1 to 8).
+
+Synthetic fixtures only: every title here is written for this file, and no
+fixture holds copy data. No test opens a socket.
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import importlib.util
+import json
+import socket
+import sys
+from pathlib import Path
+
+import pytest
+
+TESTS_DIR = Path(__file__).resolve().parent
+ML_DIR = TESTS_DIR.parent
+SOURCE_FILE = ML_DIR / "corpus" / "build_corpus.py"
+LEGISTAR_FILE = ML_DIR / "sources" / "legistar.py"
+
+
+def _load_module():
+    # ml/ has no package setting for pytest, so the module is loaded from its path.
+    spec = importlib.util.spec_from_file_location(
+        "civicwindow_ml_corpus_build_corpus", SOURCE_FILE
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+build_corpus = _load_module()
+TEXT_FREE_FILES = ("corpus_manifest.csv", "corpus_counts.json", "corpus_header.json")
+
+
+# ---------------------------------------------------------------- fixtures
+
+
+def matter(matter_id, name, title=None, body="Synthetic Body"):
+    """Return a synthetic matter row with the nine fields and one dropped field."""
+    row = dict.fromkeys(build_corpus.MATTER_FIELDS)
+    row.update(
+        MatterId=matter_id,
+        MatterName=name,
+        MatterTitle=title,
+        MatterBodyName=body,
+        MatterNotes="Synthetic note that is never kept",
+    )
+    return row
+
+
+def sha256(path):
+    """Return the sha256 hex digest of the file at `path`."""
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def make_copy(root, clients, name="copy_synthetic"):
+    """Write a synthetic copy: <client>/matters.jsonl, run_report.json, sums."""
+    copy = root / name
+    lines = []
+    for client, rows in sorted(clients.items()):
+        (copy / client).mkdir(parents=True)
+        path = copy / client / "matters.jsonl"
+        text = "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows)
+        path.write_bytes(text.encode("utf-8"))
+        lines.append(f"{sha256(path)}  {client}/matters.jsonl")
+    report = copy / "run_report.json"
+    report.write_bytes(b'{"synthetic": true}\n')
+    lines.append(f"{sha256(report)}  run_report.json")
+    sums = copy / "SHA256SUMS.txt"
+    sums.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+    return copy, sums
+
+
+COPY_ROWS = {
+    "synthalpha": [
+        matter(12, "Synthetic name of the first alpha item"),
+        matter(3, None, "Synthetic title used when the name is null"),
+        matter(7, None, None),
+    ],
+    "synthbeta": [
+        matter(5, "Synthetic name of the beta item", "Synthetic beta title, unused"),
+        matter(1, "   ", "Synthetic title used when the name is blank"),
+    ],
+}
+FIXTURE_TEXTS = sorted(
+    {
+        row[key]
+        for rows in COPY_ROWS.values()
+        for row in rows
+        for key in ("MatterName", "MatterTitle", "MatterBodyName", "MatterNotes")
+        if isinstance(row[key], str) and row[key].strip()
+    }
+)
+
+
+@pytest.fixture
+def synthetic_copy(tmp_path):
+    """Return (root, copy, sums) for the synthetic two-client copy."""
+    copy, sums = make_copy(tmp_path, COPY_ROWS)
+    return tmp_path, copy, sums
+
+
+def build_args(copy, sums, out):
+    """Return the command line for one build."""
+    return ["build", "--copy", str(copy), "--sums", str(sums), "--out", str(out)]
+
+
+def read_corpus(out):
+    """Return the rows of corpus.jsonl in `out`."""
+    lines = (out / "corpus.jsonl").read_text("utf-8").splitlines()
+    return [json.loads(line) for line in lines]
+
+
+# Test 1: idempotency.
+
+
+def test_1_two_builds_give_a_byte_identical_corpus(synthetic_copy):
+    """Check that two builds of one copy give byte-identical outputs."""
+    root, copy, sums = synthetic_copy
+    outs = [root / "out1", root / "out2"]
+    for out in outs:
+        assert build_corpus.main(build_args(copy, sums, out)) == 0
+    for name in build_corpus.OUTPUT_FILES:
+        assert (outs[0] / name).read_bytes() == (outs[1] / name).read_bytes()
+    headers = [json.loads((o / "corpus_header.json").read_text("utf-8")) for o in outs]
+    assert headers[0]["corpus_ids_sha256"] == headers[1]["corpus_ids_sha256"]
+
+
+def test_1_order_is_by_client_then_matter_id(synthetic_copy):
+    """Check the order by client, then MatterId, and the header hashes."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 0
+    ids = [row["id"] for row in read_corpus(out)]
+    assert ids == [
+        "synthalpha-3",
+        "synthalpha-7",
+        "synthalpha-12",
+        "synthbeta-1",
+        "synthbeta-5",
+    ]
+    header = json.loads((out / "corpus_header.json").read_text("utf-8"))
+    expected = hashlib.sha256("".join(i + "\n" for i in ids).encode()).hexdigest()
+    assert header["corpus_ids_sha256"] == expected
+    assert header["sums_sha256"] == sha256(sums)
+    assert header["run_report_sha256"] == sha256(copy / "run_report.json")
+    assert header["code_sha256"] == sha256(SOURCE_FILE)
+    assert header["copy_folder"] == "copy_synthetic"
+
+
+def test_1_only_the_nine_fields_are_kept(synthetic_copy):
+    """Check that each row holds the nine fields plus id, client and title."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 0
+    for row in read_corpus(out):
+        assert set(row) == {*build_corpus.MATTER_FIELDS, "id", "client", "title"}
+
+
+def matter_fields_in(source):
+    """Yield each literal value assigned to MATTER_FIELDS in `source`."""
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.AnnAssign):
+            targets = [node.target]
+        elif isinstance(node, ast.Assign):
+            targets = node.targets
+        else:
+            continue
+        if any(isinstance(t, ast.Name) and t.id == "MATTER_FIELDS" for t in targets):
+            yield ast.literal_eval(node.value)
+
+
+@pytest.mark.skipif(not LEGISTAR_FILE.is_file(), reason="ml/sources/legistar.py absent")
+def test_1_the_field_list_equals_legistar_matter_fields():
+    """Check the copied field list against legistar.py MATTER_FIELDS."""
+    # Read by parsing, not import: legistar.py imports the HTTP modules.
+    source = LEGISTAR_FILE.read_text(encoding="utf-8")
+    assert list(matter_fields_in(source)) == [build_corpus.MATTER_FIELDS]
+
+
+# Test 2: the MatterTitle fallback.
+
+
+def test_2_title_falls_back_to_matter_title_and_null_is_kept(synthetic_copy):
+    """Check the MatterTitle fallback and that a null title is kept and counted."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 0
+    titles = {row["id"]: row["title"] for row in read_corpus(out)}
+    assert titles == {
+        "synthalpha-3": "Synthetic title used when the name is null",
+        "synthalpha-7": None,
+        "synthalpha-12": "Synthetic name of the first alpha item",
+        "synthbeta-1": "Synthetic title used when the name is blank",
+        "synthbeta-5": "Synthetic name of the beta item",
+    }
+    counts = json.loads((out / "corpus_counts.json").read_text("utf-8"))
+    assert counts["null_title"] == 1
+    manifest = (out / "corpus_manifest.csv").read_text("utf-8").splitlines()
+    assert manifest[0] == "id,client,title_sha256"
+    assert "synthalpha-7,synthalpha," in manifest
+
+
+# Test 3: per-client counts.
+
+
+def test_3_counts_per_client_and_total(synthetic_copy):
+    """Check the per-client counts and the total."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 0
+    counts = json.loads((out / "corpus_counts.json").read_text("utf-8"))
+    expected = {client: len(rows) for client, rows in COPY_ROWS.items()}
+    assert counts["per_client"] == expected
+    assert counts["total"] == sum(expected.values()) == 5
+
+
+# Test 4: the privacy scan runs before any write.
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "Synthetic note " + "Ab3_" * 12,
+        "Synthetic link with token=fake1234",
+    ],
+    ids=["key-shape", "token-parameter"],
+)
+def test_4_a_key_like_title_is_refused_before_any_write(value, tmp_path, capsys):
+    """Check that a key-like value exits 2, writes nothing and is not echoed."""
+    copy, sums = make_copy(tmp_path, {"synthalpha": [matter(4, value)]})
+    out = tmp_path / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 2
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert "synthalpha-4" in err
+    assert value not in err
+
+
+# Test 5: no network.
+
+
+class NetworkBlockedError(AssertionError):
+    """Raised on any socket connect."""
+
+
+def _refuse(*args, **kwargs):
+    raise NetworkBlockedError("a test tried to connect a socket")
+
+
+def test_5_the_build_never_connects_a_socket(synthetic_copy, monkeypatch):
+    """Check that a build passes with every socket connect refused."""
+    monkeypatch.setattr(socket.socket, "connect", _refuse)
+    root, copy, sums = synthetic_copy
+    assert build_corpus.main(build_args(copy, sums, root / "out")) == 0
+    with socket.socket() as sock, pytest.raises(NetworkBlockedError):
+        sock.connect(("127.0.0.1", 9))
+
+
+# Test 6: a tampered file exits 3 and --out stays empty.
+
+
+def test_6_a_tampered_file_exits_3_and_out_stays_empty(synthetic_copy, capsys):
+    """Check that a hash mismatch exits 3 and leaves the out folder empty."""
+    root, copy, sums = synthetic_copy
+    target = copy / "synthalpha" / "matters.jsonl"
+    target.write_bytes(target.read_bytes().replace(b"first", b"fifth"))
+    out = root / "out"
+    out.mkdir()
+    assert build_corpus.main(build_args(copy, sums, out)) == 3
+    assert list(out.iterdir()) == []
+    assert "synthalpha/matters.jsonl" in capsys.readouterr().err
+
+
+def test_6_a_missing_listed_file_exits_3(synthetic_copy):
+    """Check that a file listed in the sums but absent exits 3."""
+    root, copy, sums = synthetic_copy
+    (copy / "run_report.json").unlink()
+    out = root / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 3
+    assert not out.exists()
+
+
+# Test 7: duplicate ids within a client.
+
+
+def test_7_a_duplicate_id_is_refused_naming_the_id_only(tmp_path, capsys):
+    """Check that a repeated id in one client exits 2, naming the id only."""
+    rows = [
+        matter(9, "Synthetic first item with id nine"),
+        matter(9, "Synthetic second item with id nine"),
+    ]
+    copy, sums = make_copy(tmp_path, {"synthalpha": rows})
+    out = tmp_path / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 2
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert "synthalpha-9" in err
+    assert "Synthetic" not in err
+
+
+def test_7_the_same_matter_id_in_two_clients_is_kept(tmp_path):
+    """Check that one MatterId under two clients gives two distinct ids."""
+    clients = {
+        "synthalpha": [matter(9, "Synthetic alpha item nine")],
+        "synthbeta": [matter(9, "Synthetic beta item nine")],
+    }
+    copy, sums = make_copy(tmp_path, clients)
+    out = tmp_path / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 0
+    assert [r["id"] for r in read_corpus(out)] == ["synthalpha-9", "synthbeta-9"]
+
+
+# Test 8: the text-free outputs hold no fixture title (R-2).
+
+
+def test_8_text_free_outputs_hold_no_fixture_title(synthetic_copy):
+    """Check that the text-free outputs hold no fixture text, in any case."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 0
+    assert len(FIXTURE_TEXTS) >= 6
+    for name in TEXT_FREE_FILES:
+        text = (out / name).read_text("utf-8")
+        for title in FIXTURE_TEXTS:
+            assert title not in text, name
+            assert title.casefold() not in text.casefold(), name
+    corpus = (out / "corpus.jsonl").read_text("utf-8")
+    assert "Synthetic name of the first alpha item" in corpus
+    assert "Synthetic note that is never kept" not in corpus
+    assert sorted(p.name for p in out.iterdir()) == sorted(build_corpus.OUTPUT_FILES)
+
+
+# Other refusals.
+
+
+def test_a_non_empty_out_folder_is_refused(synthetic_copy):
+    """Check that a non-empty out folder exits 2 and is left as it was."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    out.mkdir()
+    (out / "keep.txt").write_bytes(b"x")
+    assert build_corpus.main(build_args(copy, sums, out)) == 2
+    assert [p.name for p in out.iterdir()] == ["keep.txt"]
