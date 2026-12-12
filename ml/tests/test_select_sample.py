@@ -1,4 +1,4 @@
-"""The sample selection of T-030 (L115b), on synthetic manifests only. No record."""
+"""The sample selection of L115b, on synthetic manifests only. No record."""
 
 import csv
 import hashlib
@@ -12,7 +12,7 @@ import pytest
 
 from ml.corpus import select_sample as sel
 
-# The hand-computed fixture of T-030 test 2: 11 clients, 440 rows, n = 300.
+# The hand-computed fixture of L115b test 2: 11 clients, 440 rows, n = 300.
 # alpha (10) and beta (32) both have remainder 360 (3000 % 440, 9600 % 440).
 # The five city clients (13 each) have remainder 380, delta (3) has 20, and gamma
 # (286), kappa (22) and lambda (22) have 0. The remainders sum to 2640 = 6 * 440,

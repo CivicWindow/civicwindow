@@ -1,4 +1,4 @@
-"""Choose a reproducible sample of records from a corpus manifest (T-030, L115b).
+"""Choose a reproducible sample of records from a corpus manifest (L115b).
 
 The selection reads only the ``id`` and ``client`` columns of the manifest, never a
 title or any record text. It runs in four steps:
