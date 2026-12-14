@@ -1,0 +1,31 @@
+# Weak labels (L115a)
+
+**Status:** Taxonomy v0 is "Proposed. Not approved", so every weak label is provisional.
+
+`weak_labels.py` gives each record provisional taxonomy v0 topic labels from the rules in `weak_label_rules_v0.json`. It never uses a model. A reviewer confirms or corrects every label in stage 3.2.
+
+## Procedure
+
+1. **Inputs.** You need three things:
+   - a records copy folder holding `<client>/matters.jsonl` and its `SHA256SUMS.txt`;
+   - the rules file `weak_label_rules_v0.json`;
+   - the taxonomy file `ml/taxonomy/civic-topics-v0.md`.
+2. **Run** `python ml/labelling/weak_labels.py run --copy <copy> --sums <copy>/SHA256SUMS.txt --out <out>`.
+   - `<out>` must be empty or new.
+   - The command checks every file in the sums file first. On a mismatch it exits 3 and writes nothing.
+   - A refused rule, taxonomy, record or out folder exits 2 and names the rule, the line or the id, never the text.
+3. **Outputs.** Three files, holding no record text:
+   - `weak_labels.jsonl`: one line per record with `id` (`<client>-<MatterId>`), `client`, `labels` (sorted ids), `fired` (sorted rule ids) and `queue_reason`.
+   - `review_queue.csv`: `id,client,queue_reason`, one row per record. Every weak label is reviewed (taxonomy :18).
+   - `weak_labels_header.json`: the copy folder name; the sha256 of the sums, rules and taxonomy files; and counts per label, per queue reason and per client.
+4. **Queue reasons.**
+   - `no_rule`: no rule fired.
+   - `category_only`: only source-category rules fired.
+   - `keyword_only`: only keyword rules fired.
+   - `agree`: both kinds fired, and they share at least one label.
+   - `conflict`: both kinds fired, and they share no label.
+   - Keyword rules match whole words, case-folded. A rule on `MatterName` reads `MatterTitle` when `MatterName` is null.
+5. **How it feeds 3.2.** The review joins `weak_labels.jsonl` to the local corpus file `corpus.jsonl` (L112b) on `id`.
+   - The join gives `label_batch.py`'s items reader the fields it requires: `id`, `text` (the corpus title) and `source` (the client).
+   - `label_batch.py` itself is not edited.
+6. **Privacy rule.** Titles and record text stay in `handoff/local/` and are never staged. The three outputs here hold ids, labels, rule ids and counts only. A report quotes counts and sha256s, never a title.
