@@ -1,0 +1,4 @@
+[
+  {"MatterId": 9001, "MatterGuid": "00000000-0000-0000-0000-000000009001", "MatterIntroDate": "2026-01-05T00:00:00", "MatterBodyName": "Synthetic Common Council", "MatterTypeName": "Ordinance", "MatterStatusName": "Introduced", "MatterName": "Synthetic matter A", "MatterTitle": "Synthetic title about street lighting", "MatterLastModifiedUtc": "2026-01-06T10:00:00.000"},
+  {"MatterId": 9002, "MatterGuid": "00000000-0000-0000-0000-000000009002", "MatterIntroDate": "2026-01-04T00:00:00", "MatterBodyName": "Synthetic Finance Committee", "MatterTypeName": "Resolution", "MatterStatusName": "Adopted", "MatterName": null, "MatterTitle": "Synthetic title about a park budget", "MatterLastModifiedUtc": "2026-01-05T09:00:00.000"}
+]
