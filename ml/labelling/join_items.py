@@ -67,16 +67,20 @@ def is_id(value):
 
 
 def read_rows(path, what, fields):
-    """Return {id: row} from a JSONL file; refuse a bad line or duplicate id.
+    """Return ({id: row}, sha256) from one read; refuse a bad line or duplicate id.
 
-    A message names the file, the line and the id only, never a text value.
+    The rows are parsed from the bytes that are hashed. A message names the file,
+    the line and the id only, never a text value.
     """
     try:
-        text = Path(path).read_text(encoding="utf-8")
+        data = Path(path).read_bytes()
     except OSError as err:
         raise JoinError(f"cannot read the {what}: {type(err).__name__}") from None
+    try:
+        text = data.decode("utf-8")
     except UnicodeDecodeError:
         raise JoinError(f"the {what} file is not UTF-8") from None
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     rows = {}
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
@@ -92,7 +96,7 @@ def read_rows(path, what, fields):
         if row["id"] in rows:
             raise JoinError(f"{what}: duplicate id {row['id']}")
         rows[row["id"]] = row
-    return rows
+    return rows, hashlib.sha256(data).hexdigest()
 
 
 def check_out(out):
@@ -132,12 +136,12 @@ def join(weak, corpus, class_by_queue=False):
     return items, refused
 
 
-def build_header(weak_path, corpus_path, weak, corpus, items, refused):
+def build_header(weak_sha256, corpus_sha256, weak, corpus, items, refused):
     """Return the text-free header: hashes, counts and refused ids."""
     joined_ids = [item["id"] for item in items]
     return {
-        "weak_labels_sha256": sha256_file(weak_path),
-        "corpus_sha256": sha256_file(corpus_path),
+        "weak_labels_sha256": weak_sha256,
+        "corpus_sha256": corpus_sha256,
         "code_sha256": sha256_file(__file__),
         "items_ids_sha256": hashlib.sha256(
             "".join(i + "\n" for i in joined_ids).encode("utf-8")
@@ -156,12 +160,12 @@ def build_header(weak_path, corpus_path, weak, corpus, items, refused):
 def run(weak_path, corpus_path, out, class_by_queue=False):
     """Join the two files and write the two outputs; return the header."""
     out = check_out(out)
-    weak = read_rows(weak_path, "weak labels", WEAK_FIELDS)
-    corpus = read_rows(corpus_path, "corpus", CORPUS_FIELDS)
+    weak, weak_sha256 = read_rows(weak_path, "weak labels", WEAK_FIELDS)
+    corpus, corpus_sha256 = read_rows(corpus_path, "corpus", CORPUS_FIELDS)
     items, refused = join(weak, corpus, class_by_queue)
     if not items:
         raise JoinError("no item to write: the items reader refuses an empty file")
-    header = build_header(weak_path, corpus_path, weak, corpus, items, refused)
+    header = build_header(weak_sha256, corpus_sha256, weak, corpus, items, refused)
     files = {
         "items.jsonl": "".join(dumps(item) + "\n" for item in items),
         "join_header.json": json.dumps(header, indent=2, sort_keys=True) + "\n",
