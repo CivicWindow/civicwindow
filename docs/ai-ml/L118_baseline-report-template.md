@@ -1,0 +1,49 @@
+# L118: matcher baseline report
+
+**Status:** TEMPLATE. No figure here has been measured. Fill every `<…>` from the ranking command's output.
+
+## Inputs
+
+| Item | Value |
+|---|---|
+| Command | `<exact command>` |
+| Code commit | `<commit>` |
+| Seed | `<seed>` |
+| Model name, sha256, prompt name | `<model>` |
+| Judgment, second and review file sha256 | `<input_sha256>` |
+| Pairs, near-match pairs, reviewed pairs | `<n>`, `<n>`, `<n>` |
+| Prompt tokens, model limit, texts over the limit (`length_check`), and whether `--allow-truncated` was used | `<n>`, `<n>`, `<n>`, `<yes or no>` |
+| Interest format | `<interest-profile contract version, or "provisional">` |
+
+## Results (mean over interests)
+
+**Headline: strict P@3 = `<v>`** (the command's first printed line, `headline: strict p@3=...`). Strict and lenient P@3 and P@5 are all reported below.
+
+| | P@3 | P@5 |
+|---|---|---|
+| **Strict** (`relevant`), headline | `<v>` | `<v>` |
+| Lenient (`relevant` + `near_match`) | `<v>` | `<v>` |
+
+Per interest: `<table, or the JSON report's path and sha256>`
+
+## Labels
+
+- Primary judge: `<exact model>`; prompt: `<path, sha256>`
+- Second judge (required on the baseline: the model named in the PM ruling PM_RULINGS_AI_L118_judges.md; blind, then compared; it is not a label source): `<exact model or hash>`; prompt sha256 `<same as the primary's>`
+- Agreement: `<value> (n=<overlap pairs>)`; Cohen's kappa: `<value> (n=<overlap pairs>)`, or `undefined (n=<overlap pairs>)` when both judges used one label throughout. No pass or fail rides on either (no bar is set).
+- Judge ids as the report lists them (`judges`): `<primary>`, `<second>`, `<review>`
+- Run parameters, **PROPOSED** until the PM sets them (`run_parameters` in the report): overlap share `<0.2>`, review share `<0.2>`, interests `<15>`, pairs per interest `<12>`, at least `<150>` pairs and `<30>` near-matches
+- Owner review: `<n>` pairs drawn with seed `<seed>`; `<e>` labels changed
+  - Primary judge's error rate against the owner: `<e>` errors in `<n>` reviewed, 95% Wilson interval `<low>` to `<high>` (`owner_review` in the report; not judge against judge)
+- Disagreements (`flags` in the report, primary file order, both labels each; no label changed): `<count>` of `<n>`, `<list or path>`
+
+## Re-run check
+
+`<who re-ran the command, and whether the precision figures were the same>`
+
+## Limits
+
+- The labels are mostly a model's, checked in part by the owner; they are not all made by hand.
+- Each interest ranks only its judged records.
+- The pool leans on the baseline's own top results.
+- `<records' sources and terms>`

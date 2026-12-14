@@ -1,0 +1,76 @@
+{
+  "manifest_version": "v0.1",
+  "models": [
+    {
+      "id": "synthetic-classifier",
+      "task": "classification",
+      "version": "0.0.0-fixture",
+      "runtime": "synthetic-engine",
+      "file_name": "synthetic-classifier.model.bin",
+      "size_bytes": 1000,
+      "sha256": "0101010101010101010101010101010101010101010101010101010101010101",
+      "companions": [],
+      "record": {
+        "source": {
+          "base_model": "synthetic-base",
+          "base_sha256": "0202020202020202020202020202020202020202020202020202020202020202",
+          "license": "synthetic-license",
+          "parent_sha256": "0303030303030303030303030303030303030303030303030303030303030303",
+          "dataset_manifest_sha256": "0404040404040404040404040404040404040404040404040404040404040404",
+          "code_commit": "0505050505050505050505050505050505050505",
+          "lock_sha256": [
+            "0606060606060606060606060606060606060606060606060606060606060606"
+          ]
+        },
+        "inputs": [
+          { "name": "input_ids", "element_type": "int64", "shape": [1, 64] }
+        ],
+        "outputs": [
+          { "name": "logits", "element_type": "float32", "shape": [1, 3] }
+        ],
+        "evaluation": {
+          "report": "docs/ai-ml/synthetic-report.md",
+          "report_sha256": "0707070707070707070707070707070707070707070707070707070707070707"
+        },
+        "rollback": {}
+      }
+    },
+    {
+      "id": "synthetic-matcher",
+      "task": "matching",
+      "version": "0.0.0-fixture",
+      "runtime": "TBS",
+      "file_name": "synthetic-matcher.model.bin",
+      "size_bytes": 2000,
+      "sha256": "0808080808080808080808080808080808080808080808080808080808080808",
+      "companions": [],
+      "record": {
+        "source": {
+          "base_model": "synthetic-matcher-base",
+          "base_sha256": "0909090909090909090909090909090909090909090909090909090909090909",
+          "license": "synthetic-license",
+          "parent_sha256": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "dataset_manifest_sha256": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+          "code_commit": "0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c",
+          "lock_sha256": [
+            "0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"
+          ]
+        },
+        "inputs": [
+          { "name": "input_ids", "element_type": "int64", "shape": [1, 128] }
+        ],
+        "outputs": [
+          { "name": "embedding", "element_type": "float32", "shape": [1, 8] }
+        ],
+        "evaluation": {
+          "report": "docs/ai-ml/synthetic-matcher-report.md",
+          "report_sha256": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"
+        },
+        "rollback": {
+          "previous_version": "0.0.0-previous",
+          "previous_sha256": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+        }
+      }
+    }
+  ]
+}
