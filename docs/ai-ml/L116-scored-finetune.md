@@ -1,0 +1,64 @@
+# L116: the scored first fine-tune on the synthetic set
+
+**Status:** It extends `L116a-training-env.md` and uses the same environment, lock and F-T3 run form. Nothing new is pinned.
+
+## What the run proves
+
+On the synthetic set, the score proves the loop works, not model quality. The texts are built from per-label cue words, so a high F1 is expected. Real-data scoring comes later, on reviewed labels.
+
+ModernBERT-base is the loop's test vehicle, not the model choice.
+
+## Design
+
+```
+synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► tokenizer + model (local, offline)
+   or --data <jsonl>                     │                          │ CPU, fixed seeds, plain torch loop
+                                         └─► eval rows ────────────►│ predict ─► score.score() ─► score.json
+                                                                    └─► checkpoint/, run.log (all under --out)
+```
+
+| file | role |
+|---|---|
+| `ml/training/train.py` | `main(argv)`: `--config`, `--out` and the optional `--data`; config schema; seeds; plain torch loop (AdamW, BCE-with-logits); model identity; outputs |
+| `ml/training/data.py` | `split(rows, seed, eval_size)`, `multi_hot(labels)`, `load_rows(path)` |
+| `ml/training/score.py` | `score(y_true, y_prob, threshold)`: per-topic precision, recall and F1, micro and macro F1, and eval rows; `compare` for the 1e-6 repeat check |
+| `ml/training/config_ft1.toml` | `[model]` with num_labels, `[data]` with eval_size 18, `[train]`, `[score]` |
+| `ml/training/tests/test_train.py` | T-1 to T-8b, T-10 and T-11 |
+| `ml/training/README.md` | the run section |
+
+- **Model source:** `[model].source` resolves against `ml/`, not the working directory.
+- **The out dir must be new and outside the clone.** `score.json` and `run.log` open with mode `x`.
+
+## score.json
+
+| field | AC | holds |
+|---|---|---|
+| `metrics` | 1 | `per_topic` (precision, recall, f1), `micro_f1`, `macro_f1`, `eval_rows` |
+| `repeat_tolerance` | 2 | 1e-6, absolute, per metric value |
+| `seeds` | 2 | seed, threads, deterministic_algorithms, data_seed |
+| `model_identity` | 3 | `id`, `source_files` (sha256 of each file in `[model].source`), `weights_loaded` |
+| `config_sha256`, `data_digest`, `data_source`, `eval_ids`, `train_rows`, `step_losses` | — | the run's inputs |
+| `versions` | — | python, torch, transformers |
+| `elapsed_s`, `checkpoint_bytes` | — | R-4 |
+
+## AC map
+
+| AC | tests | phase C (T-9) |
+|---|---|---|
+| 1: precision, recall and macro F1 per topic on a held-out split | T-2, T-4, T-8 | both metrics blocks |
+| 2: repeat within a stated tolerance | T-5, T-8b | `score.compare` on the two runs, 1e-6 |
+| 3: the model identity is recorded | T-8 | `model_identity` with every source file's sha256 |
+
+## Running it
+
+- **Tests:** the `*` of F-T3 is `pytest -p no:cacheprovider tests/test_train.py tests/test_training_env.py`.
+  - No test reads model weights.
+  - T-6, T-8, T-8b, T-10 and T-11 read the L110 copy's `config.json` and its three tokenizer files (`tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`).
+  - T-8 loads that tokenizer with `local_files_only=True` and wraps it as `train.local_model` does. It hashes those four files, not the weights (`weights_loaded: false`).
+  - If any of the four is missing, those tests skip and name the file. A skip there means the L110 copy is missing; it is not a pass.
+- **T-9 (phase C):** the `*` of F-T3 is `python train.py --config config_ft1.toml --out <new dir>`, run twice into two new dirs.
+  - **Open:** naming that dir needs a fixed-argument run form; the run doesn't start until one exists.
+
+## Not covered
+
+CI coverage, and real-data scoring (later, on reviewed labels).
