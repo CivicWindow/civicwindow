@@ -63,7 +63,7 @@ def test_a_pending_pattern_passes_through_and_builds_no_row(monkeypatch):
     with pytest.raises(pairs.PatternPendingError) as caught:
         build(seen=seen, pattern=None)
     assert type(caught.value) is pairs.PatternPendingError
-    assert str(caught.value) == "the source_link pattern is pending PM confirmation"
+    assert str(caught.value) == "the source_link pattern is not set yet"
     assert seen == set()
 
 

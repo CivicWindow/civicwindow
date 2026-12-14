@@ -33,7 +33,7 @@ def record(n, **changes):
 
 
 def synthetic_pair_id(row):
-    """Return a test-only pair_id from the key; the PM's form is still open."""
+    """Return a test-only pair_id from the key; the real form is still open."""
     return f"{row['interest_id']}:{row['source_id']}"
 
 
@@ -179,7 +179,7 @@ def test_a_pending_pattern_does_not_stop_a_build_that_never_reaches_it(monkeypat
 
 def test_a_built_row_keeps_the_judgments_field_order():
     """Check a built row's fields are judgments.py fields, in its order."""
-    # Confirm judgments.TEXT_FIELDS at the move base (E-0338).
+    # The order comes from judgments.TEXT_FIELDS, read when the test runs.
     rows, _ = build()
     fields = list(rows[0])
     assert [name for name in judgments.TEXT_FIELDS if name in fields] == fields

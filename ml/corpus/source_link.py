@@ -1,10 +1,10 @@
-"""Build a record's source_link from its client, MatterId and MatterGuid (L118 I-6).
+"""Build a record's source_link from its client, MatterId and MatterGuid.
 
-No field in the held matters records holds a link (spec 1e280c8b, section 1a),
-so the link is derived (E-0318). The URL pattern is one constant,
-SOURCE_LINK_PATTERN. It is pending PM confirmation: until it is set,
+No field in the held matters records holds a link, so the link is derived
+from the record's client and ids. The URL pattern is one constant,
+SOURCE_LINK_PATTERN. It is not set yet: until it is set,
 source_link() raises PatternPendingError and no link is written. judgments.py
-refuses a source_link that is not an http(s) link (:81-82), so there is no
+refuses a source_link that is not an http(s) link, so there is no
 non-link placeholder.
 
 Each input is checked against a strict form before it goes into the pattern:
@@ -22,15 +22,15 @@ import re
 import string
 from urllib.parse import quote
 
-# PENDING PM CONFIRMATION (E-0318, E-0323; the PM item on the source_link URL
-# pattern). Set it to the client's public Legistar detail-page pattern, using
-# only the fields {client}, {matter_id} and {matter_guid}. Until then it is
-# None, and no link is built. A PM change touches only this line.
+# Not set yet: the URL pattern for source_link. Set it to the client's public
+# Legistar detail-page pattern, using only the fields {client}, {matter_id}
+# and {matter_guid}. Until then it is None, and no link is built. Setting the
+# pattern changes only this line.
 SOURCE_LINK_PATTERN = None
 
 FIELDS = frozenset({"client", "matter_id", "matter_guid"})
 
-# The 11 client folder names of copy 040830Z. build_corpus uses the folder name
+# The 11 client folder names in the source data. build_corpus uses the folder name
 # as the client.
 KNOWN_CLIENTS = frozenset(
     {
@@ -57,7 +57,7 @@ class SourceLinkError(ValueError):
 
 
 class PatternPendingError(SourceLinkError):
-    """SOURCE_LINK_PATTERN is not yet confirmed by the PM; no link is built."""
+    """SOURCE_LINK_PATTERN is not set yet; no link is built."""
 
 
 def check_pattern(pattern):
@@ -68,7 +68,7 @@ def check_pattern(pattern):
     link is its own.
     """
     if pattern is None:
-        raise PatternPendingError("the source_link pattern is pending PM confirmation")
+        raise PatternPendingError("the source_link pattern is not set yet")
     if not isinstance(pattern, str) or not pattern.startswith(("https://", "http://")):
         raise SourceLinkError("the source_link pattern must be an http(s) link")
     try:

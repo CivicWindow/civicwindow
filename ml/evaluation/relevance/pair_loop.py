@@ -1,11 +1,11 @@
-"""Build the relevance pairs over interests and records (L118 I-8 skeleton).
+"""Build the relevance pairs over interests and records.
 
 Each candidate pair goes through pairs.pair_row(). A refused row (PairRowError,
 which includes DuplicatePairError) is counted by its reason and skipped.
 A SourceLinkError is not caught: a pending pattern, or any other SourceLinkError,
 stops the build, and nothing is returned or written.
 
-The choices still open on the PM side come in as parameters with no defaults:
+The choices still open come in as parameters with no defaults:
 the pairs per interest, the pair_id form and the output path. The near-match
 minimum and the per-client share are not drafted; the caller gives the records
 in the order to try them.
@@ -29,7 +29,7 @@ def _check_count(value):
 def build_pairs(interests, records, *, pairs_per_interest, pair_id, pattern=None):
     """Return the built rows and a Counter of the refused rows by reason.
 
-    ``interests`` is a sequence of (interest_id, interest_text) pairs (I-7).
+    ``interests`` is a sequence of (interest_id, interest_text) pairs.
     ``records`` is a sequence of corpus rows, tried in the order given.
     ``pairs_per_interest`` caps the rows kept for one interest. ``pair_id(row)``
     returns the row's pair_id, which must be a non-empty string, unique in the
@@ -64,14 +64,14 @@ def build_pairs(interests, records, *, pairs_per_interest, pair_id, pattern=None
 def write_pairs(rows, path):
     """Write ``rows`` to ``path`` as JSON lines, and return the count.
 
-    The caller gives the path (the output path is a PM choice). An existing file
+    The caller gives the path; there is no default. An existing file
     is not overwritten: mode "x" raises FileExistsError. Every line is made and
     encoded before the file is opened, so a row that can't be written as UTF-8
     (a lone surrogate in a title) raises UnicodeEncodeError and no file is made.
     """
     lines = [json.dumps(row, ensure_ascii=False) for row in rows]
     for line in lines:
-        line.encode("utf-8")  # raises here, before the file exists (W-1)
+        line.encode("utf-8")  # raises here, before the file exists
     with open(path, "x", encoding="utf-8", newline="") as out:
         for line in lines:
             print(line, file=out)

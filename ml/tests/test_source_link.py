@@ -110,7 +110,7 @@ def test_accepted_values_pass_through_unchanged():
 
 
 def test_the_pattern_constant_is_pending_or_an_http_link():
-    """Check either state of the constant, so a PM change touches only the constant."""
+    """Check either state of the constant, so setting it changes only the constant."""
     if source_link.SOURCE_LINK_PATTERN is None:
         with pytest.raises(source_link.PatternPendingError):
             source_link.source_link("madison", 1001, GUID)

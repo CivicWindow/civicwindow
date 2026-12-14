@@ -1,16 +1,16 @@
-"""Build one relevance pair row's interest and record fields (L118 I-9).
+"""Build one relevance pair row's interest and record fields.
 
-The record side follows spec 1e280c8b, section 3: municipality is the corpus
+For the record side, municipality is the corpus
 client, source_id the corpus id (<client>-<MatterId>), source_link is derived by
 ml.corpus.source_link, and record_text is the corpus title, verbatim. Each must
 be a non-empty string, as judgments.py checks. interest_id and interest_text
-come from I-7 and are taken as given. pair_id (an I-8 item), label, judge_id,
-prompt_sha256 and near_match_reason are not built here.
+come from the caller and are taken as given. pair_id (set by the pair loop),
+label, judge_id, prompt_sha256 and near_match_reason are not built here.
 
 source_link() is called for every row whose fields pass, and its errors pass through
 unchanged. While the URL pattern is pending, PatternPendingError stops the build, so
 no row ever holds a made-up link. Any other SourceLinkError also stops the build.
-A refused title is a PairRowError; the I-8 loop counts those as excluded.
+A refused title is a PairRowError; the pair loop counts those as excluded.
 A message names a field, never a value.
 """
 
@@ -27,7 +27,7 @@ __all__ = [
     "pair_row",
 ]
 
-# The corpus fields one row reads (build_corpus keeps all five; spec :74, :98).
+# The corpus fields one row reads (build_corpus keeps all five).
 RECORD_FIELDS = ("client", "id", "title", "MatterId", "MatterGuid")
 TEXT_FIELDS = ("client", "id", "title")
 ROW_FIELDS = (
