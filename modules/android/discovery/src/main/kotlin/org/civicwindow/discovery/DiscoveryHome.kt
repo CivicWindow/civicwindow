@@ -22,7 +22,7 @@ import androidx.compose.ui.Modifier
 fun DiscoveryHome(appName: String) {
     Box(
         modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.Center
     ) {
         Text(text = appName)
     }
