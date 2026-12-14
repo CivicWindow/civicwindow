@@ -158,6 +158,8 @@ def tiny_factory(
         num_attention_heads=2,
         num_labels=len(LABELS),
         problem_type="multi_label_classification",
+        id2label=dict(enumerate(LABELS)),
+        label2id={label: i for i, label in enumerate(LABELS)},
         attn_implementation="eager",
         reference_compile=False,
     )
@@ -547,3 +549,108 @@ def test_t11_data_file_runs_the_tiny_path(tiny_config: Path, tmp_path: Path) -> 
     record = _tiny_run(tiny_config, tmp_path / "run", data_path)
     assert record["data_source"] == "file"
     assert record["data_digest"] == synthetic.digest(rows)
+
+
+# T-12 to T-16 (T-031 r3): five more tests on the tiny untrained model.
+
+
+def _tiny(tiny_config: Path) -> tuple[dict[str, Any], Any, Any]:
+    """Load the tiny config and return it with a tiny_factory model and tokenize."""
+    config, _ = train.load_config(tiny_config)
+    model, tokenize, _, _ = tiny_factory(config)
+    return config, model, tokenize
+
+
+def test_t12_logits_shape_and_label_names(tiny_config: Path) -> None:
+    """Check logits of shape (2, 9), the problem type and id2label in order."""
+    config, model, tokenize = _tiny(tiny_config)
+    model.eval()
+    rows = synthetic.generate(config["data"]["seed"], 2)
+    inputs = tokenize([r["text"] for r in rows], config["train"]["max_length"])
+    with torch.no_grad():
+        logits = model(**inputs).logits
+    assert tuple(logits.shape) == (2, len(LABELS)) == (2, 9)
+    assert model.config.problem_type == "multi_label_classification"
+    assert [model.config.id2label[i] for i in range(len(LABELS))] == list(LABELS)
+    assert model.config.label2id == {label: i for i, label in enumerate(LABELS)}
+
+
+def test_t13_one_adamw_step_trains(tiny_config: Path) -> None:
+    """Check one AdamW step on 9 rows gives a finite loss and changes a tensor."""
+    config, model, tokenize = _tiny(tiny_config)
+    before = {k: v.detach().clone() for k, v in model.state_dict().items()}
+    rows = synthetic.generate(config["data"]["seed"], 9)
+    losses = train.train_loop(model, tokenize, rows, config["train"])
+    assert len(losses) == 1
+    assert torch.isfinite(torch.tensor(losses)).all()
+    after = model.state_dict()
+    assert any(not torch.equal(before[k], after[k]) for k in before)
+
+
+def test_t14_predictions_give_a_full_score(tiny_config: Path) -> None:
+    """Check sigmoid outputs in [0, 1], a 0/1 multi-hot at 0.5 and a full score."""
+    config, model, tokenize = _tiny(tiny_config)
+    rows = synthetic.generate(config["data"]["seed"], 9)
+    probs = train.predict(model, tokenize, rows, 9, config["train"]["max_length"])
+    assert len(probs) == 9
+    assert all(len(row) == len(LABELS) for row in probs)
+    assert all(0.0 <= p <= 1.0 for row in probs for p in row)
+    threshold = config["score"]["threshold"]
+    hot = [[1 if p >= threshold else 0 for p in row] for row in probs]
+    assert {value for row in hot for value in row} <= {0, 1}
+    y_true = [data.multi_hot(r["labels"]) for r in rows]
+    result = score.score(y_true, probs, threshold, labels=LABELS)
+    assert score.score(y_true, hot, threshold, labels=LABELS) == result
+    assert set(result["per_topic"]) == set(LABELS)
+    values = [v for topic in result["per_topic"].values() for v in topic.values()]
+    values += [result["micro_f1"], result["macro_f1"]]
+    assert all(0.0 <= v <= 1.0 for v in values)
+    assert result["eval_rows"] == 9
+
+
+def test_t15_a_checkpoint_round_trip_keeps_the_logits(
+    tiny_config: Path, tmp_path: Path
+) -> None:
+    """Check a save and local reload of a tiny_factory model keep its logits.
+
+    The round trip uses a model built directly by tiny_factory, since train.run
+    does not return its model. Both models are in eval() and the reload is eager.
+    weights_loaded is asserted on the score.json of a separate tiny run
+    (train.run with tiny_factory), not on the round trip.
+    """
+    config, model, tokenize = _tiny(tiny_config)
+    model.eval()
+    rows = synthetic.generate(config["data"]["seed"], 2)
+    inputs = tokenize([r["text"] for r in rows], config["train"]["max_length"])
+    with torch.no_grad():
+        first = model(**inputs).logits
+    checkpoint = tmp_path / "checkpoint"
+    model.save_pretrained(checkpoint)
+    reloaded = transformers.ModernBertForSequenceClassification.from_pretrained(
+        checkpoint, local_files_only=True, attn_implementation="eager"
+    )
+    reloaded.eval()
+    with torch.no_grad():
+        second = reloaded(**inputs).logits
+    assert torch.allclose(first, second, rtol=0.0, atol=1e-6)
+    record = _tiny_run(tiny_config, tmp_path / "run")
+    assert record["model_identity"]["weights_loaded"] is False
+
+
+def test_t16_the_seed_decides_the_random_init(tiny_config: Path) -> None:
+    """Check one seed repeats the random init and another seed changes it.
+
+    fix_seeds(seed, 1) runs before each tiny_factory call. This shows that
+    T-8b's match is not trivially true.
+    """
+    config, _ = train.load_config(tiny_config)
+    seed = config["train"]["seed"]
+
+    def init(value: int) -> dict[str, torch.Tensor]:
+        train.fix_seeds(value, 1)
+        model, _, _, _ = tiny_factory(config)
+        return model.state_dict()
+
+    first, again, other = init(seed), init(seed), init(seed + 1)
+    assert all(torch.equal(first[k], again[k]) for k in first)
+    assert any(not torch.equal(first[k], other[k]) for k in first)
