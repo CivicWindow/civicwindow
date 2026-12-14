@@ -1,0 +1,5 @@
+{"contract_version":"v0.1","status":"ok","interest_id":"interest-example-1",
+ "model":{"name":"example-matcher","sha256":"1111111111111111111111111111111111111111111111111111111111111111","companions_sha256":"4444444444444444444444444444444444444444444444444444444444444444"},
+ "matches":[
+  {"record":{"id":"record-2001"},"score":0.7,"rank":1,"threshold":0.5,"uncertain":false},
+  {"record":{"id":"record-2002"},"score":0.2,"rank":2,"threshold":0.5,"uncertain":true}]}

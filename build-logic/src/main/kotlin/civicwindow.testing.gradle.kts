@@ -116,3 +116,10 @@ pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
     dependencies.add("androidTestImplementation", lib("androidx-compose-ui-test-junit4"))
     dependencies.add("debugImplementation", lib("androidx-compose-ui-test-manifest"))
 }
+
+tasks.matching { it.name == "createDebugUnitTestCoverageReport" }.configureEach {
+    val hasUnitTests = layout.projectDirectory.dir("src/test").asFileTree.matching {
+        include("**/*.kt", "**/*.java")
+    }.files.isNotEmpty()
+    onlyIf { hasUnitTests }
+}

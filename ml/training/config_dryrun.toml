@@ -1,0 +1,26 @@
+# L116a dry-run configuration (T-024 Phase D; read by the W3-15b dry run).
+#
+# There is no output directory here: the run takes it as an argument (--out), with no
+# default inside the clone (W3-15b rule (c)). Paths are relative to ml/.
+#
+# The model family is still open (docs/ai-ml/README.md:3). This file names the L110
+# ModernBERT-base source copy only so the environment can be checked offline; it is
+# not a model choice.
+
+[model]
+id = "ModernBERT-base"
+# The read-only local copy of the model files (L110 sources; not in git).
+source = "checkpoints/L110/source/ModernBERT-base"
+class = "ModernBertForSequenceClassification"
+num_labels = 9
+
+[data]
+# The synthetic set only (training/synthetic.py). No real record.
+generator = "training/synthetic.py"
+seed = 1116
+size = 90
+
+[train]
+seed = 1116
+epochs = 1
+batch_size = 8
