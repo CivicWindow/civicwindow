@@ -121,6 +121,8 @@ def read_json(path, what):
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except OSError as err:
         raise WeakLabelError(f"cannot read the {what}: {type(err).__name__}") from None
+    except UnicodeDecodeError:
+        raise WeakLabelError(f"the {what} is not UTF-8") from None
     except json.JSONDecodeError as err:
         raise WeakLabelError(
             f"the {what} is not valid JSON (line {err.lineno})"
@@ -207,6 +209,8 @@ def check_taxonomy(path):
         raise WeakLabelError(
             f"cannot read the taxonomy file: {type(err).__name__}"
         ) from None
+    except UnicodeDecodeError:
+        raise WeakLabelError("the taxonomy file is not UTF-8") from None
     ids = [m.group(1) for m in map(TAXONOMY_ROW.match, text.splitlines()) if m]
     if sorted(ids) != sorted(TAXONOMY_V0_IDS):
         raise WeakLabelError("the taxonomy file does not list exactly the v0 ids")
@@ -271,6 +275,8 @@ def read_sums(sums):
         text = Path(sums).read_text(encoding="utf-8")
     except OSError as err:
         raise SumsError(f"cannot read the sums file: {type(err).__name__}") from None
+    except UnicodeDecodeError:
+        raise SumsError("the sums file is not UTF-8") from None
     listed = {}
     for number, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
@@ -312,6 +318,8 @@ def read_rows(path, where):
         text = Path(path).read_text(encoding="utf-8")
     except OSError as err:
         raise WeakLabelError(f"cannot read {where}: {type(err).__name__}") from None
+    except UnicodeDecodeError:
+        raise WeakLabelError(f"{where} is not UTF-8") from None
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
             continue

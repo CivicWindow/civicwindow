@@ -75,6 +75,8 @@ def read_rows(path, what, fields):
         text = Path(path).read_text(encoding="utf-8")
     except OSError as err:
         raise JoinError(f"cannot read the {what}: {type(err).__name__}") from None
+    except UnicodeDecodeError:
+        raise JoinError(f"the {what} file is not UTF-8") from None
     rows = {}
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
