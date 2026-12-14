@@ -1,4 +1,4 @@
-"""Choose a reproducible sample of records from a corpus manifest (L115b).
+"""Choose a reproducible sample of records from a corpus manifest.
 
 The selection reads only the ``id`` and ``client`` columns of the manifest, never a
 title or any record text. It runs in four steps:
@@ -24,6 +24,7 @@ call.
 import argparse
 import csv
 import hashlib
+import io
 import json
 import os
 import random
@@ -91,16 +92,31 @@ def select_sample(manifest_rows, n=300, seed=115):
 
 
 def read_manifest(path):
-    """Return the manifest's rows as (id, client) mappings, reading no other column.
+    """Return (rows, sha256): the (id, client) rows and the hash of their bytes.
 
-    ``utf-8-sig`` reads a file with or without a UTF-8 byte-order mark.
+    The file is read once; the rows are parsed from the bytes that are hashed.
+    ``utf-8-sig`` reads a file with or without a UTF-8 byte-order mark. A missing or
+    blank id or client, or a line the csv module refuses, raises ValueError naming
+    the line number only.
     """
-    with open(path, encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
+    with open(path, "rb") as handle:
+        data = handle.read()
+    reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""))
+    rows = []
+    try:
         missing = {"id", "client"} - set(reader.fieldnames or [])
         if missing:
             raise ValueError(f"{path}: no column {', '.join(sorted(missing))}")
-        return [{"id": row["id"], "client": row["client"]} for row in reader]
+        for row in reader:
+            pair = {"id": row["id"], "client": row["client"]}
+            if any(value is None or not value.strip() for value in pair.values()):
+                raise ValueError(f"manifest line {reader.line_num}: no id or client")
+            rows.append(pair)
+    except csv.Error:
+        # The inner reader counts the line it is reading; DictReader's copy lags.
+        line = reader.reader.line_num
+        raise ValueError(f"manifest line {line}: not valid CSV") from None
+    return rows, hashlib.sha256(data).hexdigest()
 
 
 def sha256_of(path):
@@ -108,7 +124,7 @@ def sha256_of(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def write_selection(pairs, out_dir, manifest_path, n, seed):
+def write_selection(pairs, out_dir, manifest_sha256, n, seed):
     """Write ``selection.csv`` and ``selection_header.json`` into ``out_dir``.
 
     Both files are written under temporary names and renamed only when both are
@@ -133,7 +149,7 @@ def write_selection(pairs, out_dir, manifest_path, n, seed):
             "seed": seed,
             "rule": RULE,
             "python_version": sys.version,
-            "manifest_sha256": sha256_of(manifest_path),
+            "manifest_sha256": manifest_sha256,
             "selection_sha256": sha256_of(temp_selection),
         }
         text = json.dumps(header, indent=2, sort_keys=True) + "\n"
@@ -172,7 +188,8 @@ def main(argv=None):
     select.add_argument("--out", required=True)
     args = parser.parse_args(argv)
     try:
-        pairs = select_sample(read_manifest(args.manifest), args.n, args.seed)
+        rows, manifest_sha256 = read_manifest(args.manifest)
+        pairs = select_sample(rows, args.n, args.seed)
     except DuplicateIdError as error:
         print(f"select_sample: {error}", file=sys.stderr)
         return 2
@@ -184,7 +201,7 @@ def main(argv=None):
         print(f"select_sample: {error}", file=sys.stderr)
         return 1
     try:
-        write_selection(pairs, args.out, args.manifest, args.n, args.seed)
+        write_selection(pairs, args.out, manifest_sha256, args.n, args.seed)
     except OSError as error:
         reason = type(error).__name__
         print(f"select_sample: cannot write the selection ({reason})", file=sys.stderr)
