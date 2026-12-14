@@ -551,7 +551,7 @@ def test_t11_data_file_runs_the_tiny_path(tiny_config: Path, tmp_path: Path) -> 
     assert record["data_digest"] == synthetic.digest(rows)
 
 
-# T-12 to T-16 (T-031 r3): five more tests on the tiny untrained model.
+# T-12 to T-16: five more tests on the tiny untrained model.
 
 
 def _tiny(tiny_config: Path) -> tuple[dict[str, Any], Any, Any]:
