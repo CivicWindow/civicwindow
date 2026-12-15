@@ -18,6 +18,7 @@ TESTS_DIR = Path(__file__).resolve().parent
 ML_DIR = TESTS_DIR.parent
 MANIFESTS_DIR = ML_DIR / "manifests"
 MODULES = {
+    "ml.labelling.filter_items": ML_DIR / "labelling" / "filter_items.py",
     "ml.labelling.join_items": ML_DIR / "labelling" / "join_items.py",
     "ml.labelling.weak_labels": ML_DIR / "labelling" / "weak_labels.py",
     "ml.labelling.build_rows": ML_DIR / "labelling" / "build_rows.py",
@@ -30,6 +31,7 @@ MODULES = {
 NO_HELP = {"ml.manifests.check_model_manifest"}
 # The modules that write through the shared helper in ml/labelling/_atomic_write.py.
 WRITERS = (
+    "ml.labelling.filter_items",
     "ml.labelling.join_items",
     "ml.labelling.weak_labels",
     "ml.corpus.select_sample",
@@ -39,6 +41,7 @@ PACKAGES = {
     "ml.labelling": ML_DIR / "labelling" / "__init__.py",
     "ml.corpus": ML_DIR / "corpus" / "__init__.py",
     "ml.manifests": MANIFESTS_DIR / "__init__.py",
+    "ml.sources": ML_DIR / "sources" / "__init__.py",
 }
 # The starts of the made-up names these modules had when loaded by path.
 OLD_NAME_PREFIXES = (
@@ -81,8 +84,9 @@ def test_no_test_of_these_modules_loads_by_path():
     """Check that no test of these modules loads a module from its file path."""
     assert loads_by_path("importlib.util.spec_from_file_location('m', 'm.py')")
     assert loads_by_path("spec_from_file_location('m', 'm.py')")
-    # test_model_manifest.py is not named after its module, so its stem is added.
-    stems = {path.stem for path in MODULES.values()} | {"model_manifest"}
+    # These two test files match no stem in MODULES, so their stems are added.
+    added = {"model_manifest", "sources_legistar"}
+    stems = {path.stem for path in MODULES.values()} | added
     tests = [
         path
         for path in sorted(TESTS_DIR.glob("test_*.py"))
@@ -92,11 +96,13 @@ def test_no_test_of_these_modules_loads_by_path():
         "test_build_corpus.py",
         "test_build_rows.py",
         "test_check_labels.py",
+        "test_filter_items.py",
         "test_join_items.py",
         "test_join_items_encoding.py",
         "test_join_items_same_bytes.py",
         "test_join_items_write.py",
         "test_model_manifest.py",
+        "test_sources_legistar.py",
         "test_weak_labels.py",
         "test_weak_labels_encoding.py",
         "test_weak_labels_same_bytes.py",
@@ -115,7 +121,7 @@ def test_one_module_object_per_module():
 
 
 def test_the_writers_share_one_atomic_write():
-    """Check that the three modules that write hold one copy of the write helper."""
+    """Check that the four modules that write hold one copy of the write helper."""
     path = ML_DIR / "labelling" / "_atomic_write.py"
     helper = importlib.import_module("ml.labelling._atomic_write")
     assert Path(helper.__file__).resolve() == path.resolve()

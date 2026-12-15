@@ -262,7 +262,11 @@ def render_outputs(copy, sums, records):
 def build(copy, sums, out):
     """Build the corpus from the copy and write the four outputs to `out`."""
     out = Path(out)
-    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+    try:
+        in_use = out.exists() and (not out.is_dir() or any(out.iterdir()))
+    except OSError as err:
+        raise CorpusError(f"cannot read the out folder: {type(err).__name__}") from None
+    if in_use:
         raise CorpusError("the out folder must be empty or absent")
     verify_copy(copy, sums)
     records = read_records(copy)

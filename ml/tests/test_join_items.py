@@ -446,6 +446,25 @@ def test_a_non_empty_out_folder_is_refused(inputs):
     assert [p.name for p in out.iterdir()] == ["keep.txt"]
 
 
+# Fails before the change: the PermissionError is not caught.
+def test_an_out_folder_that_cannot_be_listed_is_refused(inputs, monkeypatch, capsys):
+    """Check that an out folder the system will not list exits 2 with one line."""
+    root, weak, corpus = inputs
+    out = local_out(root)
+    out.mkdir(parents=True)
+
+    def refuse(self):
+        """Refuse to list a folder, as the system does without read access."""
+        raise PermissionError(f"synthetic: no access to {self}")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "iterdir", refuse)
+        assert run_join(weak, corpus, out) == 2
+    err = capsys.readouterr().err
+    assert err == "join_items: cannot read the out folder: PermissionError\n"
+    assert list(out.iterdir()) == []
+
+
 # No network module.
 
 

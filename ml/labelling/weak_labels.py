@@ -465,7 +465,13 @@ def write_outputs(out, files):
 def run(copy, sums, out, rules_path=DEFAULT_RULES, taxonomy_path=DEFAULT_TAXONOMY):
     """Label every record of the copy and write the three outputs to `out`."""
     out = Path(out)
-    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+    try:
+        in_use = out.exists() and (not out.is_dir() or any(out.iterdir()))
+    except OSError as err:
+        raise WeakLabelError(
+            f"cannot read the out folder: {type(err).__name__}"
+        ) from None
+    if in_use:
         raise WeakLabelError("the out folder must be empty or absent")
     rules, rules_sha256 = read_rules(rules_path)
     taxonomy_sha256 = check_taxonomy(taxonomy_path)
