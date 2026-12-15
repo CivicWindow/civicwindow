@@ -69,3 +69,4 @@ Rule 6: pull-request review now; the branch rules once they are turned on when t
 - Gradle documentation on version catalogs, convention plugins, dependency locking and dependency verification.
 - [Release process](../operations/RELEASE_PROCESS.md), [ticket workflow](../operations/TICKET_WORKFLOW.md), [branching policy](../../governance/BRANCHING_POLICY.md).
 - Related: [ADR-0001](0001-application-stack.md), [ADR-0002](0002-build-toolchain.md), [ADR-0006](0006-kotlin-android-style.md).
+- Note, 2026-12-15: the context above gives the state on the record's date. The wrapper scripts, the wrapper jar and `gradle/verification-metadata.xml` have since been checked in (commit `af56f8e`, #56). No dependency lock file is in the repository yet. The decision is unchanged.

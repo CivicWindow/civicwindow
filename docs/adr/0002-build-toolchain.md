@@ -78,3 +78,4 @@ The wrapper properties and the toolchain declaration in the build files fix the 
 
 - Gradle, Android Gradle Plugin and Kotlin Gradle plugin release notes.
 - Related: [ADR-0001](0001-application-stack.md), [ADR-0007](0007-module-and-build-structure.md).
+- Note, 2026-12-15: lines in this record that say the wrapper script is still to be made give the state on the record's date. `gradlew`, `gradlew.bat` and `gradle/wrapper/gradle-wrapper.jar` have since been checked in (commit `af56f8e`, #56). The decision is unchanged.

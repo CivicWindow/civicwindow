@@ -106,7 +106,7 @@ Record also the operating system version and any tool or artifact that is unavai
 
 ## First run: the Gradle wrapper
 
-The wrapper scripts and the wrapper jar are made by a tool, checked in and never written by hand. The repository does not have them until someone runs the first-run command once, from the repository root, with a Gradle installed on that machine. Afterwards everyone uses `gradlew` and `gradlew.bat`, and the installed Gradle is no longer needed. If `gradlew` is not in the repository when you start, run the first-run command yourself: nobody else's action is needed ([Gradle README](../../gradle/README.md)).
+The wrapper scripts and the wrapper jar are made by a tool, checked in and never written by hand. The repository has them: `gradlew`, `gradlew.bat` and `gradle/wrapper/gradle-wrapper.jar`. Everyone uses `gradlew` and `gradlew.bat`, and no installed Gradle is needed.
 
 | Tool | Exact version | Official source | Why the project needs it | Check and what it prints | Roles |
 |---|---|---|---|---|---|
