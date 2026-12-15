@@ -1,4 +1,4 @@
-"""Offline tests of the per-state rows (ticket L365), T-1 to T-6a of its plan.
+"""Offline tests of the per-state rows (ticket L365), T-1 to T-6a.
 
 The made-up parts are those of test_validate_openstates.py. A real connection
 fails here too. The one committed input is a list of 50 bill identifiers from

@@ -142,7 +142,7 @@ The sessions are read from `openstates_session_csv_listing.html`. A settled sess
 | Georgia (`georgia`) | "Georgia 2023-2024 Regular Session", 1745 | 2024-12-11 | the latest regular session listed before 2025-2026 (1754) |
 | North Carolina (`north_carolina`) | "North Carolina 2023-2024 Session", 4515 | 2025-01-14 | the latest session listed before 2025-2026 (4524) |
 | Texas (`texas`) | "Texas 88th Legislature (2023)", 5551 | 2023-06-27 | ranked second fallback above; whether that date is well after the session ended is not established |
-| Florida (`florida`) | "Florida 2023 Regular Session", 1542 | 2024-03-07 | the same years as the other four; 2024 and 2025 regular sessions are listed too (1569, 1578) |
+| Florida (`florida`) | "Florida 2023 Regular Session", 1542 | 2024-03-07 | last updated in 2024, the year after the session; the 2024 and 2025 regular sessions (1569, 1578) were each last updated within their own year (2024-08-16, 2025-08-22), and no page read says when a Florida session ended |
 
 Licence per listing entry: the bulk page says "public domain dedication unless otherwise noted". For each of the five entries, an "otherwise noted" text: none seen in the lines read. The Terms of Use above are not per state.
 
