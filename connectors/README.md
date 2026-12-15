@@ -1,10 +1,10 @@
 # Source connector support
 
-**Status:** Three validation scripts with offline tests: `validate_legistar.py`, `validate_openstates.py` (ticket L325) and `validate_agenda_source.py` (ticket L324). The Legistar live run of 2026-12-01 (stamp `20261201T033943Z`) succeeded; an earlier run failed. Its results are in `docs/data/LEGISTAR_SOURCE_TERMS.md`. The agenda script has had no live run. No runtime connector is implemented. A draft civic record schema and its offline checker, `check_civic_record.py`, are here (ticket L327); the schema is not approved until the other two leads review it.
+**Status:** Three validation scripts with offline tests: `validate_legistar.py`, `validate_openstates.py` (ticket L325) and `validate_agenda_source.py` (ticket L324). The Legistar live run of 2026-12-01 (stamp `20261201T033943Z`) succeeded; an earlier run failed. Its results are in `docs/data/LEGISTAR_SOURCE_TERMS.md`. The agenda script ran twice against houstontx.gov on 2026-12-10 (stamps `20261210T030008Z` and `20261210T030049Z`), and both runs succeeded. Its results are in `docs/data/AGENDA_SOURCE_TERMS.md`. No runtime connector is implemented. A draft civic record schema and its offline checker, `check_civic_record.py`, are here (ticket L327); the schema is not approved until the other two leads review it.
 
 A reference model of the Legistar connector's rules, `legistar_connector_model.py`, with synthetic reply shapes and a draft registry entry format, is here too (ticket L328); it is a model, not the connector.
 
-**Also here (ticket L325):** `validate_openstates.py`, a validation script for the Open States API and bulk data, with offline tests. It has not run against the service.
+**Also here (ticket L325):** `validate_openstates.py`, a validation script for the Open States API and bulk data, with offline tests. It ran twice against the Open States API on 2026-12-09 (stamps `20261209T165752Z` and `20261209T170040Z`), and both runs succeeded. Its results are in `docs/data/OPENSTATES_SOURCE_NOTES.md`.
 
 Data/Platform owns source registration, approved fixtures and connector checks here. Runtime modules live in modules/data/. Every external record needs source identity, jurisdiction and evidence provenance.
 
