@@ -1,0 +1,72 @@
+# Reviewed labels
+
+**Status:** Taxonomy v0 is "Proposed. Not approved". The reviewed labels are tied to it by its sha256.
+
+A reviewer reads each selected record beside its weak labels and the [taxonomy v0](../taxonomy/civic-topics-v0.md) definitions, then records the topics that apply and a decision. This page gives the format of the two files that hold the result:
+
+- `labels_300.jsonl`: one row per record.
+- `labels_300_header.json`: the hashes that tie the labels to their inputs.
+
+`check_labels.py` checks the rows. `build_rows.py` reads both files to build training rows.
+
+Neither file holds record text, and neither is committed.
+
+## Rows: `labels_300.jsonl`
+
+Each line is one JSON object with exactly these six keys.
+
+| key | value |
+|---|---|
+| `id` | the record id, as in `selection.csv` |
+| `client` | the client, as in `selection.csv` |
+| `labels` | a list of v0 topic ids with no repeat; empty for `none_fits` |
+| `label_source` | `reviewed` |
+| `decision` | `confirm`, `correct` or `none_fits` |
+| `reason_code` | one code from the list below, or null for `confirm` |
+
+`labels` holds reviewed labels only. Weak labels are kept in their own file.
+
+An invented example:
+
+```json
+{"id": "example-1", "client": "example", "labels": ["housing", "zoning"], "label_source": "reviewed", "decision": "correct", "reason_code": "topic_missed"}
+```
+
+## Decisions
+
+Choose the labels first: every v0 topic that applies, or none. The labels then settle the decision.
+
+| reviewed labels | decision | `reason_code` |
+|---|---|---|
+| none, whatever the weak labels say | `none_fits` | one `none_fits` code |
+| at least one, same set as the weak labels | `confirm` | null |
+| at least one, different from the weak labels | `correct` | one `correct` code |
+
+## Reason codes
+
+A `correct` or `none_fits` row has exactly one code, as a string, from its own decision's list.
+
+| decision | code | meaning |
+|---|---|---|
+| `correct` | `weak_label_wrong` | A weak label doesn't apply and was removed. None was added. |
+| `correct` | `topic_missed` | A topic that applies was missing from the weak labels and was added. None was removed. |
+| `correct` | `wrong_and_missed` | At least one weak label was removed and at least one topic was added. |
+| `none_fits` | `no_v0_topic` | The title makes the subject clear, and no v0 topic covers it. |
+| `none_fits` | `title_unclear` | The title doesn't say enough to choose a topic. |
+
+`check_labels.py` holds the same list. Change both together.
+
+## Header: `labels_300_header.json`
+
+One JSON object with exactly these five keys. Each value is a full sha256, taken by command and not typed.
+
+| key | sha256 of |
+|---|---|
+| `labels_sha256` | `labels_300.jsonl`, once it is final |
+| `selection_sha256` | `selection.csv` |
+| `join_header_sha256` | the join's `join_header.json` |
+| `weak_labels_header_sha256` | the weak labels' `weak_labels_header.json` |
+| `taxonomy_sha256` | `ml/taxonomy/civic-topics-v0.md` |
+
+- `build_rows.py` reads `taxonomy_sha256` and stops if it isn't v0's. The other four are for tracing.
+- If the labels change after the header is written, write the header again.
