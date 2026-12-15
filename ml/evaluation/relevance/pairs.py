@@ -4,7 +4,9 @@ For the record side, municipality is the corpus
 client, source_id the corpus id (<client>-<MatterId>), source_link is derived by
 ml.corpus.source_link, and record_text is the corpus title, verbatim. Each must
 be a non-empty string, as judgments.py checks. interest_id and interest_text
-come from the caller and are taken as given. pair_id (set by the pair loop),
+come from the caller. interest_id is taken as given; interest_text is cleaned with
+the corpus title rule (build_corpus.clean_title) before it is checked, so judges
+read the text that is embedded. pair_id (set by the pair loop),
 label, judge_id, prompt_sha256 and near_match_reason are not built here.
 
 source_link() is called for every row whose fields pass, and its errors pass through
@@ -17,6 +19,7 @@ A message names a field, never a value.
 from __future__ import annotations
 
 from ml.corpus import source_link as links
+from ml.corpus.build_corpus import clean_title
 from ml.corpus.source_link import PatternPendingError, SourceLinkError
 
 __all__ = [
@@ -55,12 +58,15 @@ def _is_text(value):
 def pair_row(interest_id, interest_text, record, seen, pattern=None):
     """Return one row's interest and record fields, and add its key to ``seen``.
 
+    ``interest_text`` is cleaned first, and the row holds the cleaned text.
     ``record`` is one corpus.jsonl row. ``seen`` is a set of the
     (interest_id, municipality, source_id) keys already built: judgments.py
     refuses a second pair of one interest and one record. ``pattern`` goes to
     source_link() unchanged; None means its SOURCE_LINK_PATTERN. A refused row
     leaves ``seen`` as it was.
     """
+    if isinstance(interest_text, str):
+        interest_text = clean_title(interest_text)
     for name, value in (("interest_id", interest_id), ("interest_text", interest_text)):
         if not _is_text(value):
             raise PairRowError(f"{name} is missing")

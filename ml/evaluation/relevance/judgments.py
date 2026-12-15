@@ -15,6 +15,8 @@ import re
 import sys
 from pathlib import Path
 
+from ml.corpus.build_corpus import clean_title
+
 LABELS = ("relevant", "near_match", "irrelevant")
 NEAR_MATCH_REASONS = ("wrong_place", "wrong_time", "wrong_body")
 TEXT_FIELDS = (
@@ -30,6 +32,8 @@ TEXT_FIELDS = (
     "prompt_sha256",
 )
 FIELDS = (*TEXT_FIELDS, "near_match_reason")
+# rank.py embeds these as they stand, so each must already be as clean_title leaves it.
+EMBEDDED_FIELDS = ("interest_text", "record_text")
 # What a second or reviewing judge must have been shown unchanged.
 SHOWN_FIELDS = (
     "interest_id",
@@ -69,6 +73,8 @@ def _line_errors(number: int, pair: object) -> list[str]:
         elif name in pair and not _is_scalar_text(value):
             # A lone surrogate cannot be encoded for the seeded hash.
             errors.append(f"line {number}: {name} text_not_scalar")
+        elif name in EMBEDDED_FIELDS and name in pair and clean_title(value) != value:
+            errors.append(f"line {number}: {name} has whitespace that must be cleaned")
     if errors:
         return errors
     label, reason = pair["label"], pair["near_match_reason"]
