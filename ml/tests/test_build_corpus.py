@@ -7,8 +7,10 @@ fixture holds copy data. No test opens a socket.
 from __future__ import annotations
 
 import ast
+import errno
 import hashlib
 import json
+import os
 import socket
 from pathlib import Path
 
@@ -464,16 +466,93 @@ def test_a_refused_file_call_exits_with_one_line(
     assert not out.exists()
 
 
-# Fails before the change: the PermissionError is not caught.
-def test_a_refused_write_exits_2_with_one_line(synthetic_copy, monkeypatch, capsys):
-    """Check the exit code and the one line when the third output is refused."""
+# The four outputs are written together: all or none.
+WRITE_LINE = "build_corpus: cannot write the outputs: PermissionError\n"
+NO_LINK_LINE = (
+    "build_corpus: cannot write the outputs: "
+    "the out folder's file system cannot make hard links\n"
+)
+
+
+# Fails before the change: the files written before the failure stay in `out`.
+@pytest.mark.parametrize("out_exists", [False, True], ids=["new-out", "existing-out"])
+@pytest.mark.parametrize("failure", ["temp-write", "link"])
+def test_a_failed_write_leaves_no_output(
+    failure, out_exists, synthetic_copy, monkeypatch, capsys
+):
+    """Check exit 2, one line, no file left, and that a rerun gives all four."""
     root, copy, sums = synthetic_copy
     out = root / "out"
-    refuse = refuse_one(Path.write_bytes, "corpus_counts.json")
+    if out_exists:
+        out.mkdir()
+    real_link = os.link
+    linked = []
+
+    def link_then_refuse(src, dst, *args, **kwargs):
+        """Link two outputs, then refuse the third, as a scanner can."""
+        if len(linked) == 2:
+            raise PermissionError(errno.EACCES, "synthetic: no access")
+        real_link(src, dst, *args, **kwargs)
+        linked.append(Path(dst).name)
+
     with monkeypatch.context() as patch:
-        patch.setattr(Path, "write_bytes", refuse)
+        if failure == "temp-write":
+            refuse = refuse_one(Path.write_bytes, ".corpus_counts.json.tmp")
+            patch.setattr(Path, "write_bytes", refuse)
+        else:
+            patch.setattr(os, "link", link_then_refuse)
         assert build_corpus.main(build_args(copy, sums, out)) == 2
-    err = capsys.readouterr().err
-    assert err == "build_corpus: cannot write the outputs: PermissionError\n"
-    left = sorted(p.name for p in out.iterdir())
-    assert left == ["corpus.jsonl", "corpus_manifest.csv"]
+    assert capsys.readouterr().err == WRITE_LINE
+    if failure == "link":
+        # Two outputs had their final names when the third was refused.
+        assert linked == ["corpus.jsonl", "corpus_manifest.csv"]
+    if out_exists:
+        assert list(out.iterdir()) == []
+    else:
+        assert not out.exists()
+    assert build_corpus.main(build_args(copy, sums, out)) == 0
+    assert sorted(p.name for p in out.iterdir()) == sorted(build_corpus.OUTPUT_FILES)
+
+
+def no_fallback(*args, **kwargs):
+    """Fail the test if the write falls back to a call that could overwrite."""
+    raise AssertionError("the write must not fall back to a rename")
+
+
+# Fails before the change: the outputs are written with no hard link.
+def test_a_file_system_without_hard_links_exits_1_and_writes_nothing(
+    synthetic_copy, monkeypatch, capsys
+):
+    """Check exit 1, one line, no file left, and no rename that could overwrite."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    out.mkdir()
+
+    def no_link(*args, **kwargs):
+        """Refuse a hard link, as a FAT32 volume or some network shares do."""
+        raise OSError(errno.EPERM, "synthetic: no hard links")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "link", no_link)
+        patch.setattr(os, "replace", no_fallback)
+        patch.setattr(os, "rename", no_fallback)
+        assert build_corpus.main(build_args(copy, sums, out)) == 1
+    assert capsys.readouterr().err == NO_LINK_LINE
+    assert list(out.iterdir()) == []
+
+
+def test_a_successful_run_gives_the_same_files_as_a_plain_write(synthetic_copy):
+    """Check the same file names and bytes as when each output was written plainly."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 0
+    files = build_corpus.render_outputs(copy, sums, build_corpus.read_records(copy))
+    plain = root / "plain"
+    plain.mkdir()
+    for name in build_corpus.OUTPUT_FILES:
+        (plain / name).write_bytes(files[name].encode("utf-8"))
+    # Hidden files count: a temporary name left behind would show here.
+    made = sorted(p.name for p in out.iterdir())
+    assert made == sorted(p.name for p in plain.iterdir())
+    for name in build_corpus.OUTPUT_FILES:
+        assert (out / name).read_bytes() == (plain / name).read_bytes()

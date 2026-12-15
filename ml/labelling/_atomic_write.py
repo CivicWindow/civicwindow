@@ -1,12 +1,12 @@
 """Write a set of output files into one folder: all or none, never overwriting.
 
 Used by filter_items.py, join_items.py and weak_labels.py (ml/labelling) and by
-select_sample.py (ml/corpus). Each file is written to an exclusive temporary
-name in the same folder, then given its final name with os.link, which refuses
-a name that exists. On any failure the files this call made are removed, and
-the folder too if this call created it. A file system that cannot make hard
-links is refused with LinkUnsupportedError: there is no fallback that could
-overwrite. The module makes no network call.
+select_sample.py and build_corpus.py (ml/corpus). Each file is written to an
+exclusive temporary name in the same folder, then given its final name with
+os.link, which refuses a name that exists. On any failure the files this call
+made are removed, and the folder too if this call created it. A file system
+that cannot make hard links is refused with LinkUnsupportedError: there is no
+fallback that could overwrite. The module makes no network call.
 """
 
 from __future__ import annotations

@@ -13,4 +13,5 @@
   - `corpus_manifest.csv`: `id,client,title_sha256`.
   - `corpus_counts.json`: counts per client, the null-title count and the total.
   - `corpus_header.json`: the copy folder name; the sha256 of the sums file, `run_report.json` and `build_corpus.py`; and the sha256 of the id list.
+- **Writing:** the four outputs are written together through `ml/labelling/_atomic_write.py`, all or none. A failed write leaves none of them behind, and `<out>` is removed if the command made it. The file system of `<out>` must support hard links; without them the command exits 1 and writes nothing. If a failed write cannot remove a file it made, the next run into that folder is refused: delete that file by hand.
 - Only `corpus.jsonl` holds text. A report may quote the other three files, but never `corpus.jsonl` or any title.

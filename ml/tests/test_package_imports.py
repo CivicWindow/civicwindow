@@ -35,6 +35,7 @@ WRITERS = (
     "ml.labelling.join_items",
     "ml.labelling.weak_labels",
     "ml.corpus.select_sample",
+    "ml.corpus.build_corpus",
 )
 PACKAGES = {
     "ml": ML_DIR / "__init__.py",
@@ -121,7 +122,7 @@ def test_one_module_object_per_module():
 
 
 def test_the_writers_share_one_atomic_write():
-    """Check that the four modules that write hold one copy of the write helper."""
+    """Check that the five modules that write hold one copy of the write helper."""
     path = ML_DIR / "labelling" / "_atomic_write.py"
     helper = importlib.import_module("ml.labelling._atomic_write")
     assert Path(helper.__file__).resolve() == path.resolve()
