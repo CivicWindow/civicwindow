@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import ast
 import copy
-import importlib.util
 import json
-import sys
 from pathlib import Path
 
 import pytest
+
+from ml.manifests import check_model_manifest as cm
 
 ML_ROOT = Path(__file__).resolve().parents[1]
 MANIFESTS = ML_ROOT / "manifests"
@@ -27,20 +27,6 @@ MISSING_SHA256 = MANIFESTS / "model_manifest_invalid_missing_sha256.json"
 # the valid example holds after W3-10, so the default refusal keeps its own test.
 FIXTURES = ML_ROOT / "tests" / "fixtures" / "model_manifest"
 RUNTIME_TBS = FIXTURES / "model_manifest_invalid_runtime_tbs.json"
-
-
-def _load_checker():
-    spec = importlib.util.spec_from_file_location(
-        "civicwindow_ml_check_model_manifest",
-        CHECKER_FILE,
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-cm = _load_checker()
 P = cm.Problem
 
 

@@ -10,7 +10,6 @@ import ast
 import email.message
 import hashlib
 import http.client
-import importlib.util
 import io
 import json
 import logging
@@ -25,6 +24,8 @@ import urllib.request
 from pathlib import Path
 
 import pytest
+
+from ml.sources import legistar
 
 TESTS_DIR = Path(__file__).resolve().parent
 ML_DIR = TESTS_DIR.parent
@@ -46,21 +47,6 @@ CLIENT_LIST = {
     "miamidade",
     "nyc",
 }
-
-
-def _load_module():
-    # ml/ has no package setting for pytest, so the module is loaded from its path.
-    spec = importlib.util.spec_from_file_location(
-        "civicwindow_ml_sources_legistar",
-        SOURCE_FILE,
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-legistar = _load_module()
 
 
 # AC-5: no network. Every socket open fails the test, and any attempt is also caught
