@@ -15,7 +15,9 @@ class = "ModernBertForSequenceClassification"
 num_labels = 9
 
 [data]
-# The synthetic set only (training/synthetic.py). No real record.
+# train.py with no --data uses the synthetic set (training/synthetic.py), at this size.
+# dry_run.py uses only seed and eval_size from this table. Its rows are real titles
+# with weak labels, read from its run folder (--root), which lies outside the clone.
 generator = "training/synthetic.py"
 seed = 1116
 size = 90
