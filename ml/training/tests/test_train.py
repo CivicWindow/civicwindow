@@ -17,6 +17,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import random
 import socket
 import sys
 import tomllib
@@ -348,9 +349,9 @@ def test_t4_bad_input_raises(y_true: list, y_prob: list, threshold: float) -> No
 
 
 def test_t5_fix_seeds_repeats_draws_and_loader_order() -> None:
-    """Check two seed setups give equal torch.rand draws and DataLoader order."""
+    """Check two seed setups give equal random, torch.rand and loader draws."""
 
-    def draw() -> tuple[list[float], list[int]]:
+    def draw() -> tuple[float, list[float], list[int]]:
         train.fix_seeds(5, 1)
         loader = torch.utils.data.DataLoader(
             list(range(20)),
@@ -358,7 +359,7 @@ def test_t5_fix_seeds_repeats_draws_and_loader_order() -> None:
             shuffle=True,
             generator=train.loader_generator(5),
         )
-        return torch.rand(4).tolist(), next(iter(loader)).tolist()
+        return random.random(), torch.rand(4).tolist(), next(iter(loader)).tolist()
 
     assert draw() == draw()
 
