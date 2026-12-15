@@ -20,11 +20,11 @@ The header also counts corpus ids with no weak label (missing_in_weak).
 
 Stops (exit 2, nothing written): a duplicate id in either file; a client that
 differs between the two files for one id; a bad line; an unknown queue_reason
-under --class-by-queue; no item to write; an out folder that is not empty, or
-not under the project's handoff/local/ (the items hold text; find_local_root says
-which folder that is); an output name that exists before its write; a failed
-write. An out folder whose file system cannot make hard links exits 1, also with
-nothing written.
+under --class-by-queue; no item to write; an out folder that is not empty, that
+cannot be read, or that is not under the project's handoff/local/ (the items hold
+text; find_local_root says which folder that is); an output name that exists
+before its write; a failed write. An out folder whose file system cannot make
+hard links exits 1, also with nothing written.
 
 Outputs:
   items.jsonl       the reader's items, with text; it stays under handoff/local/
@@ -148,11 +148,15 @@ def read_rows(path, what, fields):
 
 
 def check_out(out):
-    """Refuse an out folder that is not empty or not under LOCAL_ROOT."""
+    """Refuse an out folder that is not empty, not readable or not under LOCAL_ROOT."""
     out = Path(out)
     if not out.resolve().is_relative_to(LOCAL_ROOT.resolve()):
         raise JoinError("the out folder must be under handoff/local/")
-    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+    try:
+        in_use = out.exists() and (not out.is_dir() or any(out.iterdir()))
+    except OSError as err:
+        raise JoinError(f"cannot read the out folder: {type(err).__name__}") from None
+    if in_use:
         raise JoinError("the out folder must be empty or absent")
     return out
 
