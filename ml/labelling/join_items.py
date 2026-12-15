@@ -20,7 +20,9 @@ The header also counts corpus ids with no weak label (missing_in_weak).
 
 Stops (exit 2, nothing written): a duplicate id in either file; a client that
 differs between the two files for one id; a bad line; no item to write; an out
-folder that is not empty, or not under handoff/local/ (the items hold text).
+folder that is not empty, or not under handoff/local/ (the items hold text); an
+output name that exists before its write; a failed write. An out folder whose
+file system cannot make hard links exits 1, also with nothing written.
 
 Outputs:
   items.jsonl       the reader's items, with text; it stays under handoff/local/
@@ -31,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -45,6 +48,28 @@ class JoinError(Exception):
     """A refused input. The command exits with `exit_code`."""
 
     exit_code = 2
+
+
+class NoHardLinkError(JoinError):
+    """The out folder's file system cannot make hard links."""
+
+    exit_code = 1
+
+
+def _load_atomic_write():
+    """Load ml/labelling/_atomic_write.py once, from its path, under one name."""
+    name = "civicwindow_ml_labelling_atomic_write"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parents[1] / "labelling" / "_atomic_write.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+atomic_write = _load_atomic_write()
 
 
 def sha256_file(path):
@@ -157,6 +182,27 @@ def build_header(weak_sha256, corpus_sha256, weak, corpus, items, refused):
     }
 
 
+def write_outputs(out, files):
+    """Write the outputs through ml/labelling/_atomic_write.py: all or none.
+
+    A final name that exists, or appears before its link, is refused, never
+    overwritten. On any failure the files this call made are removed, and the
+    folder too if this call created it. A file system without hard links exits 1.
+    If the cleanup cannot remove a file (a scanner may hold it open), the leftover
+    file (a ``.<name>.tmp`` or a final) makes the command refuse its next run into
+    that folder (the out folder must be empty or absent), and makes a direct call
+    to this function raise a JoinError that names FileExistsError but no path:
+    delete it by hand.
+    """
+    data = {name: files[name].encode("utf-8") for name in OUTPUT_FILES}
+    try:
+        atomic_write.write_all(out, data)
+    except atomic_write.LinkUnsupportedError as err:
+        raise NoHardLinkError(f"cannot write the outputs: {err}") from None
+    except OSError as err:
+        raise JoinError(f"cannot write the outputs: {type(err).__name__}") from None
+
+
 def run(weak_path, corpus_path, out, class_by_queue=False):
     """Join the two files and write the two outputs; return the header."""
     out = check_out(out)
@@ -170,9 +216,7 @@ def run(weak_path, corpus_path, out, class_by_queue=False):
         "items.jsonl": "".join(dumps(item) + "\n" for item in items),
         "join_header.json": json.dumps(header, indent=2, sort_keys=True) + "\n",
     }
-    out.mkdir(parents=True, exist_ok=True)
-    for name in OUTPUT_FILES:
-        (out / name).write_bytes(files[name].encode("utf-8"))
+    write_outputs(out, files)
     return header
 
 

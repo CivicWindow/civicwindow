@@ -1,8 +1,8 @@
 """Tests that join_items.py refuses non-UTF-8 input cleanly, on synthetic data.
 
 A non-UTF-8 input exits 2 with one line naming the file kind only. A failed write
-is pinned as a strict xfail until the write is caught. Every title here is
-written for this file. No test connects a socket.
+exits 2 with one line and leaves no item. Every title here is written for this
+file. No test connects a socket.
 
 An autouse fixture points join_items.LOCAL_ROOT at each test's own handoff/local/,
 so these tests give the same results whether or not join_items checks that its
@@ -129,11 +129,6 @@ def test_the_utf8_control_joins(tmp_path):
 
 
 # Fails before the change: a failed write not caught, or items.jsonl left headerless.
-@pytest.mark.xfail(
-    strict=True,
-    raises=OSError,
-    reason="the output write is not caught yet",
-)
 def test_a_failed_write_exits_2_and_leaves_no_items(tmp_path, monkeypatch, capsys):
     """Check that a failure on the second output write exits 2, leaving no item."""
     weak, corpus = make_inputs(tmp_path)

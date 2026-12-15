@@ -1,9 +1,9 @@
 """Tests that weak_labels.py refuses non-UTF-8 input cleanly, on synthetic data.
 
 Each of the four readers (rules, taxonomy, sums, matters) gets a non-UTF-8 input
-and must exit with one line: 2, or 3 for the sums file. A failed write is pinned
-as a strict xfail until the write is caught. Every text here is written for this
-file. No test connects a socket.
+and must exit with one line: 2, or 3 for the sums file. A failed write exits 2
+with one line and leaves no output. Every text here is written for this file. No
+test connects a socket.
 """
 
 from __future__ import annotations
@@ -150,11 +150,6 @@ def test_the_utf8_control_runs(tmp_path):
 
 
 # Fails before the change: a failed write not caught, or outputs left behind.
-@pytest.mark.xfail(
-    strict=True,
-    raises=OSError,
-    reason="the output write is not caught yet",
-)
 def test_a_failed_write_exits_2_and_leaves_no_output(tmp_path, monkeypatch, capsys):
     """Check that a failure on the second output write exits 2, leaving nothing."""
     copy, sums, rules, taxonomy = make_inputs(tmp_path)
