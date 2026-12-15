@@ -1,25 +1,33 @@
 # Enforcement: ml/training/tests/test_train.py tests this file (T-1, T-5 to T-8b,
-# T-10, T-11) under form F-T3; Ruff checks it in the python-checks job of CI. T-9,
-# the real fine-tune, is a phase C run, not a test.
-"""L116 scored first fine-tune on the synthetic set.
+# T-10 to T-28); Ruff checks it in the python-checks job of CI.
+# T-9, the real fine-tune, is a separate run, not a test. A CUDA device mismatch is
+# shown only by the GPU smoke run, not by a CPU test.
+"""Scored first fine-tune on the synthetic set.
 
     python train.py --config config_ft1.toml --out <new dir outside the clone>
     python train.py --config config_ft1.toml --out <dir> --data <rows.jsonl>
 
-A plain torch loop: no Trainer and no accelerate, so the L116a lock is unchanged.
-The model loads from the local copy in ``[model].source`` with
+A plain torch loop: no Trainer and no accelerate, so the locked training environment
+is unchanged. The model loads from the local copy in ``[model].source`` with
 ``local_files_only=True``; nothing is downloaded. Every write goes under ``--out``,
 which must not exist yet and must lie outside the clone.
 
+``[train].device`` is ``"auto"``, ``"cpu"`` or ``"cuda"``. It is resolved once, at
+the start of the run, and the resolved device is passed down to every tensor site.
+``"cuda"`` with no CUDA available is refused (exit 2); there is never a silent CPU
+fallback. The first line the run prints names the resolved device.
+
 Outputs under ``--out``: ``score.json`` (metrics, seeds, config sha256, data digest,
 eval ids, model identity, versions, elapsed time, checkpoint size, repeat
-tolerance), ``checkpoint/`` and ``run.log``. On the synthetic set the score proves
-the loop works, not model quality.
+tolerance), ``resources.json`` (device, precision, torch version, row counts, peak
+VRAM; no id and no text), ``checkpoint/`` and ``run.log``. On the synthetic set the
+score proves the loop works, not model quality.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import importlib.util
 import json
@@ -39,8 +47,11 @@ from torch.utils.data import DataLoader
 TRAINING_DIR = Path(__file__).resolve().parent
 ML_DIR = TRAINING_DIR.parent
 REPO_ROOT = ML_DIR.parent
-# AC 2: two same-seed runs must match within this, per metric value.
+# Two same-seed runs must match within this, per metric value.
 REPEAT_TOLERANCE = 1e-6
+# The values [train].device may take.
+DEVICES = ("auto", "cpu", "cuda")
+CPU = torch.device("cpu")
 
 
 def _load_sibling(name: str) -> ModuleType:
@@ -58,7 +69,7 @@ score = _load_sibling("score")
 synthetic = data.synthetic
 LABEL_IDS = data.LABEL_IDS
 
-# P-7: every key the run reads, with its type. A missing key or wrong type is refused.
+# Every key the run reads, with its type. A missing key or wrong type is refused.
 SCHEMA: dict[str, dict[str, type]] = {
     "model": {"id": str, "source": str, "class": str, "num_labels": int},
     "data": {"seed": int, "size": int, "eval_size": int},
@@ -69,13 +80,15 @@ SCHEMA: dict[str, dict[str, type]] = {
         "lr": float,
         "max_length": int,
         "threads": int,
+        "device": str,
+        "fp16": bool,
     },
     "score": {"threshold": float},
 }
 
 Tokenize = Callable[[list[str], int], dict[str, torch.Tensor]]
 # A factory returns the model, a tokenize function, the tokenizer to save (or
-# None) and the model identity block (AC 3).
+# None) and the model identity block.
 ModelFactory = Callable[
     [dict[str, Any]], tuple[torch.nn.Module, Tokenize, Any, dict[str, Any]]
 ]
@@ -83,6 +96,13 @@ ModelFactory = Callable[
 
 class ConfigError(ValueError):
     """The config file lacks a key, has a wrong type or a wrong value."""
+
+
+def _wrong_type(value: object, kind: type) -> bool:
+    """Return True if ``value`` is not of ``kind``; a bool passes only for bool."""
+    if kind is not bool and isinstance(value, bool):
+        return True
+    return not isinstance(value, kind)
 
 
 def load_config(path: Path) -> tuple[dict[str, Any], str]:
@@ -97,12 +117,30 @@ def load_config(path: Path) -> tuple[dict[str, Any], str]:
         for key, kind in keys.items():
             if key not in table:
                 raise ConfigError(f"missing key {section}.{key}")
-            value = table[key]
-            if isinstance(value, bool) or not isinstance(value, kind):
+            if _wrong_type(table[key], kind):
                 raise ConfigError(f"{section}.{key} must be {kind.__name__}")
     if config["model"]["num_labels"] != len(LABEL_IDS):
         raise ConfigError(f"model.num_labels must be {len(LABEL_IDS)}")
+    if config["train"]["device"] not in DEVICES:
+        raise ConfigError(f"train.device must be one of {', '.join(DEVICES)}")
     return config, hashlib.sha256(raw).hexdigest()
+
+
+def resolve_device(name: str) -> torch.device:
+    """Return the device for ``[train].device``; refuse cuda when it is missing.
+
+    This is the only place that asks whether CUDA is available. ``"auto"`` picks
+    cuda when it is available and the CPU otherwise. ``"cuda"`` with no CUDA raises
+    ConfigError, which ``main`` turns into exit 2: never a silent CPU fallback.
+    """
+    if name not in DEVICES:
+        raise ConfigError(f"train.device must be one of {', '.join(DEVICES)}")
+    available = torch.cuda.is_available()
+    if name == "cuda" and not available:
+        raise ConfigError("train.device is cuda but CUDA is not available")
+    if name == "cpu" or not available:
+        return torch.device("cpu")
+    return torch.device("cuda")
 
 
 def check_out(out: Path) -> Path:
@@ -118,7 +156,7 @@ def check_out(out: Path) -> Path:
 
 
 def fix_seeds(seed: int, threads: int) -> dict[str, Any]:
-    """Seed random, transformers and torch; force deterministic kernels (P-5)."""
+    """Seed random, transformers and torch; force deterministic kernels."""
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise TypeError("seed must be an int")
     if isinstance(threads, bool) or not isinstance(threads, int) or threads < 1:
@@ -160,14 +198,14 @@ def file_hashes(root: Path, names: Sequence[str] | None = None) -> dict[str, str
 
 
 def model_source(config: dict[str, Any]) -> Path:
-    """Return ``[model].source`` resolved against ml/, not the working dir (N-1)."""
+    """Return ``[model].source`` resolved against ml/, not the working dir."""
     return (ML_DIR / config["model"]["source"]).resolve()
 
 
 def local_model(
     config: dict[str, Any],
 ) -> tuple[torch.nn.Module, Tokenize, Any, dict[str, Any]]:
-    """Load tokenizer and model from the local copy; no download (P-2)."""
+    """Load tokenizer and model from the local copy; no download."""
     source = model_source(config)
     tokenizer = transformers.AutoTokenizer.from_pretrained(
         source, local_files_only=True
@@ -199,9 +237,26 @@ def local_model(
     return model, tokenize, tokenizer, identity
 
 
-def _targets(rows: Sequence[dict[str, Any]]) -> torch.Tensor:
-    """Return the multi-hot float targets of ``rows`` (P-2)."""
-    return torch.tensor([data.multi_hot(r["labels"]) for r in rows])
+def _targets(rows: Sequence[dict[str, Any]], device: torch.device) -> torch.Tensor:
+    """Return the multi-hot float targets of ``rows``, built on ``device``."""
+    return torch.tensor([data.multi_hot(r["labels"]) for r in rows], device=device)
+
+
+def _move_inputs(
+    inputs: dict[str, torch.Tensor], device: torch.device
+) -> dict[str, torch.Tensor]:
+    """Return the tokenized batch with every tensor on ``device``."""
+    return {
+        key: value.to(device) if isinstance(value, torch.Tensor) else value
+        for key, value in inputs.items()
+    }
+
+
+def _autocast(fp16: bool) -> contextlib.AbstractContextManager[Any]:
+    """Return a cuda fp16 autocast when ``fp16`` is set, else a no-op context."""
+    if fp16:
+        return torch.autocast(device_type="cuda", dtype=torch.float16)
+    return contextlib.nullcontext()
 
 
 def train_loop(
@@ -209,14 +264,20 @@ def train_loop(
     tokenize: Tokenize,
     rows: Sequence[dict[str, Any]],
     train_cfg: dict[str, Any],
+    device: torch.device = CPU,
+    fp16: bool = False,
 ) -> list[float]:
-    """Train with AdamW and BCE-with-logits; return each step's loss (P-1, P-2).
+    """Train with AdamW and BCE-with-logits; return each step's loss.
 
     The loss is computed here from the logits, so the multi-label objective does
-    not rest on the model class's ``problem_type`` handling (R-7, unread lock).
+    not rest on the model class's ``problem_type`` handling.
+    The inputs and the targets go to ``device``, the device the model is on.
+    ``fp16`` (cuda only; the caller decides) turns on autocast and a GradScaler;
+    when it is off, neither is built and the step is the plain fp32 step.
     """
     loss_fn = torch.nn.BCEWithLogitsLoss()
     optimizer = torch.optim.AdamW(model.parameters(), lr=train_cfg["lr"])
+    scaler = torch.amp.GradScaler("cuda") if fp16 else None
     loader = DataLoader(
         list(range(len(rows))),
         batch_size=train_cfg["batch_size"],
@@ -229,10 +290,17 @@ def train_loop(
         for index_batch in loader:
             batch = [rows[i] for i in index_batch.tolist()]
             inputs = tokenize([r["text"] for r in batch], train_cfg["max_length"])
-            loss = loss_fn(model(**inputs).logits, _targets(batch))
+            inputs = _move_inputs(inputs, device)
+            with _autocast(fp16):
+                loss = loss_fn(model(**inputs).logits, _targets(batch, device))
             optimizer.zero_grad()
-            loss.backward()
-            optimizer.step()
+            if scaler is None:
+                loss.backward()
+                optimizer.step()
+            else:
+                scaler.scale(loss).backward()
+                scaler.step(optimizer)
+                scaler.update()
             losses.append(float(loss.detach()))
     return losses
 
@@ -244,14 +312,23 @@ def predict(
     rows: Sequence[dict[str, Any]],
     batch_size: int,
     max_length: int,
+    device: torch.device = CPU,
+    fp16: bool = False,
 ) -> list[list[float]]:
-    """Return sigmoid probabilities for ``rows`` in input order."""
+    """Return sigmoid probabilities for ``rows`` in input order.
+
+    The inputs go to ``device``; the output comes back to the CPU as float32
+    before ``.tolist()``, so the caller always gets plain Python floats.
+    """
     model.eval()
     probs: list[list[float]] = []
     for start in range(0, len(rows), batch_size):
         batch = rows[start : start + batch_size]
         inputs = tokenize([r["text"] for r in batch], max_length)
-        probs.extend(torch.sigmoid(model(**inputs).logits).tolist())
+        inputs = _move_inputs(inputs, device)
+        with _autocast(fp16):
+            logits = model(**inputs).logits
+        probs.extend(torch.sigmoid(logits.float()).cpu().tolist())
     return probs
 
 
@@ -260,21 +337,44 @@ def _dir_bytes(path: Path) -> int:
     return sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
 
 
+def _peak_vram(device: torch.device) -> int | None:
+    """Return the peak bytes allocated on a cuda device, or None on the CPU."""
+    if device.type != "cuda":
+        return None
+    return int(torch.cuda.max_memory_allocated(device))
+
+
+def _write_json(path: Path, record: dict[str, Any]) -> None:
+    """Write ``record`` to a new file at ``path`` (refusing an existing one)."""
+    with open(path, "x", encoding="ascii") as file:
+        json.dump(record, file, indent=2, sort_keys=True)
+        file.write("\n")
+
+
 def run(
     config_path: Path,
     out: Path,
     data_path: Path | None = None,
     model_factory: ModelFactory = local_model,
 ) -> Path:
-    """Run the fine-tune; write score.json, checkpoint/ and run.log; return score.json.
+    """Run the fine-tune; write score.json, resources.json, checkpoint/ and run.log.
 
-    ``data_path`` (``--data``) replaces the generator. ``model_factory`` is the seam
-    the tests use to pass a tiny randomly initialised model (T-8).
+    Returns the path of score.json. ``data_path`` (``--data``) replaces the
+    generator. ``model_factory`` is the seam the tests use to pass a tiny randomly
+    initialised model (T-8). The device is resolved before any row is read or any
+    model is built, so a cuda refusal leaves nothing behind.
     """
     started = time.monotonic()
     log: list[str] = []
     config, config_sha = load_config(config_path)
     out_dir = check_out(out)
+    requested = config["train"]["device"]
+    device = resolve_device(requested)
+    fp16 = config["train"]["fp16"] and device.type == "cuda"
+    precision = "fp16" if fp16 else "fp32"
+    device_line = f"device: {device.type} (requested {requested}), {precision}"
+    print(device_line, flush=True)
+    log.append(device_line)
     seeds = fix_seeds(config["train"]["seed"], config["train"]["threads"])
     if data_path is None:
         rows = synthetic.generate(config["data"]["seed"], config["data"]["size"])
@@ -286,7 +386,8 @@ def run(
         rows, config["data"]["seed"], config["data"]["eval_size"]
     )
     model, tokenize, tokenizer, identity = model_factory(config)
-    losses = train_loop(model, tokenize, train_rows, config["train"])
+    model.to(device)
+    losses = train_loop(model, tokenize, train_rows, config["train"], device, fp16)
     log.append(f"train: {len(train_rows)} rows, {len(losses)} steps")
     probs = predict(
         model,
@@ -294,6 +395,8 @@ def run(
         eval_rows,
         config["train"]["batch_size"],
         config["train"]["max_length"],
+        device,
+        fp16,
     )
     metrics = score.score(
         [data.multi_hot(r["labels"]) for r in eval_rows],
@@ -328,9 +431,21 @@ def run(
         "elapsed_s": round(time.monotonic() - started, 3),
     }
     score_path = out_dir / "score.json"
-    with open(score_path, "x", encoding="ascii") as file:
-        json.dump(record, file, indent=2, sort_keys=True)
-        file.write("\n")
+    _write_json(score_path, record)
+    # Counts and versions only: no record id, no text and no path.
+    resources = {
+        "device": device.type,
+        "device_requested": requested,
+        "precision": precision,
+        "torch": torch.__version__,
+        "rows": {
+            "read": len(rows),
+            "train": len(train_rows),
+            "eval": len(eval_rows),
+        },
+        "peak_vram_bytes": _peak_vram(device),
+    }
+    _write_json(out_dir / "resources.json", resources)
     with open(out_dir / "run.log", "x", encoding="ascii") as file:
         file.write("\n".join(log) + "\n")
     return score_path
@@ -338,7 +453,7 @@ def run(
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse ``--config`` and ``--out`` (both required) and ``--data``, then run."""
-    parser = argparse.ArgumentParser(description="L116 scored first fine-tune")
+    parser = argparse.ArgumentParser(description="Scored first fine-tune")
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--data", type=Path, default=None)

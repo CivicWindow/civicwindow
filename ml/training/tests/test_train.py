@@ -19,6 +19,7 @@ import json
 import os
 import socket
 import sys
+import tomllib
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import ModuleType
@@ -104,6 +105,8 @@ batch_size = 9
 lr = 1.0e-3
 max_length = 16
 threads = 1
+device = "cpu"
+fp16 = false
 
 [score]
 threshold = 0.5
@@ -654,3 +657,415 @@ def test_t16_the_seed_decides_the_random_init(tiny_config: Path) -> None:
     first, again, other = init(seed), init(seed), init(seed + 1)
     assert all(torch.equal(first[k], again[k]) for k in first)
     assert any(not torch.equal(first[k], other[k]) for k in first)
+
+
+# T-17 to T-28: device placement, fp16, resources.json and the config keys.
+# These run on the CPU. A CPU test can't show a CUDA device mismatch; only the GPU
+# smoke run does. The spies below record the device each site is given and the
+# device of what it makes. They move nothing, and no meta device is used.
+
+
+def _with_device(tiny_config: Path, device: str, fp16: bool = False) -> Path:
+    """Rewrite the tiny config with ``[train].device`` and ``fp16`` set."""
+    text = tiny_config.read_text(encoding="ascii")
+    text = text.replace('device = "cpu"', f'device = "{device}"')
+    text = text.replace("fp16 = false", f"fp16 = {'true' if fp16 else 'false'}")
+    path = tiny_config.with_name(f"tiny_{device}_{int(fp16)}.toml")
+    path.write_text(text, encoding="ascii")
+    return path
+
+
+@pytest.fixture
+def no_cuda(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make torch report that CUDA is not available."""
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+
+
+def _resources(out: Path) -> dict:
+    """Return resources.json from a run dir."""
+    return json.loads((out / "resources.json").read_text(encoding="ascii"))
+
+
+class DeviceSpy:
+    """Record the device argument given to _targets and _move_inputs, and more.
+
+    ``calls`` holds (site, device argument) pairs; ``made`` holds (site, device of
+    each tensor the site returned); ``forward`` holds the device of each tensor
+    passed to the model; ``loss`` holds the devices of the loss's two inputs.
+    """
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Patch _targets, _move_inputs and the loss so each call is recorded."""
+        self.calls: list[tuple[str, torch.device]] = []
+        self.made: list[tuple[str, torch.device]] = []
+        self.forward: list[torch.device] = []
+        self.loss: list[tuple[torch.device, torch.device]] = []
+        targets, move = train._targets, train._move_inputs
+        loss_forward = torch.nn.BCEWithLogitsLoss.forward
+
+        def spy_targets(rows: Any, device: torch.device) -> torch.Tensor:
+            self.calls.append(("targets", device))
+            result = targets(rows, device)
+            self.made.append(("targets", result.device))
+            return result
+
+        def spy_move(inputs: dict, device: torch.device) -> dict:
+            self.calls.append(("move", device))
+            result = move(inputs, device)
+            for value in result.values():
+                if isinstance(value, torch.Tensor):
+                    self.made.append(("move", value.device))
+            return result
+
+        def spy_loss(module: Any, logits: torch.Tensor, target: torch.Tensor) -> Any:
+            self.loss.append((logits.device, target.device))
+            return loss_forward(module, logits, target)
+
+        monkeypatch.setattr(train, "_targets", spy_targets)
+        monkeypatch.setattr(train, "_move_inputs", spy_move)
+        monkeypatch.setattr(torch.nn.BCEWithLogitsLoss, "forward", spy_loss)
+
+    def watch(self, model: torch.nn.Module) -> None:
+        """Record the device of every tensor passed to ``model.forward``."""
+
+        def hook(module: Any, args: tuple, kwargs: dict) -> None:
+            for value in (*args, *kwargs.values()):
+                if isinstance(value, torch.Tensor):
+                    self.forward.append(value.device)
+
+        model.register_forward_pre_hook(hook, with_kwargs=True)
+
+    def devices_given(self, site: str) -> list[torch.device]:
+        """Return the device arguments recorded for ``site``."""
+        return [device for name, device in self.calls if name == site]
+
+
+# T-17: device "cpu".
+
+
+def test_t17_device_cpu_runs_and_records_cpu(tiny_config: Path, tmp_path: Path) -> None:
+    """Check a cpu run completes, records cpu and keeps score.json's fields."""
+    record = _tiny_run(tiny_config, tmp_path / "run")
+    assert set(record) == SCORE_FIELDS
+    resources = _resources(tmp_path / "run")
+    assert (resources["device"], resources["device_requested"]) == ("cpu", "cpu")
+
+
+# T-18: "auto" with no CUDA.
+
+
+def test_t18_device_auto_without_cuda_resolves_to_cpu(
+    tiny_config: Path,
+    tmp_path: Path,
+    no_cuda: None,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Check auto resolves to cpu, is recorded, and is the first printed line."""
+    config = _with_device(tiny_config, "auto")
+    _tiny_run(config, tmp_path / "run")
+    first = capsys.readouterr().out.splitlines()[0]
+    assert first == "device: cpu (requested auto), fp32"
+    resources = _resources(tmp_path / "run")
+    assert (resources["device"], resources["device_requested"]) == ("cpu", "auto")
+    assert first in (tmp_path / "run" / "run.log").read_text(encoding="ascii")
+
+
+# T-19: "auto" and "cuda" when CUDA is reported; the resolver only.
+
+
+def test_t19_device_auto_with_cuda_resolves_to_cuda(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Check the resolver gives cuda for auto and cuda; no tensor, no model."""
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    assert train.resolve_device("auto") == torch.device("cuda")
+    assert train.resolve_device("cuda") == torch.device("cuda")
+    assert train.resolve_device("cpu") == torch.device("cpu")
+
+
+# T-20: "cuda" with no CUDA is refused with exit 2.
+
+
+def test_t20_device_cuda_without_cuda_exits_2(
+    tiny_config: Path,
+    tmp_path: Path,
+    no_cuda: None,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Check ConfigError, exit 2, a refused line, no --out dir and no fallback."""
+    config = _with_device(tiny_config, "cuda")
+    with pytest.raises(train.ConfigError, match="CUDA is not available"):
+        train.resolve_device("cuda")
+    out = tmp_path / "run"
+    assert train.main(["--config", str(config), "--out", str(out)]) == 2
+    captured = capsys.readouterr()
+    assert captured.err.startswith("refused: ")
+    assert "device: cpu" not in captured.out
+    assert not out.exists()
+
+
+# T-20b: an unknown device value is refused at load.
+
+
+def test_t20b_an_unknown_device_value_is_refused(
+    tiny_config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Check a [train].device outside auto, cpu and cuda is refused at load.
+
+    The error is one line naming the key; no model is built and no --out dir made.
+    """
+    config = tiny_config.with_name("gpu.toml")
+    text = tiny_config.read_text(encoding="ascii")
+    config.write_text(text.replace('device = "cpu"', 'device = "gpu"'), "ascii")
+    with pytest.raises(train.ConfigError, match="train.device must be one of") as err:
+        train.load_config(config)
+    assert "\n" not in str(err.value)
+    built: list[object] = []
+
+    def never_build(cfg: dict[str, Any]) -> Any:
+        built.append(cfg)
+        raise AssertionError("a model was built")
+
+    out = tmp_path / "run"
+    with pytest.raises(train.ConfigError, match="train.device"):
+        train.run(config, out, model_factory=never_build)
+    assert not built and not out.exists()
+    assert train.main(["--config", str(config), "--out", str(out)]) == 2
+    assert capsys.readouterr().err.startswith("refused: train.device must be one of")
+    assert not out.exists()
+
+
+# T-21 (_targets, used in the loss): the device argument.
+
+
+def test_t21_targets_take_and_honour_the_device(
+    tiny_config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check _targets builds on the device given, and train_loop passes it."""
+    rows = synthetic.generate(7, 9)
+    device = torch.device("cpu")
+    result = train._targets(rows, device)
+    assert result.device == device
+    assert tuple(result.shape) == (9, len(LABELS))
+    expected = torch.tensor([data.multi_hot(r["labels"]) for r in rows])
+    assert result.dtype == expected.dtype
+    assert torch.equal(result, expected)
+    config, model, tokenize = _tiny(tiny_config)
+    spy = DeviceSpy(monkeypatch)
+    losses = train.train_loop(model, tokenize, rows, config["train"], device)
+    given = spy.devices_given("targets")
+    assert len(given) == len(losses) >= 1
+    assert all(d is device for d in given)
+
+
+# T-22: train inputs, targets and loss share the model's device.
+
+
+def test_t22_train_inputs_and_targets_share_the_model_device(
+    tiny_config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check every forward input and both loss inputs are on the resolved device."""
+    config, model, tokenize = _tiny(tiny_config)
+    device = train.resolve_device(config["train"]["device"])
+    model.to(device)
+    spy = DeviceSpy(monkeypatch)
+    spy.watch(model)
+    rows = synthetic.generate(config["data"]["seed"], 9)
+    train.train_loop(model, tokenize, rows, config["train"], device)
+    assert spy.forward and spy.loss
+    assert all(d.type == device.type for d in spy.forward)
+    assert all(a.type == b.type == device.type for a, b in spy.loss)
+    assert all(p.device.type == device.type for p in model.parameters())
+
+
+# Spy check: the forward pre-hook sees every tensor and
+# leaves the model as it was, so save_pretrained sees the same class.
+
+
+def test_fspy_hook_sees_every_input_and_keeps_the_model_class(
+    tiny_config: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check watch() records each tensor passed to forward and changes no class."""
+    config, model, tokenize = _tiny(tiny_config)
+    kind = type(model)
+    spy = DeviceSpy(monkeypatch)
+    spy.watch(model)
+    rows = synthetic.generate(config["data"]["seed"], 4)
+    inputs = tokenize([r["text"] for r in rows], 16)
+    tensors = [v for v in inputs.values() if isinstance(v, torch.Tensor)]
+    model(**inputs)
+    assert spy.forward == [v.device for v in tensors]
+    assert type(model) is kind
+    model.save_pretrained(tmp_path / "checkpoint")
+    assert any((tmp_path / "checkpoint").iterdir())
+
+
+# T-23: predict inputs and plain floats.
+
+
+def test_t23_predict_inputs_follow_the_device_and_output_is_plain_floats(
+    tiny_config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check the mover gets the device on each batch and predict returns floats."""
+    config, model, tokenize = _tiny(tiny_config)
+    device = torch.device("cpu")
+    spy = DeviceSpy(monkeypatch)
+    spy.watch(model)
+    rows = synthetic.generate(config["data"]["seed"], 9)
+    probs = train.predict(model, tokenize, rows, 4, 16, device)
+    given = spy.devices_given("move")
+    assert len(given) == 3  # batches of 4, 4 and 1
+    assert all(d is device for d in given)
+    assert spy.forward and all(d.type == device.type for d in spy.forward)
+    assert isinstance(probs, list) and len(probs) == 9
+    assert all(type(p) is float for row in probs for p in row)
+
+
+# T-24: the input mover.
+
+
+def test_t24_the_input_mover_takes_and_honours_the_device(
+    tiny_config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check the mover keeps every tensor equal and puts it on the device given.
+
+    Both train_loop and predict call it with the device they are given.
+    """
+    config, model, tokenize = _tiny(tiny_config)
+    rows = synthetic.generate(config["data"]["seed"], 9)
+    inputs = tokenize([r["text"] for r in rows], 16)
+    device = torch.device("cpu")
+    moved = train._move_inputs(inputs, device)
+    assert set(moved) == set(inputs)
+    for key, value in moved.items():
+        assert value.device == device
+        assert torch.equal(value, inputs[key])
+    spy = DeviceSpy(monkeypatch)
+    train.train_loop(model, tokenize, rows, config["train"], device)
+    trained = len(spy.devices_given("move"))
+    train.predict(model, tokenize, rows, 9, 16, device)
+    given = spy.devices_given("move")
+    assert trained >= 1 and len(given) == trained + 1
+    assert all(d is device for d in given)
+
+
+# T-25: fp16 is off on the CPU.
+
+
+def test_t25_fp16_is_off_on_cpu(
+    tiny_config: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check fp16 on the CPU asks for no autocast, builds no scaler, changes nothing."""
+    plain = _tiny_run(tiny_config, tmp_path / "fp32")
+    asked: list[bool] = []
+    autocast = train._autocast
+
+    def spy_autocast(fp16: bool) -> Any:
+        asked.append(fp16)
+        return autocast(fp16)
+
+    def refuse_scaler(*args: object, **kwargs: object) -> Any:
+        raise AssertionError("GradScaler built on the CPU")
+
+    # The spy is on train.py's own helper, not torch.autocast: the model's own
+    # code may open autocast contexts of its own (not read).
+    monkeypatch.setattr(train, "_autocast", spy_autocast)
+    monkeypatch.setattr(torch.amp, "GradScaler", refuse_scaler)
+    config = _with_device(tiny_config, "cpu", fp16=True)
+    record = _tiny_run(config, tmp_path / "fp16")
+    assert asked and not any(asked)
+    assert _resources(tmp_path / "fp16")["precision"] == "fp32"
+    tolerance = train.REPEAT_TOLERANCE
+    assert score.compare(plain["metrics"], record["metrics"], tolerance) == []
+
+
+# T-25b: the _autocast spy sees every train step and every
+# predict batch, so T-25's "no fp16 asked" covers both call sites.
+
+
+def test_t25b_the_autocast_spy_sees_every_call_site(
+    tiny_config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check train_loop and predict each call _autocast once per batch."""
+    config, model, tokenize = _tiny(tiny_config)
+    asked: list[bool] = []
+    autocast = train._autocast
+
+    def spy_autocast(fp16: bool) -> Any:
+        asked.append(fp16)
+        return autocast(fp16)
+
+    monkeypatch.setattr(train, "_autocast", spy_autocast)
+    rows = synthetic.generate(config["data"]["seed"], 9)
+    losses = train.train_loop(model, tokenize, rows, config["train"], train.CPU)
+    assert len(asked) == len(losses) >= 1
+    train.predict(model, tokenize, rows, 4, 16, train.CPU)
+    assert len(asked) == len(losses) + 3  # predict batches of 4, 4 and 1
+    assert not any(asked)
+
+
+# T-26: resources.json.
+
+RESOURCE_FIELDS = {
+    "device",
+    "device_requested",
+    "precision",
+    "torch",
+    "rows",
+    "peak_vram_bytes",
+}
+
+
+def test_t26_resources_json_fields(tiny_config: Path, tmp_path: Path) -> None:
+    """Check resources.json's fields and counts; no id, no eval_ids, no text."""
+    rows = synthetic.generate(7, 18)
+    record = _tiny_run(tiny_config, tmp_path / "run")
+    path = tmp_path / "run" / "resources.json"
+    resources = _resources(tmp_path / "run")
+    assert set(resources) == RESOURCE_FIELDS
+    assert resources["precision"] == "fp32"
+    assert resources["torch"] == record["versions"]["torch"]
+    assert resources["peak_vram_bytes"] is None
+    counts = resources["rows"]
+    assert counts["train"] == record["train_rows"]
+    assert counts["eval"] == len(record["eval_ids"])
+    assert counts["read"] == counts["train"] + counts["eval"] == 18
+    raw = path.read_text(encoding="ascii")
+    assert '"id"' not in raw and "eval_ids" not in raw
+    assert not any(row["id"] in raw for row in rows)
+    assert not any(row["text"] in raw for row in rows)
+
+
+# T-27: the shipped configs carry the device key.
+
+SHIPPED_CONFIGS = (SHIPPED_CONFIG, TRAINING_DIR / "config_dryrun.toml")
+
+
+@pytest.mark.parametrize("path", SHIPPED_CONFIGS, ids=lambda p: p.name)
+def test_t27_shipped_configs_carry_the_device_key(path: Path) -> None:
+    """Check each shipped config loads, with a [train].device value the run accepts."""
+    config, _ = train.load_config(path)
+    assert config["train"]["device"] in train.DEVICES
+    assert isinstance(config["train"]["fp16"], bool)
+    assert "device" in train.SCHEMA["train"] and "fp16" in train.SCHEMA["train"]
+
+
+# T-28: each shipped config's keys match SCHEMA (load_config doesn't check extra keys).
+
+# Keys in the shipped configs that the run does not read; each is named here so
+# a new unread key fails the test.
+UNREAD_KEYS = {("data", "generator")}
+
+
+@pytest.mark.parametrize("path", SHIPPED_CONFIGS, ids=lambda p: p.name)
+def test_t28_config_key_sets_match_schema_exactly(path: Path) -> None:
+    """Check the config has every SCHEMA key, and no other key but UNREAD_KEYS."""
+    train.load_config(path)
+    with open(path, "rb") as file:
+        config = tomllib.load(file)
+    assert set(config) == set(train.SCHEMA)
+    found = {(section, key) for section in config for key in config[section]}
+    schema = train.SCHEMA
+    wanted = {(section, key) for section in schema for key in schema[section]}
+    assert found - wanted == UNREAD_KEYS
+    assert wanted <= found
