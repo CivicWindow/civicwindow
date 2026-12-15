@@ -4,7 +4,7 @@
 
 A reference model of the Legistar connector's rules, `legistar_connector_model.py`, with synthetic reply shapes and a draft registry entry format, is here too (ticket L328); it is a model, not the connector.
 
-**Also here (ticket L325):** `validate_openstates.py`, a validation script for the Open States API and bulk data, with offline tests. It ran twice against the Open States API on 2026-12-09 (stamps `20261209T165752Z` and `20261209T170040Z`), and both runs succeeded. Its results are in `docs/data/OPENSTATES_SOURCE_NOTES.md`.
+**Also here (ticket L325):** `validate_openstates.py`, a validation script for the Open States API and bulk data, with offline tests. Its two recorded runs against the Open States API on 2026-12-09 (stamps `20261209T165752Z` and `20261209T170040Z`) succeeded; two runs of an earlier version that day failed. Its results are in `docs/data/OPENSTATES_SOURCE_NOTES.md`.
 
 Data/Platform owns source registration, approved fixtures and connector checks here. Runtime modules live in modules/data/. Every external record needs source identity, jurisdiction and evidence provenance.
 
