@@ -7,14 +7,17 @@ The command checks every file named in the sums file first. On a mismatch it
 exits 3 and writes nothing. It reads <client>/matters.jsonl for each client and
 keeps the nine matter fields of ml/sources/legistar.py (MATTER_FIELDS, :62-72 at
 commit 760093c7). The title is MatterName, or MatterTitle when MatterName is
-null; a record with neither is kept and counted as null-title. Records are
+missing or blank, with each run of whitespace (TITLE_SPACE_CODES) made one space and
+none left at either end. The nine fields stay as the source has them. A record
+with neither is kept and counted as null-title. Records are
 ordered by client, then MatterId. Before any write, a privacy scan refuses a
 key-like value.
 
 Outputs:
   corpus.jsonl         the records, with text; it stays local, never staged
   corpus_manifest.csv  id, client, title_sha256; no text
-  corpus_counts.json   counts per client, the null-title count and the total
+  corpus_counts.json   counts per client, the null-title count, the count of
+                       titles that the cleaning changed, and the total
   corpus_header.json   the input hashes, this file's sha256, the id-list hash
 
 The four are written through ml/labelling/_atomic_write.py: all or none. A
@@ -70,6 +73,24 @@ TOKEN_PARAM = re.compile(r"token=[^\s<'\"{]")
 # Half of a character pair: a JSON escape such as \ud800 with no partner. UTF-8
 # cannot hold it, so a title with one cannot be hashed.
 HALF_PAIR = re.compile(r"[\ud800-\udfff]")
+# The 29 characters that count as whitespace in a title. The app's titles are to be
+# cleaned with the same list. It is written out because Python's and Kotlin's own
+# whitespace tests differ, so don't replace it with \s, split() or strip().
+TITLE_SPACE_CODES = (
+    *range(0x0009, 0x000E),
+    *range(0x001C, 0x0020),
+    0x0020,
+    0x0085,
+    0x00A0,
+    0x1680,
+    *range(0x2000, 0x200B),
+    0x2028,
+    0x2029,
+    0x202F,
+    0x205F,
+    0x3000,
+)
+TITLE_SPACES = re.compile("[" + "".join(map(chr, TITLE_SPACE_CODES)) + "]+")
 
 
 class CorpusError(Exception):
@@ -128,17 +149,24 @@ def dumps(obj):
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
-def is_null(value):
-    """Return True for a value that holds no text."""
-    return not isinstance(value, str) or not value.strip()
+def clean_title(text):
+    """Return `text` with each TITLE_SPACES run as one space, and none at the ends."""
+    return TITLE_SPACES.sub(" ", text).strip(" ")
+
+
+def source_title(row):
+    """Return the first title field that is not blank, as the source has it, or None."""
+    for key in ("MatterName", "MatterTitle"):
+        value = row.get(key)
+        if isinstance(value, str) and clean_title(value):
+            return value
+    return None
 
 
 def title_of(row):
-    """Return MatterName, or MatterTitle when MatterName is null, or None."""
-    for key in ("MatterName", "MatterTitle"):
-        if not is_null(row.get(key)):
-            return row[key]
-    return None
+    """Return the cleaned MatterName, or MatterTitle when that is blank, or None."""
+    text = source_title(row)
+    return None if text is None else clean_title(text)
 
 
 # -------------------------------------------------------------------- copy
@@ -285,15 +313,18 @@ def render_outputs(copy, sums, records):
     writer.writerow(["id", "client", "title_sha256"])
     per_client = {}
     null_titles = 0
+    titles_changed = 0
     for record in records:
         title = record["title"]
         null_titles += title is None
+        titles_changed += title != source_title(record)
         per_client[record["client"]] = per_client.get(record["client"], 0) + 1
         digest = "" if title is None else sha256_text(title)
         writer.writerow([record["id"], record["client"], digest])
     counts = {
         "per_client": per_client,
         "null_title": null_titles,
+        "titles_changed": titles_changed,
         "total": len(records),
     }
     report = Path(copy) / RUN_REPORT
