@@ -354,3 +354,87 @@ def test_an_out_folder_that_cannot_be_listed_is_refused(
     err = capsys.readouterr().err
     assert err == "build_corpus: cannot read the out folder: PermissionError\n"
     assert list(out.iterdir()) == []
+
+
+def refuse_one(real, name):
+    """Return `real`, changed to refuse the file or folder called `name`."""
+
+    def call(path, *args, **kwargs):
+        """Refuse one path, as the system does without access."""
+        if Path(path).name == name:
+            raise PermissionError(f"synthetic: no access to {path}")
+        return real(path, *args, **kwargs)
+
+    return call
+
+
+# Each refused call: owner, method, refused name, exit code, line.
+REFUSALS = {
+    "listed-file-check": (
+        Path,
+        "is_file",
+        "run_report.json",
+        3,
+        "run_report.json: cannot read (PermissionError)",
+    ),
+    "listed-file-read": (
+        build_corpus,
+        "sha256_file",
+        "matters.jsonl",
+        3,
+        "synthalpha/matters.jsonl: cannot read (PermissionError)",
+    ),
+    "copy-listing": (
+        Path,
+        "glob",
+        "copy_synthetic",
+        2,
+        "cannot list the copy: PermissionError",
+    ),
+    "header-hash": (
+        build_corpus,
+        "sha256_file",
+        "SHA256SUMS.txt",
+        2,
+        "cannot read a file to hash: PermissionError",
+    ),
+    "out-folder-creation": (
+        Path,
+        "mkdir",
+        "out",
+        2,
+        "cannot write the outputs: PermissionError",
+    ),
+}
+
+
+# Fails before the change: the PermissionError is not caught.
+@pytest.mark.parametrize(
+    "owner, method, name, code, line", REFUSALS.values(), ids=list(REFUSALS)
+)
+def test_a_refused_file_call_exits_with_one_line(
+    owner, method, name, code, line, synthetic_copy, monkeypatch, capsys
+):
+    """Check the exit code and the one line, and that nothing is written."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    with monkeypatch.context() as patch:
+        patch.setattr(owner, method, refuse_one(getattr(owner, method), name))
+        assert build_corpus.main(build_args(copy, sums, out)) == code
+    assert capsys.readouterr().err == f"build_corpus: {line}\n"
+    assert not out.exists()
+
+
+# Fails before the change: the PermissionError is not caught.
+def test_a_refused_write_exits_2_with_one_line(synthetic_copy, monkeypatch, capsys):
+    """Check the exit code and the one line when the third output is refused."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    refuse = refuse_one(Path.write_bytes, "corpus_counts.json")
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_bytes", refuse)
+        assert build_corpus.main(build_args(copy, sums, out)) == 2
+    err = capsys.readouterr().err
+    assert err == "build_corpus: cannot write the outputs: PermissionError\n"
+    left = sorted(p.name for p in out.iterdir())
+    assert left == ["corpus.jsonl", "corpus_manifest.csv"]
