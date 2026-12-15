@@ -335,6 +335,32 @@ def test_a_non_empty_out_folder_is_refused(synthetic_copy):
     assert [p.name for p in out.iterdir()] == ["keep.txt"]
 
 
+# Fails before the change: the UnicodeDecodeError is not caught.
+def test_a_sums_file_that_is_not_utf8_exits_3_with_one_line(synthetic_copy, capsys):
+    """Check the exit code and the one line, and that nothing is written."""
+    root, copy, sums = synthetic_copy
+    sums.write_bytes(b"\xff" + sums.read_bytes())
+    out = root / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 3
+    assert capsys.readouterr().err == "build_corpus: the sums file is not UTF-8\n"
+    assert not out.exists()
+
+
+# Fails before the change: the UnicodeDecodeError is not caught.
+def test_a_matters_file_that_is_not_utf8_exits_2_with_one_line(synthetic_copy, capsys):
+    """Check the same for a matters file whose sha256 matches the sums file."""
+    root, copy, sums = synthetic_copy
+    target = copy / "synthalpha" / "matters.jsonl"
+    old = sha256(target)
+    target.write_bytes(b"\xff" + target.read_bytes())
+    sums.write_bytes(sums.read_bytes().replace(old.encode(), sha256(target).encode()))
+    out = root / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 2
+    err = capsys.readouterr().err
+    assert err == "build_corpus: synthalpha/matters.jsonl is not UTF-8\n"
+    assert not out.exists()
+
+
 # Fails before the change: the PermissionError is not caught.
 def test_an_out_folder_that_cannot_be_listed_is_refused(
     synthetic_copy, monkeypatch, capsys

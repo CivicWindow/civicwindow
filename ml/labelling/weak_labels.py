@@ -19,8 +19,9 @@ rule ids and counts only, never record text. It makes no network call and
 imports no HTTP or SDK module.
 
 Exit codes: 0 done; 1 the out folder's file system cannot make hard links; 2 a
-refused input (rules, taxonomy, records, out folder) or a failed write; 3 a file
-that does not match the sums file.
+refused input (rules, taxonomy, records, out folder), a failed listing of the
+copy or a failed write; 3 a sums file or a listed file that cannot be read, or a
+file that does not match the sums file.
 """
 
 from __future__ import annotations

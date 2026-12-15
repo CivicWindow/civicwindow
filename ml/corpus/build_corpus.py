@@ -119,6 +119,8 @@ def read_sums(sums):
         text = Path(sums).read_text(encoding="utf-8")
     except OSError as err:
         raise SumsError(f"cannot read the sums file: {type(err).__name__}") from None
+    except UnicodeDecodeError:
+        raise SumsError("the sums file is not UTF-8") from None
     listed = {}
     for number, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
@@ -172,6 +174,8 @@ def read_rows(path, where):
         text = Path(path).read_text(encoding="utf-8")
     except OSError as err:
         raise CorpusError(f"cannot read {where}: {type(err).__name__}") from None
+    except UnicodeDecodeError:
+        raise CorpusError(f"{where} is not UTF-8") from None
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
             continue
