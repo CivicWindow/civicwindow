@@ -18,8 +18,8 @@
    - Exit codes:
      - 0: all three outputs are written.
      - 1: the file system of `<out>` can't make hard links.
-     - 2: an input or the out folder is refused, or the write failed.
-     - 3: the copy doesn't match the sums file, or the sums file can't be read.
+     - 2: a refused input (rules, taxonomy, records, out folder), a failed listing of the copy or a failed write.
+     - 3: a sums file or a listed file that can't be read, or a file that doesn't match the sums file.
    - If the write fails, the command removes the files it made. If it can't remove one, delete that file by hand before the next run.
 3. **Outputs.** Three files, holding no record text:
    - `weak_labels.jsonl`: one line per record with `id` (`<client>-<MatterId>`), `client`, `labels` (sorted ids), `fired` (sorted rule ids) and `queue_reason`.

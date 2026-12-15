@@ -19,8 +19,9 @@ rule ids and counts only, never record text. It makes no network call and
 imports no HTTP or SDK module.
 
 Exit codes: 0 done; 1 the out folder's file system cannot make hard links; 2 a
-refused input (rules, taxonomy, records, out folder) or a failed write; 3 a file
-that does not match the sums file.
+refused input (rules, taxonomy, records, out folder), a failed listing of the
+copy or a failed write; 3 a sums file or a listed file that cannot be read, or a
+file that does not match the sums file.
 """
 
 from __future__ import annotations
@@ -339,17 +340,21 @@ def verify_copy(copy, sums):
     read = {}
     for rel, digest in sorted(listed.items()):
         path = copy / rel
-        if not path.is_file():
-            raise SumsError(f"{rel}: listed in the sums file but missing")
         try:
-            data = path.read_bytes()
+            data = path.read_bytes() if path.is_file() else None
         except OSError as err:
             raise SumsError(f"{rel}: cannot read ({type(err).__name__})") from None
+        if data is None:
+            raise SumsError(f"{rel}: listed in the sums file but missing")
         if hashlib.sha256(data).hexdigest() != digest:
             raise SumsError(f"{rel}: sha256 does not match the sums file")
         read[rel] = data
     verified = {}
-    for path in sorted(copy.glob(f"*/{MATTERS_FILE}")):
+    try:
+        matters = sorted(copy.glob(f"*/{MATTERS_FILE}"))
+    except OSError as err:
+        raise WeakLabelError(f"cannot list the copy: {type(err).__name__}") from None
+    for path in matters:
         rel = path.relative_to(copy).as_posix()
         if rel not in listed:
             raise SumsError(f"{rel}: not listed in the sums file")

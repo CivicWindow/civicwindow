@@ -549,3 +549,49 @@ def test_an_out_folder_that_cannot_be_listed_is_refused(
     err = capsys.readouterr().err
     assert err == "weak_labels: cannot read the out folder: PermissionError\n"
     assert list(out.iterdir()) == []
+
+
+def refuse_one(real, name):
+    """Return `real`, changed to refuse the file or folder called `name`."""
+
+    def call(path, *args, **kwargs):
+        """Refuse one path, as the system does without access."""
+        if Path(path).name == name:
+            raise PermissionError(f"synthetic: no access to {path}")
+        return real(path, *args, **kwargs)
+
+    return call
+
+
+# Each refused call: Path method, refused name, exit code, line.
+REFUSALS = {
+    "listed-file-check": (
+        "is_file",
+        "run_report.json",
+        3,
+        "run_report.json: cannot read (PermissionError)",
+    ),
+    "copy-listing": (
+        "glob",
+        "copy_synthetic",
+        2,
+        "cannot list the copy: PermissionError",
+    ),
+}
+
+
+# Fails before the change: the PermissionError is not caught.
+@pytest.mark.parametrize(
+    "method, name, code, line", REFUSALS.values(), ids=list(REFUSALS)
+)
+def test_a_refused_file_call_exits_with_one_line(
+    method, name, code, line, synthetic_copy, monkeypatch, capsys
+):
+    """Check the exit code and the one line, and that nothing is written."""
+    root, copy, sums, rules, taxonomy = synthetic_copy
+    out = root / "out"
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, method, refuse_one(getattr(Path, method), name))
+        assert weak_labels.main(run_args(copy, sums, out, rules, taxonomy)) == code
+    assert capsys.readouterr().err == f"weak_labels: {line}\n"
+    assert not out.exists()

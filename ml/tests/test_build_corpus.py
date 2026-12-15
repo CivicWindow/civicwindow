@@ -335,6 +335,45 @@ def test_a_non_empty_out_folder_is_refused(synthetic_copy):
     assert [p.name for p in out.iterdir()] == ["keep.txt"]
 
 
+# Fails before the change: the UnicodeDecodeError is not caught.
+def test_a_sums_file_that_is_not_utf8_exits_3_with_one_line(synthetic_copy, capsys):
+    """Check the exit code and the one line, and that nothing is written."""
+    root, copy, sums = synthetic_copy
+    sums.write_bytes(b"\xff" + sums.read_bytes())
+    out = root / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 3
+    assert capsys.readouterr().err == "build_corpus: the sums file is not UTF-8\n"
+    assert not out.exists()
+
+
+# Fails before the change: the UnicodeDecodeError is not caught.
+def test_a_matters_file_that_is_not_utf8_exits_2_with_one_line(synthetic_copy, capsys):
+    """Check the same for a matters file whose sha256 matches the sums file."""
+    root, copy, sums = synthetic_copy
+    target = copy / "synthalpha" / "matters.jsonl"
+    old = sha256(target)
+    target.write_bytes(b"\xff" + target.read_bytes())
+    sums.write_bytes(sums.read_bytes().replace(old.encode(), sha256(target).encode()))
+    out = root / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 2
+    err = capsys.readouterr().err
+    assert err == "build_corpus: synthalpha/matters.jsonl is not UTF-8\n"
+    assert not out.exists()
+
+
+# Fails before the change: the UnicodeEncodeError is not caught.
+def test_half_of_a_character_pair_in_a_title_exits_2_with_one_line(tmp_path, capsys):
+    """Check the exit code and the one line, and that nothing is written."""
+    rows = [matter(4, "Synthetic \ud800 name")]
+    copy, sums = make_copy(tmp_path, {"synthalpha": rows})
+    out = tmp_path / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 2
+    err = capsys.readouterr().err
+    line = "synthalpha/matters.jsonl line 1: the title holds half of a character pair"
+    assert err == f"build_corpus: {line}\n"
+    assert not out.exists()
+
+
 # Fails before the change: the PermissionError is not caught.
 def test_an_out_folder_that_cannot_be_listed_is_refused(
     synthetic_copy, monkeypatch, capsys
@@ -354,3 +393,87 @@ def test_an_out_folder_that_cannot_be_listed_is_refused(
     err = capsys.readouterr().err
     assert err == "build_corpus: cannot read the out folder: PermissionError\n"
     assert list(out.iterdir()) == []
+
+
+def refuse_one(real, name):
+    """Return `real`, changed to refuse the file or folder called `name`."""
+
+    def call(path, *args, **kwargs):
+        """Refuse one path, as the system does without access."""
+        if Path(path).name == name:
+            raise PermissionError(f"synthetic: no access to {path}")
+        return real(path, *args, **kwargs)
+
+    return call
+
+
+# Each refused call: owner, method, refused name, exit code, line.
+REFUSALS = {
+    "listed-file-check": (
+        Path,
+        "is_file",
+        "run_report.json",
+        3,
+        "run_report.json: cannot read (PermissionError)",
+    ),
+    "listed-file-read": (
+        build_corpus,
+        "sha256_file",
+        "matters.jsonl",
+        3,
+        "synthalpha/matters.jsonl: cannot read (PermissionError)",
+    ),
+    "copy-listing": (
+        Path,
+        "glob",
+        "copy_synthetic",
+        2,
+        "cannot list the copy: PermissionError",
+    ),
+    "header-hash": (
+        build_corpus,
+        "sha256_file",
+        "SHA256SUMS.txt",
+        2,
+        "cannot read a file to hash: PermissionError",
+    ),
+    "out-folder-creation": (
+        Path,
+        "mkdir",
+        "out",
+        2,
+        "cannot write the outputs: PermissionError",
+    ),
+}
+
+
+# Fails before the change: the PermissionError is not caught.
+@pytest.mark.parametrize(
+    "owner, method, name, code, line", REFUSALS.values(), ids=list(REFUSALS)
+)
+def test_a_refused_file_call_exits_with_one_line(
+    owner, method, name, code, line, synthetic_copy, monkeypatch, capsys
+):
+    """Check the exit code and the one line, and that nothing is written."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    with monkeypatch.context() as patch:
+        patch.setattr(owner, method, refuse_one(getattr(owner, method), name))
+        assert build_corpus.main(build_args(copy, sums, out)) == code
+    assert capsys.readouterr().err == f"build_corpus: {line}\n"
+    assert not out.exists()
+
+
+# Fails before the change: the PermissionError is not caught.
+def test_a_refused_write_exits_2_with_one_line(synthetic_copy, monkeypatch, capsys):
+    """Check the exit code and the one line when the third output is refused."""
+    root, copy, sums = synthetic_copy
+    out = root / "out"
+    refuse = refuse_one(Path.write_bytes, "corpus_counts.json")
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_bytes", refuse)
+        assert build_corpus.main(build_args(copy, sums, out)) == 2
+    err = capsys.readouterr().err
+    assert err == "build_corpus: cannot write the outputs: PermissionError\n"
+    left = sorted(p.name for p in out.iterdir())
+    assert left == ["corpus.jsonl", "corpus_manifest.csv"]

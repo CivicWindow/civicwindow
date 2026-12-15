@@ -17,8 +17,9 @@ Outputs:
   corpus_counts.json   counts per client, the null-title count and the total
   corpus_header.json   the input hashes, this file's sha256, the id-list hash
 
-Exit codes: 0 done; 2 a refused input (records, privacy scan, out folder);
-3 a file that does not match the sums file.
+Exit codes: 0 done; 2 a refused input (records, privacy scan, out folder) or a
+failed read or write; 3 a sums file or a listed file that cannot be read, or a
+file that does not match the sums file.
 """
 
 from __future__ import annotations
@@ -60,6 +61,9 @@ SUMS_LINE = re.compile(r"^([0-9a-fA-F]{64}) [ *](.+)$")
 # governance/SECURITY_POLICY.md :5: keep tokens and keys out of generated files.
 KEY_SHAPE = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{40,}(?![A-Za-z0-9_-])")
 TOKEN_PARAM = re.compile(r"token=[^\s<'\"{]")
+# Half of a character pair: a JSON escape such as \ud800 with no partner. UTF-8
+# cannot hold it, so a title with one cannot be hashed.
+HALF_PAIR = re.compile(r"[\ud800-\udfff]")
 
 
 class CorpusError(Exception):
@@ -118,6 +122,8 @@ def read_sums(sums):
         text = Path(sums).read_text(encoding="utf-8")
     except OSError as err:
         raise SumsError(f"cannot read the sums file: {type(err).__name__}") from None
+    except UnicodeDecodeError:
+        raise SumsError("the sums file is not UTF-8") from None
     listed = {}
     for number, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
@@ -136,17 +142,29 @@ def read_sums(sums):
     return listed
 
 
+def matters_files(copy):
+    """Return the sorted */matters.jsonl files of the copy."""
+    try:
+        return sorted(Path(copy).glob(f"*/{MATTERS_FILE}"))
+    except OSError as err:
+        raise CorpusError(f"cannot list the copy: {type(err).__name__}") from None
+
+
 def verify_copy(copy, sums):
     """Check every listed file, and that every matters file is listed."""
     copy = Path(copy)
     listed = read_sums(sums)
     for rel, digest in sorted(listed.items()):
         path = copy / rel
-        if not path.is_file():
+        try:
+            found = sha256_file(path) if path.is_file() else None
+        except OSError as err:
+            raise SumsError(f"{rel}: cannot read ({type(err).__name__})") from None
+        if found is None:
             raise SumsError(f"{rel}: listed in the sums file but missing")
-        if sha256_file(path) != digest:
+        if found != digest:
             raise SumsError(f"{rel}: sha256 does not match the sums file")
-    for path in sorted(copy.glob(f"*/{MATTERS_FILE}")):
+    for path in matters_files(copy):
         rel = path.relative_to(copy).as_posix()
         if rel not in listed:
             raise SumsError(f"{rel}: not listed in the sums file")
@@ -159,6 +177,8 @@ def read_rows(path, where):
         text = Path(path).read_text(encoding="utf-8")
     except OSError as err:
         raise CorpusError(f"cannot read {where}: {type(err).__name__}") from None
+    except UnicodeDecodeError:
+        raise CorpusError(f"{where} is not UTF-8") from None
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
             continue
@@ -174,10 +194,11 @@ def read_rows(path, where):
 def read_records(copy):
     """Return the corpus records, ordered by client, then MatterId.
 
-    A record's id is "<client>-<MatterId>". A missing or non-integer MatterId
-    and a duplicate id are refused; the message names the line or the id only.
+    A record's id is "<client>-<MatterId>". A missing or non-integer MatterId, a
+    title with half of a character pair and a duplicate id are refused; the message
+    names the line or the id only.
     """
-    files = sorted(Path(copy).glob(f"*/{MATTERS_FILE}"))
+    files = matters_files(copy)
     if not files:
         raise CorpusError(f"the copy holds no */{MATTERS_FILE}")
     records = []
@@ -193,11 +214,16 @@ def read_records(copy):
             if matter_id in rows:
                 raise CorpusError(f"{where}: duplicate id {record_id}")
             kept = {key: row.get(key) for key in MATTER_FIELDS}
+            title = title_of(kept)
+            if title is not None and HALF_PAIR.search(title):
+                raise CorpusError(
+                    f"{where} line {number}: the title holds half of a character pair"
+                )
             rows[matter_id] = {
                 **kept,
                 "id": record_id,
                 "client": client,
-                "title": title_of(kept),
+                "title": title,
             }
         records += [rows[key] for key in sorted(rows)]
     return records
@@ -243,11 +269,17 @@ def render_outputs(copy, sums, records):
         "total": len(records),
     }
     report = Path(copy) / RUN_REPORT
+    try:
+        hashes = {
+            "sums_sha256": sha256_file(sums),
+            "run_report_sha256": sha256_file(report) if report.is_file() else None,
+            "code_sha256": sha256_file(__file__),
+        }
+    except OSError as err:
+        raise CorpusError(f"cannot read a file to hash: {type(err).__name__}") from None
     header = {
         "copy_folder": Path(copy).resolve().name,
-        "sums_sha256": sha256_file(sums),
-        "run_report_sha256": sha256_file(report) if report.is_file() else None,
-        "code_sha256": sha256_file(__file__),
+        **hashes,
         "corpus_ids_sha256": ids_sha256(records),
         "record_count": len(records),
     }
@@ -260,7 +292,11 @@ def render_outputs(copy, sums, records):
 
 
 def build(copy, sums, out):
-    """Build the corpus from the copy and write the four outputs to `out`."""
+    """Build the corpus from the copy and write the four outputs to `out`.
+
+    A failed write can leave some of the outputs in `out`. The next run into that
+    folder is then refused, so empty it by hand first.
+    """
     out = Path(out)
     try:
         in_use = out.exists() and (not out.is_dir() or any(out.iterdir()))
@@ -272,9 +308,12 @@ def build(copy, sums, out):
     records = read_records(copy)
     privacy_scan(records)
     files = render_outputs(copy, sums, records)
-    out.mkdir(parents=True, exist_ok=True)
-    for name in OUTPUT_FILES:
-        (out / name).write_bytes(files[name].encode("utf-8"))
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+        for name in OUTPUT_FILES:
+            (out / name).write_bytes(files[name].encode("utf-8"))
+    except OSError as err:
+        raise CorpusError(f"cannot write the outputs: {type(err).__name__}") from None
     return json.loads(files["corpus_counts.json"])
 
 
