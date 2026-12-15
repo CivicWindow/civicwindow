@@ -174,11 +174,6 @@ def leave_out(manifest_rows, ids):
     return [row for row in manifest_rows if str(row["id"]) not in excluded]
 
 
-def sha256_of(path):
-    """Return the sha256 of a file's bytes, as hex."""
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
 def _load_atomic_write():
     """Load ml/labelling/_atomic_write.py once, from its path, under one name."""
     name = "civicwindow_ml_labelling_atomic_write"
