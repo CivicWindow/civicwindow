@@ -1,12 +1,13 @@
 # Enforcement: pytest runs this file in the training environment (form F-T3 in
 # docs/ai-ml/L116a-training-env.md); Ruff checks it in the python-checks job of CI.
-"""Tests for the L116a training environment (T-024, W3-15).
+"""Tests for the training environment.
 
-The AC numbers are T-024's. AC-2, AC-3, AC-4 and AC-9 are unit tests; AC-5 is the
-integration test that imports torch and transformers offline. AC-1, AC-6, AC-7, AC-8,
-AC-10 and AC-11 are checked by the Phase W run and its report, not here.
+The numbers in the test names are those of the check table in
+docs/ai-ml/L116a-training-env.md. The last test is an integration test: it imports
+torch and transformers offline. The others are unit tests. Locking and syncing are
+checked by running those steps, not here.
 
-Every test runs with the network blocked (AC-4).
+Every test runs with the network blocked.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ import pytest
 
 TESTS_DIR = Path(__file__).resolve().parent
 TRAINING_DIR = TESTS_DIR.parent
-# ml/, the base of config_dryrun.toml's relative paths (AC-5, N-2).
+# ml/, the base of config_dryrun.toml's relative paths.
 ML_DIR = Path(__file__).resolve().parents[2]
 CONFIG_PATH = TRAINING_DIR / "config_dryrun.toml"
 
@@ -45,12 +46,12 @@ synthetic = _load_synthetic()
 
 
 def _load_config(path: Path) -> dict[str, object]:
-    """Read a TOML file; this is the config loader that AC-3 watches."""
+    """Read a TOML file; the open-path check below watches this config loader."""
     with open(path, "rb") as file:
         return tomllib.load(file)
 
 
-# AC-4: no network.
+# No network.
 
 
 class NetworkBlockedError(RuntimeError):
@@ -72,7 +73,7 @@ def block_network(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_ac4_the_network_block_raises() -> None:
-    """Check that a socket connect under the block raises (TC-24e)."""
+    """Check that a socket connect under the block raises."""
     with socket.socket() as sock:
         with pytest.raises(NetworkBlockedError):
             sock.connect(("127.0.0.1", 9))
@@ -80,7 +81,7 @@ def test_ac4_the_network_block_raises() -> None:
         socket.create_connection(("127.0.0.1", 9))
 
 
-# AC-2: determinism.
+# Determinism.
 
 
 def test_ac2_same_seed_gives_identical_bytes() -> None:
@@ -116,7 +117,7 @@ def test_ac2_written_file_hash_equals_the_digest(tmp_path: Path) -> None:
     assert written == synthetic.digest(rows)
 
 
-# AC-3: no records. An audit hook records every path opened while it is on.
+# No records. An audit hook records every path opened while it is on.
 
 _OPENED: list[str] = []
 _RECORDING: list[bool] = [False]
@@ -166,13 +167,13 @@ def test_ac3_generator_and_config_open_only_allowed_paths(tmp_path: Path) -> Non
 
 
 def test_ac3_an_open_outside_the_roots_trips_the_check(tmp_path: Path) -> None:
-    """Check that opening ml/pyproject.toml trips the assertion (TC-24f)."""
+    """Check that opening ml/pyproject.toml trips the assertion."""
     opened = _record_opens(lambda: _load_config(ML_DIR / "pyproject.toml"))
     with pytest.raises(AssertionError):
         _assert_inside(opened, [TRAINING_DIR, tmp_path.resolve()])
 
 
-# AC-9: the lock is separate from L110's.
+# The lock is separate from the ml/ lock.
 
 
 def _is_same_file(first: Path, second: Path) -> bool:
@@ -192,7 +193,7 @@ def _source_entries(sources: dict[str, object]) -> list[dict[str, object]]:
 
 
 def separation_problems(training_dir: Path, ml_dir: Path) -> list[str]:
-    """Return every way the training project is not separate from ml/ (AC-9)."""
+    """Return every way the training project is not separate from ml/."""
     problems: list[str] = []
     lock = training_dir / "uv.lock"
     project = training_dir / "pyproject.toml"
@@ -221,7 +222,7 @@ def separation_problems(training_dir: Path, ml_dir: Path) -> list[str]:
 
 
 def test_lock_is_separate_from_l110() -> None:
-    """Check AC-9 (a) to (e) on the real training project and ml/."""
+    """Check that the real training project and ml/ give none of (a) to (e)."""
     assert separation_problems(TRAINING_DIR, ML_DIR) == []
 
 
@@ -244,7 +245,7 @@ def test_ac9_a_separate_pair_passes(tmp_path: Path) -> None:
 
 
 def test_ac9_a_shared_lock_fails(tmp_path: Path) -> None:
-    """Check that a training lock linked to ml/uv.lock fails (TC-24c)."""
+    """Check that a training lock linked to ml/uv.lock fails."""
     training_dir, ml_dir = _make_pair(tmp_path)
     (training_dir / "uv.lock").unlink()
     os.link(ml_dir / "uv.lock", training_dir / "uv.lock")
@@ -254,7 +255,7 @@ def test_ac9_a_shared_lock_fails(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("owner", ["training", "ml"])
 def test_ac9_a_workspace_table_fails(tmp_path: Path, owner: str) -> None:
-    """Check that a tool.uv.workspace table in either pyproject fails (TC-24d)."""
+    """Check that a tool.uv.workspace table in either pyproject fails."""
     training_dir, ml_dir = _make_pair(tmp_path)
     target = training_dir if owner == "training" else ml_dir
     with open(target / "pyproject.toml", "a") as file:
@@ -268,7 +269,7 @@ def test_ac9_a_workspace_table_fails(tmp_path: Path, owner: str) -> None:
     ["{ workspace = true }", '{ path = ".." }', '{ path = "../.." }'],
 )
 def test_ac9_a_source_that_joins_ml_fails(tmp_path: Path, source: str) -> None:
-    """Check that a workspace or ml/-or-above path source fails (AC-9 (e))."""
+    """Check that a workspace or ml/-or-above path source gives problem (e)."""
     training_dir, ml_dir = _make_pair(tmp_path)
     with open(training_dir / "pyproject.toml", "a") as file:
         file.write(f"\n[tool.uv.sources]\nshared = {source}\n")
@@ -276,7 +277,7 @@ def test_ac9_a_source_that_joins_ml_fails(tmp_path: Path, source: str) -> None:
     assert any(problem.startswith("(e)") for problem in problems)
 
 
-# AC-5: the environment imports (integration; offline, under form F-T3).
+# The environment imports (integration; offline, under form F-T3).
 
 
 def test_ac5_torch_and_the_model_config_load_offline() -> None:
@@ -288,7 +289,7 @@ def test_ac5_torch_and_the_model_config_load_offline() -> None:
     model = _load_config(CONFIG_PATH)["model"]
     source = ML_DIR / str(model["source"])
     if not (source / "config.json").is_file():
-        pytest.fail(f"the L110 source copy is missing: {source}")
+        pytest.fail(f"the local source copy is missing: {source}")
     model_class = getattr(transformers, str(model["class"]))
     config = model_class.config_class.from_pretrained(source, local_files_only=True)
     assert config.model_type == "modernbert"

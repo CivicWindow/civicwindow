@@ -1,6 +1,6 @@
-# The L116a training environment (T-024, W3-15): a standalone uv project with its own
+# The training environment: a standalone uv project with its own
 # lock, ml/training/uv.lock. It is not a uv workspace member, and it declares no
-# workspace: L110's ml/pyproject.toml and ml/uv.lock stay separate, and
+# workspace: ml/pyproject.toml and ml/uv.lock stay separate, and
 # tests/test_training_env.py (test_lock_is_separate_from_l110) fails if they are shared.
 #
 # Enforcement: uv rejects a malformed project table, and `uv sync --locked` (form
@@ -14,7 +14,7 @@
 [project]
 name = "civicwindow-ml-training"
 version = "0.1.0"
-description = "CivicWindow ML training environment (L116a): CPU torch and transformers."
+description = "CivicWindow ML training environment: CPU torch and transformers."
 # Equal to ml/pyproject.toml:16 (ADR-0005): Python 3.12 only.
 requires-python = "==3.12.*"
 # The training libraries, CPU-only. Lower bounds here; ml/training/uv.lock pins the

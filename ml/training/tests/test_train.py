@@ -1,13 +1,13 @@
 # Enforcement: pytest runs this file in the training environment (form F-T3 in
 # docs/ai-ml/L116a-training-env.md); Ruff checks it in the python-checks job of CI.
-"""Tests for the L116 scored first fine-tune.
+"""Tests for the scored first fine-tune.
 
-The test ids and ACs are those of docs/ai-ml/L116-scored-finetune.md: T-1 to T-8b,
-T-10 and T-11 are here; T-9 is the
-phase C run, not a test. T-8 builds a tiny ModernBERT with random weights from the
-L110 copy's config.json and loads that copy's own tokenizer, so it reads no
-weights. If the copy or a file it needs is missing, the tests that use it skip and
-name the file; a skip there means the L110 copy is missing, not a pass.
+The test ids are those of docs/ai-ml/L116-scored-finetune.md: T-1 to T-8b, T-10
+and T-11 are here; T-9 is the real fine-tune run, not a test. T-8 builds a tiny
+ModernBERT with random weights from the local copy's config.json and loads that
+copy's own tokenizer, so it reads no weights. If the copy or a file it needs is
+missing, the tests that use it skip and name the file; a skip there means the local
+copy is missing, not a pass.
 
 Every test runs with the network blocked, as in test_training_env.py.
 """
@@ -83,7 +83,7 @@ def restore_torch_state() -> Iterator[None]:
     torch.set_num_threads(threads)
 
 
-# The tiny model (T-8): the L110 config and tokenizer; shrunk, random weights.
+# The tiny model (T-8): the local config and tokenizer; shrunk, random weights.
 
 TINY_CONFIG = """\
 [model]
@@ -112,7 +112,7 @@ fp16 = false
 threshold = 0.5
 """
 
-# The L110 files T-8 reads and hashes: the config and the three tokenizer files
+# The local files T-8 reads and hashes: the config and the three tokenizer files
 # needed for T-8, never the weights.
 TOKENIZER_FILES = (
     "tokenizer.json",
@@ -123,12 +123,12 @@ SOURCE_FILES = ("config.json", *TOKENIZER_FILES)
 
 
 def _source(config: dict[str, Any]) -> Path:
-    """Return the L110 copy, or skip and name each needed file that is missing."""
+    """Return the local copy, or skip and name each needed file that is missing."""
     source = train.model_source(config)
     missing = [name for name in SOURCE_FILES if not (source / name).is_file()]
     if missing:
         pytest.skip(
-            "L110 source copy not in reach (a stop, not a pass): "
+            "Local source copy not in reach (a stop, not a pass): "
             f"{source} lacks {', '.join(missing)}"
         )
     return source
@@ -137,16 +137,16 @@ def _source(config: dict[str, Any]) -> Path:
 def tiny_factory(
     config: dict[str, Any],
 ) -> tuple[torch.nn.Module, Callable[..., dict[str, torch.Tensor]], Any, dict]:
-    """Build a 2-layer ModernBERT from the local config.json and the L110 tokenizer.
+    """Build a 2-layer ModernBERT from the local config.json and the local tokenizer.
 
-    The weights are random; no weights file is read or hashed (N-2). The tokenizer
+    The weights are random; no weights file is read or hashed. The tokenizer
     is the one train.local_model loads, wrapped the same way, so T-8 covers its
     local load, padding, truncation and the inputs the model accepts.
 
-    NOT VERIFIED against transformers 5.27.1 (the lock at 1849525c; no listed form
-    reads its source): that from_pretrained takes these overrides as keywords, and
-    the attn_implementation and reference_compile keywords. T-8 proves them at
-    phase B.
+    NOT VERIFIED against the locked transformers 5.27.1 (its source was not read):
+    that from_pretrained takes these overrides as keywords, and the
+    attn_implementation and reference_compile keywords. T-8 proves them when it
+    runs.
     """
     source = _source(config)
     tokenizer = transformers.AutoTokenizer.from_pretrained(
@@ -206,7 +206,7 @@ def _tiny_run(config: Path, out: Path, data_path: Path | None = None) -> dict:
     return json.loads(score_path.read_text(encoding="ascii"))
 
 
-# T-1 (P-6): the entry point refuses bad arguments.
+# T-1: the entry point refuses bad arguments.
 
 
 def test_t1_main_requires_config_and_out(capsys: pytest.CaptureFixture[str]) -> None:
@@ -234,7 +234,7 @@ def test_t1_an_out_inside_the_clone_is_refused(tiny_config: Path) -> None:
     assert not inside.exists()
 
 
-# T-2 (AC 1): the split.
+# T-2: the split.
 
 
 def test_t2_split_is_deterministic_disjoint_and_complete() -> None:
@@ -268,7 +268,7 @@ def test_t2_an_eval_size_that_cannot_work_is_refused(eval_size: int) -> None:
         data.split(synthetic.generate(1116, 90), 1116, eval_size)
 
 
-# T-3 (P-2): multi-hot targets.
+# T-3: multi-hot targets.
 
 
 def test_t3_multi_hot_marks_exactly_the_given_labels() -> None:
@@ -285,7 +285,7 @@ def test_t3_bad_labels_raise(labels: list[str]) -> None:
         data.multi_hot(labels)
 
 
-# T-4 (AC 1): the score.
+# T-4: the score.
 
 THREE = ["a", "b", "c"]
 
@@ -344,7 +344,7 @@ def test_t4_bad_input_raises(y_true: list, y_prob: list, threshold: float) -> No
         score.score(y_true, y_prob, threshold, THREE)
 
 
-# T-5 (AC 2): seeds.
+# T-5: seeds.
 
 
 def test_t5_fix_seeds_repeats_draws_and_loader_order() -> None:
@@ -370,7 +370,7 @@ def test_t5_fix_seeds_reports_what_it_set() -> None:
     assert torch.get_num_threads() == 1
 
 
-# T-6 (P-6): the run opens only allowed paths (AC-3 of L116a's test_training_env.py).
+# T-6: the run opens only allowed paths (as in test_training_env.py).
 
 _OPENED: list[str] = []
 _RECORDING: list[bool] = [False]
@@ -413,7 +413,7 @@ def test_t6_the_run_opens_only_allowed_paths(tmp_path: Path) -> None:
     assert not outside, f"opened outside {roots}: {outside}"
 
 
-# T-7 (P-7): config checks.
+# T-7: config checks.
 
 
 def test_t7_the_shipped_config_loads() -> None:
@@ -446,7 +446,7 @@ def test_t7_bad_configs_are_refused(
         train.load_config(path)
 
 
-# T-8 (AC 1, AC 3) and T-8b (AC 2): the tiny-model smoke run.
+# T-8 and T-8b: the tiny-model smoke run.
 
 SCORE_FIELDS = {
     "checkpoint_bytes",
@@ -518,7 +518,7 @@ def test_t10_the_block_is_on_and_the_tiny_run_completes(
     assert _tiny_run(tiny_config, tmp_path / "run")["metrics"]["eval_rows"] == 9
 
 
-# T-11 (phase D interface): --data rows.
+# T-11: --data rows.
 
 
 @pytest.mark.parametrize(
