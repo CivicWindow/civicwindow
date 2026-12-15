@@ -176,7 +176,7 @@ def leave_out(manifest_rows, ids):
 
 def _load_atomic_write():
     """Load ml/labelling/_atomic_write.py once, from its path, under one name."""
-    name = "civicwindow_ml_labelling_atomic_write"
+    name = "ml.labelling._atomic_write"
     if name in sys.modules:
         return sys.modules[name]
     path = Path(__file__).resolve().parents[1] / "labelling" / "_atomic_write.py"

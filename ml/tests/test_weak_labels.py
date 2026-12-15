@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import importlib.util
 import json
 import socket
-import sys
 from pathlib import Path
 
 import pytest
+
+from ml.labelling import weak_labels
 
 TESTS_DIR = Path(__file__).resolve().parent
 ML_DIR = TESTS_DIR.parent
@@ -35,20 +35,6 @@ MATTER_FIELDS = (
 NEGATIVE_TEXT = "Synthetic item on nothing listed"
 OTHER_BODY = "Synthetic Other Body"
 HOUSING_BODY = "Synthetic Housing Committee"
-
-
-def _load_module():
-    # ml/ has no package setting for pytest, so the module is loaded from its path.
-    spec = importlib.util.spec_from_file_location(
-        "civicwindow_ml_labelling_weak_labels", SOURCE_FILE
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-weak_labels = _load_module()
 SHIPPED_RULES = weak_labels.load_rules(RULES_FILE)
 
 

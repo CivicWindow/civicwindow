@@ -11,26 +11,11 @@ file. No test connects a socket.
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
-import sys
-from pathlib import Path
 
 import pytest
 
-SOURCE_FILE = Path(__file__).resolve().parents[1] / "labelling" / "join_items.py"
-
-
-def _load(name, path):
-    # ml/ has no package setting for pytest, so the module is loaded from its path.
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-join_items = _load("civicwindow_ml_labelling_join_items_same_bytes", SOURCE_FILE)
+from ml.labelling import join_items
 
 
 def jsonl(rows):
