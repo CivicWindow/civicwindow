@@ -39,6 +39,10 @@ def _load(name, path):
 
 
 join_items = _load("civicwindow_ml_labelling_join_items", SOURCE_FILE)
+weak_labels = _load(
+    "civicwindow_ml_labelling_weak_labels_join_pin",
+    ML_DIR / "labelling" / "weak_labels.py",
+)
 
 
 # ---------------------------------------------------------------- fixtures
@@ -91,6 +95,16 @@ def inputs(tmp_path):
     weak = write_jsonl(tmp_path / "in" / "weak_labels.jsonl", WEAK)
     corpus = write_jsonl(tmp_path / "in" / "corpus.jsonl", CORPUS)
     return tmp_path, weak, corpus
+
+
+@pytest.fixture(autouse=True)
+def local_root(tmp_path, monkeypatch):
+    """Point join_items.LOCAL_ROOT at this test's handoff/local/."""
+    root = tmp_path / "handoff" / "local"
+    # raising=False so this fixture also loads on a join_items without LOCAL_ROOT;
+    # there the attribute is set but never read.
+    monkeypatch.setattr(join_items, "LOCAL_ROOT", root, raising=False)
+    return root
 
 
 def local_out(root, name="out"):
@@ -310,6 +324,54 @@ def test_a_client_mismatch_is_refused(tmp_path, capsys):
     assert "synthalpha-4" in capsys.readouterr().err
 
 
+# The queue reason.
+
+
+def queue_inputs(tmp_path, reason):
+    """Return (weak, corpus) files for one joinable id with this queue_reason."""
+    weak = write_jsonl(
+        tmp_path / "w.jsonl", [weak_row("synthalpha-4", "synthalpha", reason)]
+    )
+    corpus = write_jsonl(
+        tmp_path / "c.jsonl",
+        [corpus_row("synthalpha-4", "synthalpha", "Synthetic queue title")],
+    )
+    return weak, corpus
+
+
+# Fails before the change: the bad reason becomes the item's class (exit 0).
+@pytest.mark.parametrize(
+    "reason",
+    [None, "", "not_a_reason", 3, ["agree"]],
+    ids=["null", "empty", "unknown", "number", "list"],
+)
+def test_an_unknown_queue_reason_is_refused_under_class_by_queue(
+    reason, tmp_path, capsys
+):
+    """Check that --class-by-queue refuses a queue_reason outside QUEUE_REASONS."""
+    weak, corpus = queue_inputs(tmp_path, reason)
+    out = local_out(tmp_path)
+    assert run_join(weak, corpus, out, "--class-by-queue") == 2
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert "synthalpha-4: queue_reason is not a known reason" in err
+    assert "Synthetic" not in err
+
+
+def test_the_queue_reason_is_not_checked_without_class_by_queue(tmp_path):
+    """Check that a plain join ignores queue_reason, which it does not write."""
+    weak, corpus = queue_inputs(tmp_path, "not_a_reason")
+    out = local_out(tmp_path)
+    assert run_join(weak, corpus, out) == 0
+    assert "class" not in read_items(out)[0]
+
+
+# Fails before the change: join_items has no QUEUE_REASONS (AttributeError).
+def test_the_queue_reasons_match_weak_labels():
+    """Check that join_items accepts exactly the reasons weak_labels writes."""
+    assert join_items.QUEUE_REASONS == weak_labels.QUEUE_REASONS
+
+
 # No text in the header.
 
 
@@ -329,6 +391,56 @@ def test_the_header_holds_no_title(inputs):
 
 
 # The out folder.
+
+
+# Fails before the change: any folder named handoff/local passes the check (exit 0).
+def test_a_foreign_handoff_local_folder_is_refused(inputs, capsys):
+    """Check that a handoff/local/ folder that is not the project's exits 2."""
+    root, weak, corpus = inputs
+    out = root / "foreign" / "handoff" / "local" / "out"
+    assert run_join(weak, corpus, out) == 2
+    assert not out.exists()
+    assert "handoff/local" in capsys.readouterr().err
+
+
+def test_a_new_folder_beside_an_earlier_join_is_accepted(inputs):
+    """Check that a join writes to items/v0_r2 and leaves items/ as it was."""
+    root, weak, corpus = inputs
+    items = local_out(root, "items")
+    items.mkdir(parents=True)
+    (items / "items.jsonl").write_bytes(b"earlier\n")
+    out = items / "v0_r2"
+    assert run_join(weak, corpus, out) == 0
+    assert sorted(p.name for p in out.iterdir()) == sorted(join_items.OUTPUT_FILES)
+    assert (items / "items.jsonl").read_bytes() == b"earlier\n"
+
+
+# The next three fail before the change: join_items has no find_local_root.
+def test_the_local_root_is_the_repos_own_when_it_has_one(tmp_path):
+    """Check that the repo's handoff/local/ wins over one above the repo."""
+    repo = tmp_path / "project" / "seat" / "repo"
+    own = repo / "handoff" / "local"
+    own.mkdir(parents=True)
+    (tmp_path / "project" / "handoff" / "local").mkdir(parents=True)
+    assert join_items.find_local_root(repo) == own
+
+
+def test_the_local_root_is_the_nearest_one_above_the_repo(tmp_path):
+    """Check that a clone inside a project uses the project's handoff/local/."""
+    repo = tmp_path / "project" / "seat" / "repo"
+    repo.mkdir(parents=True)
+    above = tmp_path / "project" / "handoff" / "local"
+    above.mkdir(parents=True)
+    (tmp_path / "handoff" / "local").mkdir(parents=True)
+    (tmp_path / "project" / "other" / "handoff" / "local").mkdir(parents=True)
+    assert join_items.find_local_root(repo) == above
+
+
+def test_the_local_root_falls_back_to_the_repo(tmp_path, monkeypatch):
+    """Check that with no handoff/local/ folder the repo's own path is used."""
+    monkeypatch.setattr(join_items.Path, "is_dir", lambda self: False)
+    repo = tmp_path / "repo"
+    assert join_items.find_local_root(repo) == repo / "handoff" / "local"
 
 
 def test_an_out_folder_outside_handoff_local_is_refused(inputs, capsys):
