@@ -17,8 +17,13 @@ Outputs:
   corpus_counts.json   counts per client, the null-title count and the total
   corpus_header.json   the input hashes, this file's sha256, the id-list hash
 
-Exit codes: 0 done; 2 a refused input (records, privacy scan, out folder) or a
-failed read or write; 3 a sums file or a listed file that cannot be read, or a
+The four are written through ml/labelling/_atomic_write.py: all or none. A
+failed write leaves none of them behind, and the out folder goes too if this
+run made it.
+
+Exit codes: 0 done; 1 the out folder's file system cannot make hard links, and
+nothing is left behind; 2 a refused input (records, privacy scan, out folder) or
+a failed read or write; 3 a sums file or a listed file that cannot be read, or a
 file that does not match the sums file.
 """
 
@@ -27,6 +32,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import importlib.util
 import io
 import json
 import re
@@ -76,6 +82,28 @@ class SumsError(CorpusError):
     """A file does not match the sums file, or is not listed in it."""
 
     exit_code = 3
+
+
+class NoHardLinkError(CorpusError):
+    """The out folder's file system cannot make hard links; nothing was written."""
+
+    exit_code = 1
+
+
+def _load_atomic_write():
+    """Load ml/labelling/_atomic_write.py once, from its path, under one name."""
+    name = "ml.labelling._atomic_write"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parents[1] / "labelling" / "_atomic_write.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+atomic_write = _load_atomic_write()
 
 
 # ----------------------------------------------------------------- helpers
@@ -294,8 +322,12 @@ def render_outputs(copy, sums, records):
 def build(copy, sums, out):
     """Build the corpus from the copy and write the four outputs to `out`.
 
-    A failed write can leave some of the outputs in `out`. The next run into that
-    folder is then refused, so empty it by hand first.
+    The four outputs are written through ml/labelling/_atomic_write.py: all or
+    none. A failed write leaves none of them in `out`, and removes `out` if this
+    call made it. If the cleanup cannot remove a file (a scanner may hold it
+    open), the leftover file makes the next run into that folder refused, so
+    delete it by hand first. A file system without hard links is refused with
+    NoHardLinkError, and nothing is written.
     """
     out = Path(out)
     try:
@@ -308,10 +340,11 @@ def build(copy, sums, out):
     records = read_records(copy)
     privacy_scan(records)
     files = render_outputs(copy, sums, records)
+    data = {name: files[name].encode("utf-8") for name in OUTPUT_FILES}
     try:
-        out.mkdir(parents=True, exist_ok=True)
-        for name in OUTPUT_FILES:
-            (out / name).write_bytes(files[name].encode("utf-8"))
+        atomic_write.write_all(out, data)
+    except atomic_write.LinkUnsupportedError as err:
+        raise NoHardLinkError(f"cannot write the outputs: {err}") from None
     except OSError as err:
         raise CorpusError(f"cannot write the outputs: {type(err).__name__}") from None
     return json.loads(files["corpus_counts.json"])
