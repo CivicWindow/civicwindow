@@ -7,7 +7,6 @@ file. Each test runs the command through main() in the test process.
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import os
 import socket
@@ -16,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-ML_DIR = Path(__file__).resolve().parents[1]
-SOURCE_FILE = ML_DIR / "labelling" / "check_labels.py"
+from ml.labelling import check_labels
+
 TOPICS = ("housing", "zoning", "taxes", "schools")
 STALE = ("synthstaleone", "synthstaletwo")
 # One tuple per record: client, number, weak labels, reviewed labels, decision.
@@ -52,20 +51,6 @@ SOCKET_EVENTS = {
     "socket.sendmsg",
     "socket.sendto",
 }
-
-
-def _load_module():
-    # ml/ has no package setting for pytest, so the module is loaded from its path.
-    spec = importlib.util.spec_from_file_location(
-        "civicwindow_ml_labelling_check_labels", SOURCE_FILE
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-check_labels = _load_module()
 
 
 # ---------------------------------------------------------------- recorder

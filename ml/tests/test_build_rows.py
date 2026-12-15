@@ -9,32 +9,16 @@ and two tests spell them out.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import socket
 from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 import pytest
 
-TESTS_DIR = Path(__file__).resolve().parent
-ML_DIR = TESTS_DIR.parent
-SOURCE_FILE = ML_DIR / "labelling" / "build_rows.py"
+from ml.labelling import build_rows as br
 
-
-def _load(name: str, path: Path) -> ModuleType:
-    """Import a module by its path."""
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {path.name}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-br = _load("build_rows", SOURCE_FILE)
 data = br.data
 MARK = "ZZ-SECRET-TEXT"
 

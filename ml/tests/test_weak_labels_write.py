@@ -10,31 +10,18 @@ from __future__ import annotations
 
 import errno
 import hashlib
-import importlib.util
 import json
 import os
-import sys
 from pathlib import Path
 
-SOURCE_FILE = Path(__file__).resolve().parents[1] / "labelling" / "weak_labels.py"
+from ml.labelling import weak_labels
+
 SYNTH_TERM = "synthetic café"
 PLACEHOLDER = b"synthetic placeholder"
 NO_LINK_LINE = (
     "weak_labels: cannot write the outputs: "
     "the out folder's file system cannot make hard links\n"
 )
-
-
-def _load(name, path):
-    # ml/ has no package setting for pytest, so the module is loaded from its path.
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-weak_labels = _load("civicwindow_ml_labelling_weak_labels_write", SOURCE_FILE)
 
 
 def put(path, data):

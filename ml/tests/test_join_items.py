@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import importlib.util
 import json
 import socket
-import sys
 from pathlib import Path
 
 import pytest
+
+from ml.labelling import join_items, weak_labels
 
 TESTS_DIR = Path(__file__).resolve().parent
 ML_DIR = TESTS_DIR.parent
@@ -27,22 +27,6 @@ NETWORK_MODULES = {"socket", "http", "urllib", "requests", "httpx"}
 # (:278-285); "class" is optional, a string with no "|" (:276, :286-287).
 ITEM_REQUIRED = ("id", "text", "source")
 ITEM_OPTIONAL = ("class",)
-
-
-def _load(name, path):
-    # ml/ has no package setting for pytest, so modules are loaded from their path.
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-join_items = _load("civicwindow_ml_labelling_join_items", SOURCE_FILE)
-weak_labels = _load(
-    "civicwindow_ml_labelling_weak_labels_join_pin",
-    ML_DIR / "labelling" / "weak_labels.py",
-)
 
 
 # ---------------------------------------------------------------- fixtures

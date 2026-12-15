@@ -3,28 +3,16 @@
 from __future__ import annotations
 
 import errno
-import importlib.util
 import os
 import sys
 from pathlib import Path
 
 import pytest
 
-SOURCE_FILE = Path(__file__).resolve().parents[1] / "labelling" / "_atomic_write.py"
+from ml.labelling import _atomic_write as atomic_write
+
 FILES = {"first.txt": b"synthetic first", "second.txt": b"synthetic second"}
 PLACEHOLDER = b"synthetic placeholder"
-
-
-def _load(name, path):
-    # ml/ has no package setting for pytest, so the module is loaded from its path.
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-atomic_write = _load("civicwindow_ml_labelling_atomic_write_tests", SOURCE_FILE)
 
 
 def names_in(folder):
