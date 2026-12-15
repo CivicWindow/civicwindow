@@ -4,7 +4,7 @@
 
 Future training recipes must pin inputs, code, dependencies and random state and produce retained model identity and evaluation evidence.
 
-## Scored fine-tune on the synthetic set (L116)
+## Scored fine-tune on the synthetic set
 
 ### What the run proves
 
