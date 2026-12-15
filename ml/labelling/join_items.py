@@ -19,10 +19,12 @@ A weak-label id that cannot become an item is a counted refusal, not a stop:
 The header also counts corpus ids with no weak label (missing_in_weak).
 
 Stops (exit 2, nothing written): a duplicate id in either file; a client that
-differs between the two files for one id; a bad line; no item to write; an out
-folder that is not empty, or not under handoff/local/ (the items hold text); an
-output name that exists before its write; a failed write. An out folder whose
-file system cannot make hard links exits 1, also with nothing written.
+differs between the two files for one id; a bad line; an unknown queue_reason
+under --class-by-queue; no item to write; an out folder that is not empty, or
+not under the project's handoff/local/ (the items hold text; find_local_root says
+which folder that is); an output name that exists before its write; a failed
+write. An out folder whose file system cannot make hard links exits 1, also with
+nothing written.
 
 Outputs:
   items.jsonl       the reader's items, with text; it stays under handoff/local/
@@ -42,6 +44,9 @@ OUTPUT_FILES = ("items.jsonl", "join_header.json")
 REFUSAL_REASONS = ("missing_in_corpus", "null_title")
 WEAK_FIELDS = ("id", "client", "labels", "queue_reason")
 CORPUS_FIELDS = ("id", "client", "title")
+# The reasons weak_labels.py writes (its QUEUE_REASONS), repeated here so that this
+# file does not load weak_labels.py. A test pins the two equal.
+QUEUE_REASONS = ("no_rule", "category_only", "keyword_only", "agree", "conflict")
 
 
 class JoinError(Exception):
@@ -70,6 +75,24 @@ def _load_atomic_write():
 
 
 atomic_write = _load_atomic_write()
+
+
+def find_local_root(repo):
+    """Return the project's handoff/local/: in `repo`, or the nearest one above it.
+
+    The clone may sit inside a project folder that holds handoff/local/, so the
+    folders above `repo` are searched too. If none has one, the path in `repo` is
+    returned. A handoff/local/ anywhere else is never the project's.
+    """
+    for folder in (repo, *repo.parents):
+        root = folder / "handoff" / "local"
+        if root.is_dir():
+            return root
+    return repo / "handoff" / "local"
+
+
+# This file is ml/labelling/join_items.py, so the repo root is two folders up.
+LOCAL_ROOT = find_local_root(Path(__file__).resolve().parents[2])
 
 
 def sha256_file(path):
@@ -125,13 +148,9 @@ def read_rows(path, what, fields):
 
 
 def check_out(out):
-    """Refuse an out folder that is not empty or not under handoff/local/."""
+    """Refuse an out folder that is not empty or not under LOCAL_ROOT."""
     out = Path(out)
-    parts = [part.casefold() for part in out.resolve().parts]
-    inside = any(
-        parts[i : i + 2] == ["handoff", "local"] for i in range(len(parts) - 1)
-    )
-    if not inside:
+    if not out.resolve().is_relative_to(LOCAL_ROOT.resolve()):
         raise JoinError("the out folder must be under handoff/local/")
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise JoinError("the out folder must be empty or absent")
@@ -144,6 +163,8 @@ def join(weak, corpus, class_by_queue=False):
     items = []
     for record_id in sorted(weak):
         row = weak[record_id]
+        if class_by_queue and row["queue_reason"] not in QUEUE_REASONS:
+            raise JoinError(f"{record_id}: queue_reason is not a known reason")
         match = corpus.get(record_id)
         if match is None:
             refused["missing_in_corpus"].append(record_id)
