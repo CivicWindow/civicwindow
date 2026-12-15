@@ -1,0 +1,18 @@
+# Required checks
+
+The rulesets on `dev` and `main` require six status checks on a pull request. Each check name is the name of a job in a workflow file.
+
+| Check name | Workflow file | What the job runs |
+|---|---|---|
+| `commit-messages` | [`repo-checks.yml`](../../.github/workflows/repo-checks.yml) | the closing-keyword rule on the commit messages |
+| `secret-scan` | [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Gitleaks on the commit history and the working tree |
+| `python-checks` | [`python.yml`](../../.github/workflows/python.yml) | the lock file check, Ruff and pytest |
+| `android-build` | [`android.yml`](../../.github/workflows/android.yml) | the debug build and the device-test build |
+| `android-unit-tests` | [`android.yml`](../../.github/workflows/android.yml) | the unit tests and the coverage report |
+| `android-static-analysis` | [`android.yml`](../../.github/workflows/android.yml) | ktlint and Android Lint |
+
+`repo-checks.yml` also runs `commit-format`. It is advisory and is not a required check.
+
+**When they run.** All four workflow files run on a pull request into `dev` or `main`, on a push to `dev` or `main`, and when started by hand. No workflow runs on a pull request into a role branch (`role/*`), so such a pull request shows none of these checks. Before you open one, run the commands for your area on your own machine ([development environment](DEV_ENVIRONMENT.md#first-build-test-and-check-commands)).
+
+**When a job is renamed or removed.** The rulesets list the checks by name. Change the rulesets and this table in the same piece of work.

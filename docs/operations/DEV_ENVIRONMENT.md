@@ -172,11 +172,14 @@ The checks of the `ai-ml` role, which owns `ml/` (the Python job, `python-checks
 uv sync --locked
 uv run ruff check . ../scripts
 uv run ruff format --check . ../scripts
+uv run ruff check ../connectors ../modules/data
+uv run ruff format --check ../connectors ../modules/data
 uv run pytest --cov --cov-branch --cov-report=term-missing
 uv run pytest ../scripts/validation/tests
+uv run pytest ../connectors ../modules/data
 ```
 
-Ruff checks style and format and pytest runs the tests. Open: confirmed at the first build: the coverage options of the third `pytest` command and the command `uv run pytest ../scripts/validation/tests`. There is no coverage threshold.
+Ruff checks style and format and pytest runs the tests. Open: confirmed at the first build: the coverage options of `uv run pytest --cov --cov-branch --cov-report=term-missing` and the command `uv run pytest ../scripts/validation/tests`. There is no coverage threshold.
 
 The checks every member can run before a pull request (the jobs `commit-messages`, `commit-format` and `secret-scan`), from the repository root. `<base>` is the commit before the range and `<head>` is the last commit of the range:
 
