@@ -179,7 +179,7 @@ uv run pytest ../scripts/validation/tests
 uv run pytest ../connectors ../modules/data
 ```
 
-Ruff checks style and format and pytest runs the tests. Open: confirmed at the first build: the coverage options of the third `pytest` command and the command `uv run pytest ../scripts/validation/tests`. There is no coverage threshold.
+Ruff checks style and format and pytest runs the tests. Open: confirmed at the first build: the coverage options of `uv run pytest --cov --cov-branch --cov-report=term-missing` and the command `uv run pytest ../scripts/validation/tests`. There is no coverage threshold.
 
 The checks every member can run before a pull request (the jobs `commit-messages`, `commit-format` and `secret-scan`), from the repository root. `<base>` is the commit before the range and `<head>` is the last commit of the range:
 
