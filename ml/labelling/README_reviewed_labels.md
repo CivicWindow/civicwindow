@@ -70,3 +70,4 @@ One JSON object with exactly these five keys. Each value is a full sha256, taken
 
 - `build_rows.py` reads `taxonomy_sha256` and stops if it isn't v0's. The other four are for tracing.
 - If the labels change after the header is written, write the header again.
+- `select_sample.py` never replaces an earlier `selection.csv`. If its out folder already holds one, it exits 1 and changes nothing. Use a new folder for a new selection.

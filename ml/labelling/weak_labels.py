@@ -18,8 +18,9 @@ On a mismatch it exits 3 and writes nothing. Its three outputs hold ids, labels,
 rule ids and counts only, never record text. It makes no network call and
 imports no HTTP or SDK module.
 
-Exit codes: 0 done; 2 a refused input (rules, taxonomy, records, out folder);
-3 a file that does not match the sums file.
+Exit codes: 0 done; 1 the out folder's file system cannot make hard links; 2 a
+refused input (rules, taxonomy, records, out folder) or a failed write; 3 a file
+that does not match the sums file.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import importlib.util
 import io
 import json
 import re
@@ -77,6 +79,28 @@ class SumsError(WeakLabelError):
     """A file does not match the sums file, or is not listed in it."""
 
     exit_code = 3
+
+
+class NoHardLinkError(WeakLabelError):
+    """The out folder's file system cannot make hard links."""
+
+    exit_code = 1
+
+
+def _load_atomic_write():
+    """Load ml/labelling/_atomic_write.py once, from its path, under one name."""
+    name = "civicwindow_ml_labelling_atomic_write"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parents[1] / "labelling" / "_atomic_write.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+atomic_write = _load_atomic_write()
 
 
 @dataclass(frozen=True)
@@ -415,6 +439,29 @@ def render_outputs(rows, header):
     }
 
 
+def write_outputs(out, files):
+    """Write the outputs through ml/labelling/_atomic_write.py: all or none.
+
+    A final name that exists, or appears before its link, is refused, never
+    overwritten. On any failure the files this call made are removed, and the
+    folder too if this call created it. A file system without hard links exits 1.
+    If the cleanup cannot remove a file (a scanner may hold it open), the leftover
+    file (a ``.<name>.tmp`` or a final) makes the command refuse its next run into
+    that folder (the out folder must be empty or absent), and makes a direct call
+    to this function raise a WeakLabelError that names FileExistsError but no path:
+    delete it by hand.
+    """
+    data = {name: files[name].encode("utf-8") for name in OUTPUT_FILES}
+    try:
+        atomic_write.write_all(out, data)
+    except atomic_write.LinkUnsupportedError as err:
+        raise NoHardLinkError(f"cannot write the outputs: {err}") from None
+    except OSError as err:
+        raise WeakLabelError(
+            f"cannot write the outputs: {type(err).__name__}"
+        ) from None
+
+
 def run(copy, sums, out, rules_path=DEFAULT_RULES, taxonomy_path=DEFAULT_TAXONOMY):
     """Label every record of the copy and write the three outputs to `out`."""
     out = Path(out)
@@ -426,9 +473,7 @@ def run(copy, sums, out, rules_path=DEFAULT_RULES, taxonomy_path=DEFAULT_TAXONOM
     rows = [label_record(r, rules) for r in read_records(verified)]
     header = build_header(copy, sums_sha256, rules_sha256, taxonomy_sha256, rows)
     files = render_outputs(rows, header)
-    out.mkdir(parents=True, exist_ok=True)
-    for name in OUTPUT_FILES:
-        (out / name).write_bytes(files[name].encode("utf-8"))
+    write_outputs(out, files)
     return header
 
 

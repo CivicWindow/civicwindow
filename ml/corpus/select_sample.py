@@ -28,9 +28,9 @@ call.
 import argparse
 import csv
 import hashlib
+import importlib.util
 import io
 import json
-import os
 import random
 import sys
 from collections import Counter, defaultdict
@@ -179,53 +179,53 @@ def sha256_of(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def _load_atomic_write():
+    """Load ml/labelling/_atomic_write.py once, from its path, under one name."""
+    name = "civicwindow_ml_labelling_atomic_write"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parents[1] / "labelling" / "_atomic_write.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+atomic_write = _load_atomic_write()
+
+
 def write_selection(pairs, out_dir, manifest_sha256, n, seed, extra=None):
     """Write ``selection.csv`` and ``selection_header.json`` into ``out_dir``.
 
     ``extra`` holds further header fields; without it the header is as before. Both
-    files are written under temporary names and renamed only when both are complete.
-    On any failure the partial files are removed, and the folder too if this call
-    created it; then the error is raised again.
+    files are written through ml/labelling/_atomic_write.py: all or none. An earlier
+    selection in ``out_dir`` is refused, never replaced. On any failure the files
+    this call made are removed, and the folder too if this call created it; then the
+    error is raised again.
+    If the cleanup cannot remove a file (a scanner may hold it open), a leftover
+    file (a ``.<name>.tmp`` or a final) makes the next run fail with a
+    FileExistsError, and the one-line message names no path: delete it by hand.
     """
-    out_dir = Path(out_dir)
-    created = not out_dir.exists()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    selection = out_dir / "selection.csv"
-    header_file = out_dir / "selection_header.json"
-    temp_selection = out_dir / ".selection.csv.tmp"
-    temp_header = out_dir / ".selection_header.json.tmp"
-    renamed = []
-    try:
-        with open(temp_selection, "w", encoding="utf-8", newline="") as handle:
-            writer = csv.writer(handle, lineterminator="\n")
-            writer.writerow(["client", "id"])
-            writer.writerows(pairs)
-        header = {
-            "n": n,
-            "seed": seed,
-            "rule": RULE,
-            "python_version": sys.version,
-            "manifest_sha256": manifest_sha256,
-            "selection_sha256": sha256_of(temp_selection),
-            **(extra or {}),
-        }
-        text = json.dumps(header, indent=2, sort_keys=True) + "\n"
-        temp_header.write_text(text, encoding="utf-8")
-        os.replace(temp_selection, selection)
-        renamed.append(selection)
-        os.replace(temp_header, header_file)
-    except BaseException:
-        for path in (temp_selection, temp_header, *renamed):
-            try:
-                path.unlink(missing_ok=True)
-            except OSError:
-                pass
-        if created:
-            try:
-                out_dir.rmdir()
-            except OSError:
-                pass
-        raise
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(["client", "id"])
+    writer.writerows(pairs)
+    data = buffer.getvalue().encode("utf-8")
+    header = {
+        "n": n,
+        "seed": seed,
+        "rule": RULE,
+        "python_version": sys.version,
+        "manifest_sha256": manifest_sha256,
+        "selection_sha256": hashlib.sha256(data).hexdigest(),
+        **(extra or {}),
+    }
+    text = json.dumps(header, indent=2, sort_keys=True) + "\n"
+    atomic_write.write_all(
+        out_dir,
+        {"selection.csv": data, "selection_header.json": text.encode("utf-8")},
+    )
     return header
 
 
@@ -271,6 +271,9 @@ def main(argv=None):
         return 1
     try:
         write_selection(pairs, args.out, manifest_sha256, args.n, args.seed, extra)
+    except atomic_write.LinkUnsupportedError as error:
+        print(f"select_sample: cannot write the selection ({error})", file=sys.stderr)
+        return 1
     except OSError as error:
         reason = type(error).__name__
         print(f"select_sample: cannot write the selection ({reason})", file=sys.stderr)
