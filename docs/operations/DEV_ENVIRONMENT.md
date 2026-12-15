@@ -99,7 +99,6 @@ Write the exact installed versions in this table on your machine, in your own no
 | Android SDK Platform-Tools (android) | 37.0.1 | | |
 | uv (data-platform, ai-ml) | 0.13.7 | | |
 | Python (data-platform, ai-ml) | 3.12 | | |
-| Gradle, only for the first run | 9.6.0 | | |
 | An unavailable artifact or tool | none expected | | |
 
 Record also the operating system version and any tool or artifact that is unavailable to you ([role onboarding](ROLE_ONBOARDING.md)).
@@ -108,11 +107,35 @@ Record also the operating system version and any tool or artifact that is unavai
 
 The wrapper scripts and the wrapper jar are made by a tool, checked in and never written by hand. The repository has them: `gradlew`, `gradlew.bat` and `gradle/wrapper/gradle-wrapper.jar`. Everyone uses `gradlew` and `gradlew.bat`, and no installed Gradle is needed.
 
+Check the wrapper (not yet run):
+
+```powershell
+./gradlew --version
+```
+
+It should report Gradle 9.6.0 and JDK 17.
+
+### Files Gradle makes for the build
+
+The dependency verification metadata, `gradle/verification-metadata.xml`, is made by Gradle and checked in. A new member does not write it. It is written again only when the build's dependencies change (not yet run):
+
+```powershell
+./gradlew --write-verification-metadata sha256 help
+```
+
+The verification command comes from Gradle's [dependency verification documentation](https://docs.gradle.org/9.0.0/userguide/dependency_verification.html) for Gradle 9.0.0; open: the form for 9.6.0 is confirmed at the first build.
+
+The repository has no Gradle dependency lock file yet. The command that writes the Gradle dependency lock file uses Gradle's write-locks option; open: the exact command is confirmed at the first build.
+
+### Only when the Gradle version changes
+
+A new member skips this part. The Gradle version is changed only by running the wrapper command again with the new version and its published sha256, and that needs a Gradle installed on the machine.
+
 | Tool | Exact version | Official source | Why the project needs it | Check and what it prints | Roles |
 |---|---|---|---|---|---|
-| Gradle (first run only) | 9.6.0 (proposed baseline, checked again at the first build) | Gradle Docs, ["Installation"](https://docs.gradle.org/current/userguide/installation.html) and ["Gradle Wrapper"](https://docs.gradle.org/9.6.0/userguide/gradle_wrapper.html); Gradle ["Release checksums"](https://gradle.org/release-checksums/) | [ADR-0002](../adr/0002-build-toolchain.md); the [Gradle README](../../gradle/README.md) and `gradle/wrapper/gradle-wrapper.properties` (the wrapper and its checksum) | `gradle -v` prints the Gradle version; afterwards `./gradlew --version` | whoever runs the first-run command, once; everyone else uses `gradlew` |
+| Gradle (only when the Gradle version changes) | 9.6.0 (proposed baseline, checked again at the first build) | Gradle Docs, ["Installation"](https://docs.gradle.org/current/userguide/installation.html) and ["Gradle Wrapper"](https://docs.gradle.org/9.6.0/userguide/gradle_wrapper.html); Gradle ["Release checksums"](https://gradle.org/release-checksums/) | [ADR-0002](../adr/0002-build-toolchain.md); `gradle/wrapper/gradle-wrapper.properties` (the wrapper and its checksum) | `gradle -v` prints the Gradle version; afterwards `./gradlew --version` | whoever changes the Gradle version; everyone else uses `gradlew` |
 
-One-time Gradle install (not yet run):
+Gradle install, only for a version change (not yet run):
 
 1. Download the Gradle 9.6.0 binary-only zip (`gradle-9.6.0-bin.zip`) from the [Gradle releases page](https://gradle.org/releases/). Its SHA256 checksum is `bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01` (the [release checksums](https://gradle.org/release-checksums/) page lists it). The installation page's examples show a newer Gradle; use 9.6.0.
 2. Unzip it into a folder of your choice and add its `bin` folder to `Path`. Open: the folder and the `Path` step are confirmed at the first build.
@@ -122,29 +145,13 @@ One-time Gradle install (not yet run):
    gradle -v
    ```
 
-Then, from the repository root, make the wrapper files (not yet run):
+Then, from the repository root, run the wrapper command with the version and its sha256. For Gradle 9.6.0 it is (not yet run):
 
 ```powershell
 gradle wrapper --gradle-version 9.6.0 --distribution-type bin --gradle-distribution-sha256-sum bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01
 ```
 
 It makes `gradlew`, `gradlew.bat` and `gradle/wrapper/gradle-wrapper.jar`, and the settings in `gradle/wrapper/gradle-wrapper.properties` must equal the same values.
-
-Then write the dependency verification metadata and the lock files. Both are made by Gradle and checked in (not yet run):
-
-```powershell
-gradle --write-verification-metadata sha256 help
-```
-
-The verification command comes from Gradle's [dependency verification documentation](https://docs.gradle.org/9.0.0/userguide/dependency_verification.html) for Gradle 9.0.0; open: the form for 9.6.0 is confirmed at the first build. The command that writes the lock files uses Gradle's write-locks option; open: the exact command is confirmed at the first build.
-
-Finally, check the wrapper (not yet run):
-
-```powershell
-./gradlew --version
-```
-
-It should report Gradle 9.6.0 and JDK 17.
 
 ## First build, test and check commands
 
