@@ -1,6 +1,6 @@
-"""Join weak labels to the corpus into label_batch.py's items file (L115a).
+"""Join weak labels to the corpus into label_batch.py's items file.
 
-weak_labels.jsonl (L115a) holds no text, and label_batch.py's items reader needs
+weak_labels.jsonl holds no text, and label_batch.py's items reader needs
 `id`, `text` and `source` (check_item_row, :271-289). This step joins the weak
 labels to corpus.jsonl (L112b) on `id` and writes that items file. label_batch.py
 is not edited.
@@ -223,7 +223,7 @@ def run(weak_path, corpus_path, out, class_by_queue=False):
 def make_parser():
     """Return the command-line parser."""
     parser = argparse.ArgumentParser(
-        prog="join_items", description="Join weak labels to the corpus (L115a)."
+        prog="join_items", description="Join weak labels to the corpus."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     join_parser = commands.add_parser("join", help="write label_batch.py items")

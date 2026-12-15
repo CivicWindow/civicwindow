@@ -1,5 +1,5 @@
 # Enforcement: pytest runs this file; Ruff checks it in the python-checks job of CI.
-"""Tests B-1 to B-24 for ml/labelling/build_rows.py (the L116 training-row builder).
+"""Tests B-1 to B-24 for ml/labelling/build_rows.py (the training-row builder).
 
 Every fixture is synthetic and made in tmp_path: invented ids, invented titles
 carrying the marker ZZ-SECRET-TEXT, and the nine taxonomy v0 label ids. No
@@ -250,12 +250,12 @@ def test_b4_an_id_missing_in_the_corpus_is_dropped_and_counted(build: Any) -> No
 
 
 def test_b4_null_title_is_not_a_drop_class() -> None:
-    """Check null_title is gone from the drop classes (E-0506, T-037r3d :26)."""
+    """Check null_title is gone from the drop classes."""
     assert "null_title" not in br.DROP_REASONS
 
 
 def test_b5_an_unknown_label_id_is_fatal(build: Any) -> None:
-    """Check a label outside taxonomy v0 exits 2 and writes nothing (E-0457)."""
+    """Check a label outside taxonomy v0 exits 2 and writes nothing."""
     labels = [*OK_LABELS, lab("syn-unk", ["housing", "not_a_topic"])]
     result = build(labels, [*OK_CORPUS, doc("syn-unk")])
     assert result.code == 2
@@ -271,7 +271,7 @@ def test_b5_an_unknown_label_in_a_none_fits_row_is_fatal(build: Any) -> None:
 
 
 def test_b6_a_repeated_label_drops_the_row_and_is_counted(build: Any) -> None:
-    """Check a row with a label twice is absent and counted (G-T2)."""
+    """Check a row with a label twice is absent and counted."""
     labels = [*OK_LABELS, lab("syn-rep", ["housing", "housing"])]
     result = build(labels, [*OK_CORPUS, doc("syn-rep")])
     assert result.code == 0
@@ -283,7 +283,7 @@ def test_b6_a_repeated_label_drops_the_row_and_is_counted(build: Any) -> None:
 
 
 def test_b7_an_id_repeated_in_the_labels_is_fatal(build: Any) -> None:
-    """Check a repeated labels id exits 2 and writes nothing (G-T2)."""
+    """Check a repeated labels id exits 2 and writes nothing."""
     labels = [*OK_LABELS, lab("syn-a", ["zoning"])]
     result = build(labels, OK_CORPUS)
     assert result.code == 2
@@ -292,7 +292,7 @@ def test_b7_an_id_repeated_in_the_labels_is_fatal(build: Any) -> None:
 
 
 def test_b8_an_id_repeated_in_the_corpus_is_fatal(build: Any) -> None:
-    """Check a repeated corpus id exits 2 and writes nothing (G-T2)."""
+    """Check a repeated corpus id exits 2 and writes nothing."""
     result = build(OK_LABELS, [*OK_CORPUS, doc("syn-b", "another title")])
     assert result.code == 2
     assert _nothing_written(result)
@@ -480,7 +480,7 @@ def test_b14_a_run_writes_only_the_out_file(build: Any, local: Path) -> None:
     assert printed == br.hashlib.sha256(result.out.read_bytes()).hexdigest()
 
 
-# B-15: every stop is found before the output is opened (E-0457).
+# B-15: every stop is found before the output is opened.
 
 _OPENED: list[str] = []
 
@@ -545,7 +545,7 @@ def test_b15_the_spy_sees_the_output_open_on_a_good_run(
     assert [Path(p) for p in _OPENED] == [result.out]
 
 
-# Rule 8, the taxonomy header check (T-037r3c, AC-9): only a v0 header passes.
+# Rule 8, the taxonomy header check: only a v0 header passes.
 
 
 def test_header_with_the_v0_sha_passes(build: Any) -> None:
@@ -608,7 +608,7 @@ def _fatal(result: Result) -> None:
     assert MARK not in result.stderr
 
 
-# B-16: a row of either input missing a needed key is fatal (T-037r3d :25-33).
+# B-16: a row of either input missing a needed key is fatal.
 
 B16_CASES = {
     "labels no id": (
