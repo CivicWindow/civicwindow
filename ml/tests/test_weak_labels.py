@@ -528,3 +528,24 @@ def test_a_non_empty_out_folder_is_refused(synthetic_copy):
     (out / "keep.txt").write_bytes(b"x")
     assert weak_labels.main(run_args(copy, sums, out, rules, taxonomy)) == 2
     assert [p.name for p in out.iterdir()] == ["keep.txt"]
+
+
+# Fails before the change: the PermissionError is not caught.
+def test_an_out_folder_that_cannot_be_listed_is_refused(
+    synthetic_copy, monkeypatch, capsys
+):
+    """Check that an out folder the system will not list exits 2 with one line."""
+    root, copy, sums, rules, taxonomy = synthetic_copy
+    out = root / "out"
+    out.mkdir()
+
+    def refuse(self):
+        """Refuse to list a folder, as the system does without read access."""
+        raise PermissionError(f"synthetic: no access to {self}")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "iterdir", refuse)
+        assert weak_labels.main(run_args(copy, sums, out, rules, taxonomy)) == 2
+    err = capsys.readouterr().err
+    assert err == "weak_labels: cannot read the out folder: PermissionError\n"
+    assert list(out.iterdir()) == []
