@@ -129,29 +129,13 @@ The repository has no Gradle dependency lock file yet. The command that writes t
 
 ### Only when the Gradle version changes
 
-A new member skips this part. The Gradle version is changed only by running the wrapper command again with the new version and its published sha256, and that needs a Gradle installed on the machine.
-
-| Tool | Exact version | Official source | Why the project needs it | Check and what it prints | Roles |
-|---|---|---|---|---|---|
-| Gradle (only when the Gradle version changes) | 9.6.0 (proposed baseline, checked again at the first build) | Gradle Docs, ["Installation"](https://docs.gradle.org/current/userguide/installation.html) and ["Gradle Wrapper"](https://docs.gradle.org/9.6.0/userguide/gradle_wrapper.html); Gradle ["Release checksums"](https://gradle.org/release-checksums/) | [ADR-0002](../adr/0002-build-toolchain.md); `gradle/wrapper/gradle-wrapper.properties` (the wrapper and its checksum) | `gradle -v` prints the Gradle version; afterwards `./gradlew --version` | whoever changes the Gradle version; everyone else uses `gradlew` |
-
-Gradle install, only for a version change (not yet run):
-
-1. Download the Gradle 9.6.0 binary-only zip (`gradle-9.6.0-bin.zip`) from the [Gradle releases page](https://gradle.org/releases/). Its SHA256 checksum is `bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01` (the [release checksums](https://gradle.org/release-checksums/) page lists it). The installation page's examples show a newer Gradle; use 9.6.0.
-2. Unzip it into a folder of your choice and add its `bin` folder to `Path`. Open: the folder and the `Path` step are confirmed at the first build.
-3. Check the install in a new PowerShell 7 window. Gradle needs JDK 17 or higher:
-
-   ```powershell
-   gradle -v
-   ```
-
-Then, from the repository root, run the wrapper command with the version and its sha256. For Gradle 9.6.0 it is (not yet run):
+A new member skips this part. The Gradle version is changed by running the wrapper task through the checked-in wrapper, with the new version and its published sha256 from Gradle's [release checksums](https://gradle.org/release-checksums/) page. For Gradle 9.6.0, from the repository root (not yet run):
 
 ```powershell
-gradle wrapper --gradle-version 9.6.0 --distribution-type bin --gradle-distribution-sha256-sum bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01
+./gradlew :wrapper --gradle-version 9.6.0 --distribution-type bin --gradle-distribution-sha256-sum bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01
 ```
 
-It makes `gradlew`, `gradlew.bat` and `gradle/wrapper/gradle-wrapper.jar`, and the settings in `gradle/wrapper/gradle-wrapper.properties` must equal the same values.
+Then run the same command a second time (not yet run). Gradle's ["Gradle Wrapper"](https://docs.gradle.org/9.6.0/userguide/gradle_wrapper.html) page gives the reason: the first run updates `gradle/wrapper/gradle-wrapper.properties` only, and leaves the wrapper itself in `gradle/wrapper/gradle-wrapper.jar` untouched. After the second run, the settings in `gradle/wrapper/gradle-wrapper.properties` must equal the values in the command.
 
 ## First build, test and check commands
 
