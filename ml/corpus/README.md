@@ -1,4 +1,4 @@
-## Sample corpus from the records copy (L112b)
+## Sample corpus from the records copy
 
 `build_corpus.py build --copy <copy> --sums <copy>/SHA256SUMS.txt --out <out>` builds the sample corpus from a local records copy. It makes no live pull and no network call.
 

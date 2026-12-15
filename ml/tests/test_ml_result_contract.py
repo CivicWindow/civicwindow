@@ -233,10 +233,10 @@ def test_each_required_field_is_required(name, path):
         (("model", "companions_sha256"), "0" * 63, "pattern_mismatch"),
         (("model", "name"), "a" * 129, "pattern_mismatch"),
         (("model", "name"), "two words", "pattern_mismatch"),
-        # G-7: "$" must not match before a final line break.
+        # "$" must not match before a final line break.
         (("model", "name"), "model\n", "pattern_mismatch"),
         (("labels", 0, "confidence"), True, "wrong_type"),
-        # S-7: the record id has minLength 1.
+        # The record id has minLength 1.
         (("record", "id"), "", "too_short"),
     ],
 )
@@ -268,7 +268,7 @@ def test_a_record_ranked_twice_is_named():
     assert ("record_repeated", "#/matches/1/record") in failures(result, "matcher")
 
 
-# G-1: a score equal to its threshold is not uncertain (contract :94).
+# A score equal to its threshold is not uncertain (contract :94).
 def test_a_match_at_its_threshold_is_not_uncertain():
     """Check that a score equal to its threshold passes as not uncertain."""
     result = load("matcher_valid_with_threshold")
@@ -277,7 +277,7 @@ def test_a_match_at_its_threshold_is_not_uncertain():
     assert failures(result, "matcher") == []
 
 
-# G-3: a threshold without uncertain is the other half of pair_incomplete.
+# A threshold without uncertain is the other half of pair_incomplete.
 def test_a_threshold_without_uncertain_is_incomplete():
     """Check that a threshold without uncertain fails as pair_incomplete."""
     path = ("matches", 0, "uncertain")
@@ -285,7 +285,7 @@ def test_a_threshold_without_uncertain_is_incomplete():
     assert failures(result, "matcher") == [("pair_incomplete", "#/matches/0")]
 
 
-# G-5: no model under the two other load failures.
+# No model under the two other load failures.
 @pytest.mark.parametrize("status", ("model_missing", "model_incompatible"))
 def test_a_model_under_a_load_failure_is_named(status):
     """Check that a model under a load failure fails as model_on_failure."""
@@ -295,7 +295,7 @@ def test_a_model_under_a_load_failure_is_named(status):
     assert failures(result, "classifier") == [("model_on_failure", "#/model")]
 
 
-# G-6: each limit is read from the schema, not typed in.
+# Each limit is read from the schema, not typed in.
 def test_a_list_one_over_its_max_items_is_named():
     """Check that a label list one over the schema's maxItems fails as too_many."""
     schema = checker.load_schema("classifier")
@@ -327,7 +327,7 @@ def test_an_unsupported_keyword_is_a_named_failure():
     ]
 
 
-# G-8: a type given as a list is a named problem, not a TypeError.
+# A type given as a list is a named problem, not a TypeError.
 def test_a_type_list_is_a_named_schema_problem():
     """Check that a schema type given as a list fails as schema_not_valid."""
     assert checker.schema_problems({"type": ["string", "null"]}) == [
@@ -335,9 +335,9 @@ def test_a_type_list_is_a_named_schema_problem():
     ]
 
 
-# The id cases (T-020 R4-4, R4-5 and r4 R5-1 to R5-4). Each JSON text below is a
-# string of ASCII with the backslash built by chr(92), so the source holds no
-# backslash-u (T-020 D-6). The escape stays text until json.loads reads it, so no
+# The id cases: record and label ids that hold a character outside ASCII. Each JSON
+# text below is a string of ASCII with the backslash built by chr(92), so the source
+# holds no backslash-u. The escape stays text until json.loads reads it, so no
 # editor or copy can store a lone surrogate or a non-ASCII character.
 BS = chr(92)
 S6_HALFWIDTH = '{"id": "' + BS + 'uFF61"}'
@@ -440,7 +440,7 @@ def test_s10_equal_confidence_labels_are_in_label_id_order():
     ]
 
 
-# R5-2: the drift test keeps SCALAR_ID_PATHS equal to the ids the schemas hold.
+# The drift test keeps SCALAR_ID_PATHS equal to the ids the schemas hold.
 def schema_id_paths(schema, where="#"):
     """Return the generic paths of every record id and label id in a schema."""
     found = set()
@@ -476,7 +476,7 @@ def test_the_drift_test_fails_on_a_new_label_id():
     assert all_id_paths(schemas) != set(checker.SCALAR_ID_PATHS)
 
 
-# T-020r5 C-1 to C-5: the version gate (contract :10). Each case changes only
+# The version gate (contract :10). Each case changes only
 # contract_version, in memory, on one VALID example of each kind.
 COMPAT = ("classifier_valid_mixed", "matcher_valid_five_ranked")
 VERSION = ("contract_version",)
@@ -484,21 +484,21 @@ VERSION = ("contract_version",)
 
 @pytest.mark.parametrize("name", COMPAT)
 def test_c1_a_newer_minor_is_read(name):
-    """Check that a v0.1 reader accepts a v0.2 payload (C-1)."""
+    """Check that a v0.1 reader accepts a v0.2 payload."""
     result = changed(name, VERSION, "v0.2")
     assert failures(result, kind_of(name)) == []
 
 
 @pytest.mark.parametrize("name", COMPAT)
 def test_c2_a_two_digit_minor_is_read(name):
-    """Check that a v0.1 reader accepts a v0.10 payload (C-2)."""
+    """Check that a v0.1 reader accepts a v0.10 payload."""
     result = changed(name, VERSION, "v0.10")
     assert failures(result, kind_of(name)) == []
 
 
 @pytest.mark.parametrize("name", COMPAT)
 def test_c3_another_major_is_refused(name):
-    """Check that a v1.0 payload fails at contract_version (C-3)."""
+    """Check that a v1.0 payload fails at contract_version."""
     result = changed(name, VERSION, "v1.0")
     assert failures(result, kind_of(name)) == [
         ("pattern_mismatch", "#/contract_version")
@@ -508,7 +508,7 @@ def test_c3_another_major_is_refused(name):
 @pytest.mark.parametrize("version", ("v0.01", "0.1", "v0."))
 @pytest.mark.parametrize("name", COMPAT)
 def test_c4_a_malformed_version_is_refused(name, version):
-    """Check that a malformed version fails at contract_version (C-4)."""
+    """Check that a malformed version fails at contract_version."""
     result = changed(name, VERSION, version)
     assert failures(result, kind_of(name)) == [
         ("pattern_mismatch", "#/contract_version")
@@ -517,6 +517,6 @@ def test_c4_a_malformed_version_is_refused(name, version):
 
 @pytest.mark.parametrize("name", COMPAT)
 def test_c5_the_current_minor_is_read(name):
-    """Check that a v0.1 payload still passes, as the control (C-5)."""
+    """Check that a v0.1 payload still passes, as the control."""
     result = changed(name, VERSION, "v0.1")
     assert failures(result, kind_of(name)) == []

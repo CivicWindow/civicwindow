@@ -122,7 +122,7 @@ def test_the_owner_review_replaces_a_label_and_the_second_judge_does_not():
     assert report["agreement"]["percent_agreement"] == 0.0
 
 
-# J-2. Fails on: any second-judge label reaching the labels or the precision.
+# Fails on: any second-judge label reaching the labels or the precision.
 def test_every_second_label_changed_leaves_labels_and_precision_byte_equal():
     """Check that changing every second label changes no label and no precision."""
     primary = [pair(n, label=v) for n, v in enumerate(MIXED)]
@@ -152,7 +152,7 @@ def test_the_mean_is_over_interests():
     assert report["headline"] == "strict"
 
 
-# J-3. Fails on: percent agreement reported as kappa, or chance agreement left out.
+# Fails on: percent agreement reported as kappa, or chance agreement left out.
 def test_kappa_on_a_known_table():
     """Check agreement 3/4 and kappa 0.5 on a hand-computed table, with n."""
     labels = ["relevant"] * 2 + ["irrelevant"] * 2
@@ -164,7 +164,7 @@ def test_kappa_on_a_known_table():
     assert round(result["cohen_kappa"], 4) == 0.5
 
 
-# J-3. Fails on: a division by zero, or a figure printed without its count.
+# Fails on: a division by zero, or a figure printed without its count.
 def test_kappa_is_undefined_when_both_judges_use_one_label():
     """Check that one shared label gives kappa None, printed as undefined with n."""
     primary = [pair(n) for n in range(3)]
@@ -175,7 +175,7 @@ def test_kappa_is_undefined_when_both_judges_use_one_label():
     assert rank.figure(result["percent_agreement"], 3) == "1.0000 (n=3)"
 
 
-# J-3. Fails on: all-disagree mistaken for no data, or n = 0 taken as agreement.
+# Fails on: all-disagree mistaken for no data, or n = 0 taken as agreement.
 def test_all_pairs_disagreeing_and_no_overlap():
     """Check the all-disagree case, and that an empty overlap is refused."""
     primary = [pair(n) for n in range(4)]
@@ -186,7 +186,7 @@ def test_all_pairs_disagreeing_and_no_overlap():
         ranking.agreement(primary, [])
 
 
-# J-4. Fails on: a normal interval in place of Wilson, or a bound outside 0 to 1.
+# Fails on: a normal interval in place of Wilson, or a bound outside 0 to 1.
 @pytest.mark.parametrize(
     ("errors", "n", "low", "high"),
     [(0, 10, 0.0, 0.2775), (10, 10, 0.7225, 1.0), (2, 10, 0.0567, 0.5098)],
@@ -197,7 +197,7 @@ def test_wilson_interval_on_hand_values(errors, n, low, high):
     assert result == pytest.approx((low, high), abs=1e-4)
 
 
-# J-4. Fails on: no reviewed pair, or more errors than pairs, given an interval.
+# Fails on: no reviewed pair, or more errors than pairs, given an interval.
 @pytest.mark.parametrize(("errors", "n"), [(0, 0), (3, 2), (-1, 2)])
 def test_wilson_interval_refuses_impossible_counts(errors, n):
     """Check that n = 0 and counts outside 0 to n are refused."""
@@ -205,7 +205,7 @@ def test_wilson_interval_refuses_impossible_counts(errors, n):
         ranking.wilson_interval(errors, n)
 
 
-# J-4. Fails on: the owner's error rate taken from the second judge, or no e and n.
+# Fails on: the owner's error rate taken from the second judge, or no e and n.
 def test_the_owner_review_has_its_own_interval_with_e_and_n():
     """Check that the owner's review is scored against the primary, with e and n."""
     primary = [pair(n) for n in range(5)]
@@ -220,7 +220,7 @@ def test_the_owner_review_has_its_own_interval_with_e_and_n():
     assert "owner review: 1 errors in 2, 95% Wilson" in printed
 
 
-# J-5. Fails on: a flag missed, flags in the second file's order, or a label changed.
+# Fails on: a flag missed, flags in the second file's order, or a label changed.
 def test_the_flags_list_each_disagreement_in_primary_order():
     """Check the flags: each differing pair, primary order, both labels, no change."""
     primary = [pair(n, label=v) for n, v in enumerate(MIXED)]
@@ -238,10 +238,10 @@ def test_the_flags_list_each_disagreement_in_primary_order():
     assert json.dumps(primary, sort_keys=True) == kept
 
 
-# J-6. Fails on: a branch on the judge's name, so another judge is treated otherwise.
+# Fails on: a branch on the judge's name, so another judge is treated otherwise.
 @pytest.mark.parametrize("judge_id", ["synthetic-judge-s", "synthetic-judge-c"])
 def test_another_judge_gets_the_same_checks_and_results(judge_id):
-    """Check that J-1, J-2 and J-5 give the same results for any judge_id."""
+    """Check that the checks, figures and flags are the same for any judge_id."""
     primary = [pair(n, label=v) for n, v in enumerate(MIXED)]
     second = relabel(primary, ["relevant"] * 5, judge_id)
     base = relabel(primary, ["relevant"] * 5, "b")
@@ -254,7 +254,7 @@ def test_another_judge_gets_the_same_checks_and_results(judge_id):
         rank.run(primary, [], outside, embed, seed=1)
 
 
-# Fails on: a run with no second judge accepted (G-T4 requires one).
+# Fails on: a run with no second judge accepted.
 def test_a_run_without_the_second_judge_is_refused():
     """Check that a run with no second file is refused."""
     primary = [pair(n) for n in range(5)]
@@ -401,7 +401,7 @@ def test_main_without_a_length_limit_writes_the_report(tmp_path, monkeypatch):
     assert report["length_check"] is None
 
 
-# R-3, R-7. Fails on: the shares or plan fixed in code, unprinted, or no headline.
+# Fails on: the shares or plan fixed in code, unprinted, or no headline.
 def test_main_reads_and_prints_the_proposed_run_parameters(
     tmp_path, monkeypatch, capsys
 ):
@@ -425,7 +425,7 @@ def test_main_reads_and_prints_the_proposed_run_parameters(
     assert "kappa: undefined (n=1)" in printed
 
 
-# R-6. Fails on: the model loaded before an empty second file is found.
+# Fails on: the model loaded before an empty second file is found.
 @pytest.mark.parametrize("content", ["", "\n"])
 def test_an_empty_second_file_is_refused_before_the_model_loads(
     tmp_path, monkeypatch, capsys, content
@@ -440,9 +440,9 @@ def test_an_empty_second_file_is_refused_before_the_model_loads(
     assert "second.jsonl" in capsys.readouterr().err
 
 
-# R-4. Fails on: a module-level import of L110's code in rank.py.
+# Fails on: a module-level import of ml.conversion.convert_models in rank.py.
 def test_importing_rank_does_not_import_the_model_code():
-    """Check, in a fresh interpreter, that importing rank leaves L110 unimported."""
+    """Check in a fresh interpreter that importing rank leaves convert_models out."""
     code = (
         "import sys; import ml.evaluation.relevance.rank; "
         "print('ml.conversion.convert_models' in sys.modules)"

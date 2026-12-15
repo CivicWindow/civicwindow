@@ -1,4 +1,4 @@
-"""Tests for ml/sources/legistar.py (T-025, AC-1 to AC-8 and AC-11 to AC-14).
+"""Tests for ml/sources/legistar.py.
 
 No test opens a socket. Every token here is a fake: a random 32-character string
 made by `secrets.token_hex(16)`.
@@ -49,7 +49,7 @@ CLIENT_LIST = {
 }
 
 
-# AC-5: no network. Every socket open fails the test, and any attempt is also caught
+# No network. Every socket open fails the test, and any attempt is also caught
 # after each test, in case code under test swallowed the error.
 
 
@@ -132,7 +132,7 @@ class FakeTransport(legistar.Transport):
 
 
 class _IncompleteResponse:
-    """A response whose body read fails with http.client.IncompleteRead (r3, F-4).
+    """A response whose body read fails with http.client.IncompleteRead.
 
     The partial bytes it holds are the sent URL, so a leak of the caught exception
     would show the token.
@@ -156,7 +156,7 @@ class _IncompleteResponse:
 
 
 class StubConnectionHandler(urllib.request.BaseHandler):
-    """AC-11: the real transport's connection layer, stubbed.
+    """The real transport's connection layer, stubbed.
 
     It raises the library's own exception types, with the sent URL in their text,
     and records the URL it was handed.
@@ -185,7 +185,7 @@ class StubConnectionHandler(urllib.request.BaseHandler):
 
 
 def _assert_no_token(token, capsys, caplog, *objects):
-    """Assert that no captured text holds the token (AC-2's capture).
+    """Assert that no captured text holds the token.
 
     The capture: stdout, stderr, log records, and str, repr and the full traceback
     of every object given.
@@ -201,7 +201,7 @@ def _assert_no_token(token, capsys, caplog, *objects):
         assert token not in text
 
 
-# AC-1: the no-token path.
+# The no-token path.
 
 
 def test_ac1_no_token_path_madison(fake_token):
@@ -247,7 +247,7 @@ def test_top_outside_the_cap_is_refused(top):
         client.request("matters", top=top)
 
 
-# AC-2: the fake-token path.
+# The fake-token path.
 
 
 def test_ac2_fake_token_reaches_only_the_sent_url(fake_token, capsys, caplog):
@@ -278,7 +278,7 @@ def test_ac2_fake_token_reaches_only_the_sent_url(fake_token, capsys, caplog):
     )
 
 
-# AC-3: errors stay token-free.
+# Errors stay token-free.
 
 
 @pytest.mark.parametrize(
@@ -304,7 +304,7 @@ def test_ac3_errors_stay_token_free(mode, kind, status, fake_token, capsys, capl
     _assert_no_token(fake_token, capsys, caplog, client, transport, error)
 
 
-# AC-4: client names, exactly as on the client list.
+# Client names, exactly as on the client list.
 
 
 def test_ac4_the_list_is_the_client_list():
@@ -334,14 +334,14 @@ def test_ac4_other_names_are_unknown(name):
     assert not isinstance(info.value, legistar.RefusedClientError)
 
 
-# AC-5: no network.
+# No network.
 
 
 def test_ac5_a_socket_open_fails():
     """Check that both socket guards block a connection."""
     with pytest.raises(NetworkBlockedError):
         socket.create_connection(("127.0.0.1", 9))
-    # Second guard line (r3, N-4): the socket.socket.connect patch holds on its own.
+    # Second guard line: the socket.socket.connect patch holds on its own.
     with socket.socket() as sock:
         with pytest.raises(NetworkBlockedError):
             sock.connect(("127.0.0.1", 9))
@@ -358,7 +358,7 @@ def test_ac5_the_real_transport_without_a_stub_cannot_reach_the_network(monkeypa
     _ATTEMPTS.clear()
 
 
-# AC-6: the terms record.
+# The terms record.
 
 
 def _terms_rows() -> dict[str, str]:
@@ -388,7 +388,7 @@ def test_ac6_refused_names_are_listed():
         assert f"| `{name}` | yes |" in text
 
 
-# AC-7 (in part): the fixtures are written text. The privacy scan is a separate data
+# The fixtures are written text. The privacy scan is a separate data
 # check.
 
 
@@ -419,7 +419,7 @@ def test_ac7_fixtures_are_written_synthetic_text():
                         assert value.startswith("Synthetic"), (client, endpoint, key)
 
 
-# AC-8: the token comes from the environment only.
+# The token comes from the environment only.
 
 
 @pytest.mark.parametrize("value", [None, ""])
@@ -447,7 +447,7 @@ def test_ac8_no_source_or_config_file_holds_a_token_value():
         assert not token_value.search(path.read_text(encoding="utf-8")), path
 
 
-# AC-11: the real transport on its error paths, with its connection layer stubbed.
+# The real transport on its error paths, with its connection layer stubbed.
 
 
 @pytest.mark.parametrize(
@@ -500,7 +500,7 @@ def test_ac11_the_default_opener_pins_http_client_debug_output_off(monkeypatch):
     assert all(h._debuglevel == 0 for h in handlers)
 
 
-# AC-12 (a): standard library only.
+# Standard library only.
 
 
 def _non_stdlib_imports(source: str) -> list[str]:
@@ -540,12 +540,12 @@ def test_ac12_the_import_check_catches_known_bad_cases(source, expected):
     assert _non_stdlib_imports(source) == expected
 
 
-# AC-13: the fixtures manifest (LF-normalized sha256, every file but itself).
+# The fixtures manifest (LF-normalized sha256, every file but itself).
 
 MANIFEST = FIXTURES / "MANIFEST.md"
 PROVENANCE = "synthetic fixture, written for this test suite"
 LICENCE = "the repository's"
-EVENT_NOTE = "field names invented (pending W3-04)"
+EVENT_NOTE = "field names invented (real event fields not yet set)"
 
 
 def _manifest_rows() -> dict[str, list[str]]:
@@ -586,13 +586,13 @@ def test_ac13_manifest_provenance_and_licence():
             assert note == EVENT_NOTE, name
 
 
-# AC-14: matter fields.
+# Matter fields.
 
 DROPPED = ("MatterText", "MatterEXText", "MatterRequester", "MatterNotes")
 
 
 class InlineTransport(legistar.Transport):
-    """Returns a body built in the test (r3, F-3).
+    """Returns a body built in the test.
 
     So no fixture file holds a dropped field.
     """
@@ -625,7 +625,7 @@ def test_ac14_the_four_dropped_fields_never_come_out():
 
 def test_ac14_events_are_returned_unfiltered():
     """Check that event rows are returned as they come."""
-    # The event field list is W3-04's (no event fields are named yet), so W3-03
-    # returns event rows as they come.
+    # No event fields are named yet, so the client returns event rows as they
+    # come.
     row = {"EventId": 1, "EventInventedField": "invented value"}
     assert legistar.LegistarClient("madison", InlineTransport([row])).events() == [row]

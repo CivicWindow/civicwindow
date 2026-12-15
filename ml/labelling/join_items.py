@@ -2,7 +2,7 @@
 
 weak_labels.jsonl holds no text, and label_batch.py's items reader needs
 `id`, `text` and `source` (check_item_row, :271-289). This step joins the weak
-labels to corpus.jsonl (L112b) on `id` and writes that items file. label_batch.py
+labels to corpus.jsonl on `id` and writes that items file. label_batch.py
 is not edited.
 
 Command:

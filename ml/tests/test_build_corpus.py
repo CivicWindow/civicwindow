@@ -1,4 +1,4 @@
-"""Tests for ml/corpus/build_corpus.py (L112b, tests 1 to 8).
+"""Tests for ml/corpus/build_corpus.py (tests 1 to 8).
 
 Synthetic fixtures only: every title here is written for this file, and no
 fixture holds copy data. No test opens a socket.
@@ -302,7 +302,7 @@ def test_7_the_same_matter_id_in_two_clients_is_kept(tmp_path):
     assert [r["id"] for r in read_corpus(out)] == ["synthalpha-9", "synthbeta-9"]
 
 
-# Test 8: the text-free outputs hold no fixture title (R-2).
+# Test 8: the text-free outputs hold no fixture title.
 
 
 def test_8_text_free_outputs_hold_no_fixture_title(synthetic_copy):

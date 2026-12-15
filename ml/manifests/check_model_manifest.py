@@ -1,14 +1,14 @@
-"""Check ml/manifests/model_manifest.json against the L120 format (T-023, v0.1).
+"""Check ml/manifests/model_manifest.json against the manifest format, v0.1.
 
-The format is exec_3's L120 draft, adopted by T-023 section 2: strict JSON, every
-field required, no unknown field, no null, no repeated name, no NaN or Infinity.
+The format is strict JSON: every field required, no unknown field, no null, no repeated
+name, no NaN or Infinity.
 Standard library only.
 
 check() returns a list of Problem(where, reason). An empty list means it passes.
 
 The runtime placeholder "TBS" is refused unless the caller sets the keyword-only
 option allow_tbs_runtime. Only the tests set it, and only for fixtures that hold
-the placeholder (T-023 AC-10 to AC-10b). The command-line entry has no flag for
+the placeholder. The command-line entry has no flag for
 it, so a check from the command line or in CI always refuses the placeholder.
 """
 

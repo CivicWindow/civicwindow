@@ -1,4 +1,4 @@
-"""Sample corpus from a local records copy, with no live pull (L112b).
+"""Sample corpus from a local records copy, with no live pull.
 
 Command:
   build --copy DIR --sums SHA256SUMS --out DIR
@@ -280,7 +280,7 @@ def build(copy, sums, out):
 def make_parser():
     """Return the command-line parser."""
     parser = argparse.ArgumentParser(
-        prog="build_corpus", description="Sample corpus from a records copy (L112b)."
+        prog="build_corpus", description="Sample corpus from a records copy."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     build_parser = commands.add_parser("build", help="build the corpus from a copy")
