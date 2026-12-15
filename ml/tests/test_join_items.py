@@ -1,4 +1,4 @@
-"""Tests for ml/labelling/join_items.py (L115a).
+"""Tests for ml/labelling/join_items.py.
 
 Synthetic fixtures only: every title here is written for this file. No test
 connects a socket.
@@ -174,7 +174,7 @@ def assert_fits_check_item_row(items):
     assert len({bool(item.get("class", "").strip()) for item in items}) == 1
 
 
-# J-5: a static check that runs in every phase, with no skip.
+# A static check that always runs, with no skip.
 @pytest.mark.parametrize("extra", [(), ("--class-by-queue",)], ids=["plain", "class"])
 def test_the_items_fit_check_item_row(extra, inputs):
     """Check the joined items against the copied check_item_row rules."""
@@ -469,7 +469,7 @@ def _refuse(*args, **kwargs):
     raise NetworkBlockedError("a test tried to connect a socket")
 
 
-# J-8: as test_weak_labels.py :392-397.
+# The same check as test_weak_labels.py :392-397.
 def test_the_join_never_connects_a_socket(inputs, monkeypatch):
     """Check that a join passes with every socket connect refused."""
     monkeypatch.setattr(socket.socket, "connect", _refuse)

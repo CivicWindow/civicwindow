@@ -8,7 +8,7 @@ import pytest
 from ml.evaluation.relevance import judgments, ranking
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "datasets" / "relevance" / "examples"
-# T-022 r3c R3c-2: TS-1 and TS-2 are refused, TS-3 loads. One file each.
+# The two files with a lone surrogate are refused; the file with a valid pair loads.
 TS_REFUSED = [
     ("ts_lone_high_surrogate", "line 1: source_id text_not_scalar"),
     ("ts_lone_low_surrogate", "line 1: municipality text_not_scalar"),
@@ -83,7 +83,7 @@ def test_the_sample_is_seeded_and_rounded_up():
     assert others != {tuple(first)}
 
 
-# J-1 (a). Fails on: a second-file pair outside the primary batch taken as overlap.
+# Fails on: a second-file pair outside the primary batch taken as overlap.
 def test_a_second_pair_not_in_the_primary_batch_is_refused():
     """Check that a second-file pair id missing from the primary file is refused."""
     primary = judgments.load(EXAMPLES / "valid.jsonl")
@@ -93,7 +93,7 @@ def test_a_second_pair_not_in_the_primary_batch_is_refused():
     ]
 
 
-# J-1 (b). Fails on: a second judge on another prompt taken as the same batch.
+# Fails on: a second judge on another prompt taken as the same batch.
 def test_a_second_file_on_another_prompt_is_refused():
     """Check that a second file naming another prompt hash is refused."""
     primary = judgments.load(EXAMPLES / "valid.jsonl")
@@ -103,7 +103,7 @@ def test_a_second_file_on_another_prompt_is_refused():
     ]
 
 
-# J-1 (b). Fails on: one file mixing prompts, or a prompt that is not a sha256.
+# Fails on: one file mixing prompts, or a prompt that is not a sha256.
 def test_a_file_has_one_prompt_hash_in_lowercase_hex():
     """Check that a file mixes no prompts and holds only a sha256 prompt hash."""
     primary = judgments.load(EXAMPLES / "valid.jsonl")
@@ -113,7 +113,7 @@ def test_a_file_has_one_prompt_hash_in_lowercase_hex():
     assert "64 lowercase hex" in judgments.parse(upper)[1][0]
 
 
-# J-1 (c). Fails on: a second-file row that carries the primary's label accepted.
+# Fails on: a second-file row that carries the primary's label accepted.
 @pytest.mark.parametrize("field", ["primary_label", "shown_label"])
 def test_a_row_carrying_a_label_field_is_refused(field):
     """Check that a row with an extra label field is refused as an unknown field."""
@@ -124,7 +124,7 @@ def test_a_row_carrying_a_label_field_is_refused(field):
     assert errors == [f"line 1: unknown field {field}"]
 
 
-# TS-1, TS-2. Fails on: a lone surrogate let through to the seeded hash.
+# Fails on: a lone surrogate let through to the seeded hash.
 @pytest.mark.parametrize(("name", "expected"), TS_REFUSED)
 def test_a_lone_surrogate_is_refused_at_load(name, expected):
     """Check that a lone surrogate gives text_not_scalar and no encode error."""
@@ -134,7 +134,7 @@ def test_a_lone_surrogate_is_refused_at_load(name, expected):
     assert not isinstance(caught.value, UnicodeError)
 
 
-# TS-3. Fails on: a valid surrogate pair escape refused, or the ranking breaking on it.
+# Fails on: a valid surrogate pair escape refused, or the ranking breaking on it.
 def test_a_valid_pair_escape_loads_and_ranks():
     """Check that an escaped surrogate pair loads as one character and ranks."""
     pairs = judgments.load(EXAMPLES / f"{TS_LOADS}.jsonl")
@@ -144,7 +144,7 @@ def test_a_valid_pair_escape_loads_and_ranks():
     assert sorted(pair["pair_id"] for pair in ranked) == ["p001", "p002"]
 
 
-# TS-4. Fails on: a raw surrogate or any other non-ASCII byte in a TS fixture.
+# Fails on: a raw surrogate or any other non-ASCII byte in a surrogate fixture.
 @pytest.mark.parametrize("name", [name for name, _ in TS_REFUSED] + [TS_LOADS])
 def test_each_surrogate_fixture_is_ascii_throughout(name):
     """Check that the whole fixture file, read as bytes, is ASCII."""

@@ -1,6 +1,6 @@
 # Enforcement: ml/tests/test_build_rows.py tests this file (B-1 to B-24); Ruff
 # checks it in the python-checks job of CI.
-"""Build L116 training rows from the reviewed labels and the corpus.
+"""Build training rows from the reviewed labels and the corpus.
 
 The labels file holds reviewed label ids and a decision per item, and no text.
 The corpus holds each item's title, which is the item text. This step joins the
@@ -302,7 +302,7 @@ def run(
 def make_parser() -> argparse.ArgumentParser:
     """Return the command-line parser."""
     parser = argparse.ArgumentParser(
-        prog="build_rows", description="Build L116 training rows."
+        prog="build_rows", description="Build training rows."
     )
     parser.add_argument("--labels", type=Path, required=True, help="labels JSONL")
     parser.add_argument("--header", type=Path, required=True, help="labels header")

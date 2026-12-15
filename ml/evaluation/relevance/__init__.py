@@ -1,1 +1,1 @@
-"""Matcher relevance judgments and the baseline ranking (L118)."""
+"""Matcher relevance judgments and the baseline ranking."""

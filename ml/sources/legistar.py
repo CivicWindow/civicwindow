@@ -1,9 +1,9 @@
 """Legistar Web API client: build `matters` and `events` requests, read one page.
 
-Draft for `ml/sources/legistar.py` (T-025, W3-03 with W3-27). Standard library only,
+It builds the requests and reads the replies with the standard library only,
 so the `ml/` project gains no dependency.
 
-Token rules (T-025 T-1 to T-4):
+Token rules:
 
 - A token is read only from the runtime environment, from the variable named in
   `CLIENTS`. No file, argument default or config value holds one.

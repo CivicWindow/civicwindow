@@ -1,7 +1,7 @@
 """The judgment file format, its checker and the seeded sample. Standard library only.
 
 One JSON object per line, one pair per line, one judge per file. The interest fields are
-PROVISIONAL until the interest-profile contract (L229) exists.
+PROVISIONAL until the interest-profile contract exists.
 
     python -m ml.evaluation.relevance.judgments PRIMARY [--second FILE] [--review FILE]
         [--min-pairs 150] [--min-near-match 30] [--sample-share 0.2 --seed 1]
@@ -39,7 +39,7 @@ SHOWN_FIELDS = (
     "source_link",
     "record_text",
 )
-# The sha256 of the frozen judging prompt, in lowercase hex (T-022 J-1 (b)).
+# The sha256 of the frozen judging prompt, in lowercase hex.
 PROMPT_SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
@@ -67,7 +67,7 @@ def _line_errors(number: int, pair: object) -> list[str]:
         if name in pair and (not isinstance(value, str) or not value.strip()):
             errors.append(f"line {number}: {name} must be a non-empty string")
         elif name in pair and not _is_scalar_text(value):
-            # A lone surrogate cannot be encoded for the seeded hash (T-022 r3c R3c-2).
+            # A lone surrogate cannot be encoded for the seeded hash.
             errors.append(f"line {number}: {name} text_not_scalar")
     if errors:
         return errors
@@ -159,7 +159,7 @@ def overlap_errors(primary: list[dict], other: list[dict]) -> list[str]:
 def second_errors(primary: list[dict], second: list[dict]) -> list[str]:
     """Return the overlap errors, and refuse a second file with another prompt.
 
-    The second judge labels the same batch with the same frozen prompt (T-022 J-1).
+    The second judge labels the same batch with the same frozen prompt.
     A row that carries a primary label field is already refused by ``parse`` as an
     unknown field.
     """
