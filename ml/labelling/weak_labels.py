@@ -1,4 +1,4 @@
-"""Weak labels: provisional taxonomy v0 topic labels from rules (L115a).
+"""Weak labels: provisional taxonomy v0 topic labels from rules.
 
 The labels come from the rules file only, never from a model. Each record gets
 the sorted union of the labels its rules give, the ids of the rules that fired,
@@ -59,7 +59,7 @@ RULE_FIELDS = (
 )
 QUEUE_REASONS = ("no_rule", "category_only", "keyword_only", "agree", "conflict")
 ML_DIR = Path(__file__).resolve().parents[1]
-DEFAULT_RULES = ML_DIR / "labelling" / "weak_label_rules_v0.json"
+DEFAULT_RULES = ML_DIR / "labelling" / "weak_label_rules_v0_r2.json"
 DEFAULT_TAXONOMY = ML_DIR / "taxonomy" / "civic-topics-v0.md"
 MATTERS_FILE = "matters.jsonl"
 OUTPUT_FILES = ("weak_labels.jsonl", "review_queue.csv", "weak_labels_header.json")
@@ -438,7 +438,7 @@ def run(copy, sums, out, rules_path=DEFAULT_RULES, taxonomy_path=DEFAULT_TAXONOM
 def make_parser():
     """Return the command-line parser."""
     parser = argparse.ArgumentParser(
-        prog="weak_labels", description="Weak topic labels from rules (L115a)."
+        prog="weak_labels", description="Weak topic labels from rules."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     run_parser = commands.add_parser("run", help="label every record of a copy")

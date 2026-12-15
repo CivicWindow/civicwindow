@@ -1,4 +1,4 @@
-"""Tests for ml/labelling/weak_labels.py (L115a, tests 1 to 9).
+"""Tests for ml/labelling/weak_labels.py (tests 1 to 9; rules r2, 10 to 13).
 
 Synthetic text only: every title here is written for this file, and no fixture
 holds copy data. No test opens a socket.
@@ -19,7 +19,8 @@ import pytest
 TESTS_DIR = Path(__file__).resolve().parent
 ML_DIR = TESTS_DIR.parent
 SOURCE_FILE = ML_DIR / "labelling" / "weak_labels.py"
-RULES_FILE = ML_DIR / "labelling" / "weak_label_rules_v0.json"
+RULES_FILE = ML_DIR / "labelling" / "weak_label_rules_v0_r2.json"
+FIRST_RULES_FILE = ML_DIR / "labelling" / "weak_label_rules_v0.json"
 MATTER_FIELDS = (
     "MatterId",
     "MatterGuid",
@@ -203,7 +204,10 @@ def test_1_each_rule_fires_on_a_synthetic_positive(rule_id, term):
     """Check that each shipped term fires its rule and gives its labels."""
     (shipped,) = [r for r in SHIPPED_RULES if r.rule_id == rule_id]
     item = record(NEGATIVE_TEXT)
-    item[shipped.field] = f"Synthetic item on {term.upper()} today"
+    if shipped.kind == "keyword":
+        item[shipped.field] = f"Synthetic item on {term.upper()} today"
+    else:
+        item[shipped.field] = term
     result = weak_labels.label_record(item, SHIPPED_RULES)
     assert rule_id in result["fired"]
     assert set(shipped.labels) <= set(result["labels"])
@@ -441,6 +445,79 @@ def test_9_no_http_or_sdk_module_is_imported():
             names.append(node.module or "")
     assert names
     assert not {name.split(".")[0] for name in names} & NETWORK_MODULES
+
+
+# Tests 10 and 11: a category rule needs the whole value; case and spaces do not count.
+
+CATEGORY_CASES = [
+    (r.rule_id, r.field, value)
+    for r in SHIPPED_RULES
+    if r.kind == "source_category"
+    for value in r.match
+]
+
+
+@pytest.mark.parametrize("rule_id, field, value", CATEGORY_CASES)
+def test_10_a_category_value_fires_in_any_case_and_spacing(rule_id, field, value):
+    """Check that a lower-case value and a trailing space still fire the rule."""
+    for text in (value.lower(), f"{value} "):
+        item = {**record(NEGATIVE_TEXT), field: text}
+        assert rule_id in weak_labels.label_record(item, SHIPPED_RULES)["fired"]
+
+
+@pytest.mark.parametrize("rule_id, field, value", CATEGORY_CASES)
+def test_11_a_category_value_with_a_word_added_is_silent(rule_id, field, value):
+    """Check that a longer value does not fire the rule."""
+    item = {**record(NEGATIVE_TEXT), field: f"{value} Synthetic"}
+    assert rule_id not in weak_labels.label_record(item, SHIPPED_RULES)["fired"]
+
+
+# Test 12: the second revision keeps the first revision's keyword rules.
+
+
+def test_12_the_keyword_rules_equal_the_first_revision():
+    """Check that the nine keyword rules are unchanged."""
+    first = weak_labels.load_rules(FIRST_RULES_FILE)
+    assert len(first) == 9
+    assert [r for r in SHIPPED_RULES if r.kind == "keyword"] == first
+
+
+# Test 13: the category rules are exactly these three.
+
+EXPECTED_CATEGORY_RULES = [
+    (
+        "cat_zoning_type_01",
+        "MatterTypeName",
+        (
+            "Zoning Ordinance",
+            "Zoning and Neighborhood Plan Amendments",
+            "Conditional Use",
+        ),
+        ("zoning",),
+    ),
+    (
+        "cat_development_type_01",
+        "MatterTypeName",
+        ("Demolition Permit",),
+        ("development",),
+    ),
+    (
+        "cat_local_services_type_01",
+        "MatterTypeName",
+        ("License",),
+        ("local_services",),
+    ),
+]
+
+
+def test_13_the_category_rules_are_the_expected_three():
+    """Check each category rule's id, field, match and labels."""
+    shipped = [
+        (r.rule_id, r.field, r.match, r.labels)
+        for r in SHIPPED_RULES
+        if r.kind == "source_category"
+    ]
+    assert shipped == EXPECTED_CATEGORY_RULES
 
 
 # Other refusals.

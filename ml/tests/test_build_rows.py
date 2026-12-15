@@ -3,7 +3,8 @@
 
 Every fixture is synthetic and made in tmp_path: invented ids, invented titles
 carrying the marker ZZ-SECRET-TEXT, and the nine taxonomy v0 label ids. No
-record is read. The labels-file key names come from the builder's constants.
+record is read. The labels-file key names come from the builder's constants,
+and two tests spell them out.
 """
 
 from __future__ import annotations
@@ -119,9 +120,7 @@ def local(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def build(
-    tmp_path: Path, local: Path, capsys: pytest.CaptureFixture[str]
-) -> Any:
+def build(tmp_path: Path, local: Path, capsys: pytest.CaptureFixture[str]) -> Any:
     """Return a runner: write the two inputs, call main, capture the output."""
 
     def runner(
@@ -180,6 +179,41 @@ def test_b2_output_loads_through_load_rows_and_multi_hot(build: Any) -> None:
     for row in rows:
         vector = data.multi_hot(row["labels"])
         assert sum(vector) == len(row["labels"])
+
+
+# The labels file's key names, spelled out: every other test uses the constants,
+# so only these two fail if a constant stops matching the file.
+
+
+def test_the_labels_file_key_names_are_the_ones_read(build: Any) -> None:
+    """Check a row with the file's six literal keys is kept with its labels."""
+    row = {
+        "id": "syn-a",
+        "client": "client-a",
+        "labels": ["zoning", "taxes"],
+        "label_source": "reviewed",
+        "decision": "correct",
+        "reason_code": "topic_missed",
+    }
+    result = build([row], OK_CORPUS)
+    assert result.code == 0
+    assert [kept["labels"] for kept in _rows(result.out)] == [["zoning", "taxes"]]
+
+
+def test_a_confirm_row_with_only_reviewed_labels_stops(build: Any) -> None:
+    """Check labels under the key reviewed_labels stop the build, nothing written."""
+    row = {
+        "id": "syn-d",
+        "client": "client-a",
+        "reviewed_labels": ["housing"],
+        "label_source": "reviewed",
+        "decision": "confirm",
+        "reason_code": None,
+    }
+    result = build([*OK_LABELS, row], [*OK_CORPUS, doc("syn-d")])
+    assert result.code == 2
+    assert _nothing_written(result)
+    assert "labels line 4: labels must be a list of str" in result.stderr
 
 
 # B-3 to B-6: rows dropped and counted.
@@ -291,7 +325,8 @@ def test_b10_printed_lines_hold_counts_only(build: Any) -> None:
     for printed in (ok.stdout, ok.stderr, stop.stdout, stop.stderr):
         assert MARK not in printed
         assert not any(item_id in printed for item_id in ids)
-    assert set(ok.counts()) == {"label_rows", "kept", "dropped", "out_sha256"}
+    keys = {"label_rows", "kept", "dropped", "untitled_corpus_rows", "out_sha256"}
+    assert set(ok.counts()) == keys
 
 
 # B-11: which classes are fatal.
@@ -320,8 +355,14 @@ FATAL_CASES = {
     ),
     "corpus no id": (OK_LABELS, [*OK_CORPUS, {"title": "synthetic item"}]),
     "corpus no title": (OK_LABELS, [*OK_CORPUS, {"id": "syn-d"}]),
-    "corpus null title": (OK_LABELS, [*OK_CORPUS, {"id": "syn-d", "title": None}]),
-    "corpus empty title": (OK_LABELS, [*OK_CORPUS, doc("syn-d", "  ")]),
+    "corpus null title": (
+        [*OK_LABELS, lab("syn-d", ["housing"])],
+        [*OK_CORPUS, {"id": "syn-d", "title": None}],
+    ),
+    "corpus empty title": (
+        [*OK_LABELS, lab("syn-d", ["housing"])],
+        [*OK_CORPUS, doc("syn-d", "  ")],
+    ),
     "corpus line not JSON": (OK_LABELS, [*OK_CORPUS, "{not json"]),
     "all missing in corpus": ([lab("syn-m1", ["housing"])], OK_CORPUS),
     "all repeated label": (
@@ -514,6 +555,14 @@ def test_header_with_the_v0_sha_passes(build: Any) -> None:
     assert result.counts()["kept"] == 3
 
 
+def test_the_header_key_name_is_the_one_read(build: Any) -> None:
+    """Check the literal key taxonomy_sha256 passes; the fixtures use the constant."""
+    header = {"taxonomy_sha256": br.TAXONOMY_V0_SHA256}
+    result = build(OK_LABELS, OK_CORPUS, None, header)
+    assert result.code == 0
+    assert result.counts()["kept"] == 3
+
+
 @pytest.mark.parametrize(
     "header",
     [OTHER_HEADER, NO_HEADER_FILE, {"item_count": 3}, ["not", "an", "object"]],
@@ -566,7 +615,7 @@ B16_CASES = {
         [*OK_LABELS, {br.LABELS_KEY: ["housing"], br.DECISION_KEY: "confirm"}],
         OK_CORPUS,
     ),
-    "labels no reviewed labels": (
+    "labels no label list": (
         [*OK_LABELS, {br.ID_KEY: "syn-d", br.DECISION_KEY: "confirm"}],
         [*OK_CORPUS, doc("syn-d")],
     ),
@@ -585,11 +634,83 @@ def test_b16_a_row_missing_a_needed_key_is_fatal(build: Any, case: str) -> None:
     _fatal(build(*B16_CASES[case]))
 
 
-def test_b16_an_unmatched_corpus_row_with_no_title_is_fatal(build: Any) -> None:
-    """Check the title rule covers a corpus row no labels row asks for."""
-    result = build(OK_LABELS, [*OK_CORPUS, {"id": "syn-x", "title": ""}])
+# Untitled corpus rows: skipped and counted with no labels row, fatal with one.
+
+UNTITLED = {"null": None, "empty": "", "only spaces": "   "}
+UNTITLED_CORPUS = [
+    {"id": f"syn-u{i}", "client": "client-a", "title": title}
+    for i, title in enumerate(UNTITLED.values())
+]
+NUMBER_TITLE = 987654321
+BAD_TITLE_ROWS = {
+    "no title key": {"id": "syn-u", "client": "client-a"},
+    "number title": {"id": "syn-u", "client": "client-a", "title": NUMBER_TITLE},
+}
+
+
+def _untitled_with_label(title: Any, decision: str) -> tuple[list, list]:
+    """Return labels and corpus rows where one untitled row has a labels row."""
+    labels = [] if decision == "none_fits" else ["housing"]
+    row = {"id": "syn-u", "client": "client-a", "title": title}
+    return [*OK_LABELS, lab("syn-u", labels, decision)], [*OK_CORPUS, row]
+
+
+def test_untitled_rows_with_no_labels_row_are_skipped_and_counted(
+    build: Any, local: Path
+) -> None:
+    """Check three untitled rows are counted and leave the output unchanged."""
+    plain = build(OK_LABELS, OK_CORPUS, local / "plain.jsonl")
+    result = build(OK_LABELS, [*UNTITLED_CORPUS, *OK_CORPUS])
+    assert (plain.code, result.code) == (0, 0)
+    assert plain.counts()["untitled_corpus_rows"] == 0
+    assert result.counts()["untitled_corpus_rows"] == 3
+    assert result.out.read_bytes() == plain.out.read_bytes()
+
+
+@pytest.mark.parametrize("decision", br.DECISIONS)
+@pytest.mark.parametrize("title", UNTITLED.values(), ids=UNTITLED.keys())
+def test_an_untitled_row_with_a_labels_row_is_fatal(
+    build: Any, title: Any, decision: str
+) -> None:
+    """Check each untitled form stops the build, whatever the decision."""
+    result = build(*_untitled_with_label(title, decision))
     _fatal(result)
-    assert "no title" in result.stderr
+    assert "corpus line 4: no title, but it has a labels row" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("case", "message"),
+    [
+        ("no title key", "corpus line 4: no title key"),
+        ("number title", "corpus line 4: the title must be a str or null"),
+    ],
+)
+def test_a_malformed_title_with_no_labels_row_is_fatal(
+    build: Any, case: str, message: str
+) -> None:
+    """Check a missing title key and a number title stop the build."""
+    result = build(OK_LABELS, [*OK_CORPUS, BAD_TITLE_ROWS[case]])
+    _fatal(result)
+    assert message in result.stderr
+
+
+def test_the_title_checks_print_no_id_and_no_title(build: Any, local: Path) -> None:
+    """Check the skipped, untitled and malformed cases print no id or title."""
+    skipped = [*OK_CORPUS, *UNTITLED_CORPUS]
+    ok = build(OK_LABELS, skipped, local / "ok.jsonl")
+    stops = [
+        build(*_untitled_with_label(title, decision))
+        for title in UNTITLED.values()
+        for decision in br.DECISIONS
+    ]
+    stops += [build(OK_LABELS, [*OK_CORPUS, row]) for row in BAD_TITLE_ROWS.values()]
+    assert ok.code == 0
+    assert [stop.code for stop in stops] == [2] * 11
+    for result in (ok, *stops):
+        printed = result.stdout + result.stderr
+        assert "syn-" not in printed
+        assert MARK not in printed
+        assert str(NUMBER_TITLE) not in printed
 
 
 # B-18: a line that is not JSON, in either file, is fatal.

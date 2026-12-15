@@ -16,6 +16,10 @@ Every sort and tie by client name or id is Python code-point order (``str``
 comparison: upper case before lower case, no locale). An id that appears twice is
 refused before any quota is computed.
 
+With ``--exclude-header``, the records that the join refused for having no title
+are left out before step (a), so the quotas count only the rows that remain. Their
+ids come from ``refused_ids`` in ``join_header.json``, which holds no text.
+
 ``random.Random(seed).shuffle`` is fixed only within one Python version, so the
 header the command writes records ``sys.version``. The command makes no network
 call.
@@ -29,7 +33,7 @@ import json
 import os
 import random
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 RULE = (
@@ -119,17 +123,69 @@ def read_manifest(path):
     return rows, hashlib.sha256(data).hexdigest()
 
 
+def read_exclude_header(path):
+    """Return (ids, sha256): the untitled ids in a join header, and its hash.
+
+    Only ``refused_ids`` is used. The file is read once; the ids are parsed from the
+    bytes that are hashed. Raise ``ValueError`` if the file cannot be read or is not
+    a join header, if an id is listed twice, or if ``missing_in_corpus`` is not
+    empty. A message gives a count, never an id.
+    """
+    try:
+        data = Path(path).read_bytes()
+    except OSError as error:
+        reason = type(error).__name__
+        raise ValueError(f"cannot read the join header ({reason})") from None
+    try:
+        header = json.loads(data.decode("utf-8"))
+    except ValueError:
+        raise ValueError("the join header is not valid JSON") from None
+    refused = header.get("refused_ids") if isinstance(header, dict) else None
+    if not isinstance(refused, dict):
+        raise ValueError("the join header has no refused_ids")
+    for reason in ("missing_in_corpus", "null_title"):
+        ids = refused.get(reason)
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+            raise ValueError(f"the join header has no list of {reason} ids")
+    missing = len(refused["missing_in_corpus"])
+    if missing:
+        raise ValueError(f"the join header lists {missing} missing_in_corpus ids")
+    untitled = refused["null_title"]
+    if len(set(untitled)) != len(untitled):
+        raise ValueError("the join header lists a null_title id twice")
+    return untitled, hashlib.sha256(data).hexdigest()
+
+
+def leave_out(manifest_rows, ids):
+    """Return the manifest rows whose id is not in ``ids``.
+
+    Raise ``ValueError``, giving a count and no id, if any of ``ids`` is not in the
+    manifest. Raise ``DuplicateIdError`` if one is there twice: once its rows were
+    removed, ``select_sample`` could no longer see the repeat.
+    """
+    found = Counter(str(row["id"]) for row in manifest_rows)
+    unknown = sum(1 for record_id in ids if record_id not in found)
+    if unknown:
+        raise ValueError(f"{unknown} null_title ids are not in the manifest")
+    for record_id in ids:
+        if found[record_id] > 1:
+            raise DuplicateIdError(f"duplicate id {record_id}")
+    excluded = set(ids)
+    return [row for row in manifest_rows if str(row["id"]) not in excluded]
+
+
 def sha256_of(path):
     """Return the sha256 of a file's bytes, as hex."""
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def write_selection(pairs, out_dir, manifest_sha256, n, seed):
+def write_selection(pairs, out_dir, manifest_sha256, n, seed, extra=None):
     """Write ``selection.csv`` and ``selection_header.json`` into ``out_dir``.
 
-    Both files are written under temporary names and renamed only when both are
-    complete. On any failure the partial files are removed, and the folder too if
-    this call created it; then the error is raised again.
+    ``extra`` holds further header fields; without it the header is as before. Both
+    files are written under temporary names and renamed only when both are complete.
+    On any failure the partial files are removed, and the folder too if this call
+    created it; then the error is raised again.
     """
     out_dir = Path(out_dir)
     created = not out_dir.exists()
@@ -151,6 +207,7 @@ def write_selection(pairs, out_dir, manifest_sha256, n, seed):
             "python_version": sys.version,
             "manifest_sha256": manifest_sha256,
             "selection_sha256": sha256_of(temp_selection),
+            **(extra or {}),
         }
         text = json.dumps(header, indent=2, sort_keys=True) + "\n"
         temp_header.write_text(text, encoding="utf-8")
@@ -175,6 +232,10 @@ def write_selection(pairs, out_dir, manifest_sha256, n, seed):
 def main(argv=None):
     """Run ``select --manifest <csv> --n <n> --seed <seed> --out <dir>``.
 
+    ``--exclude-header <join_header.json>`` leaves out the records that the join
+    found to have no title, and adds ``join_header_sha256`` and ``left_out`` (how
+    many) to the selection header.
+
     Return 0 on success; 2 with a one-line message on standard error for a duplicate
     id; or 1 with a one-line message for any other refused input, including a
     manifest that cannot be read. Nothing is written unless the return is 0.
@@ -186,9 +247,17 @@ def main(argv=None):
     select.add_argument("--n", type=int, default=300)
     select.add_argument("--seed", type=int, default=115)
     select.add_argument("--out", required=True)
+    select.add_argument(
+        "--exclude-header", help="join_header.json; leave out its null_title ids"
+    )
     args = parser.parse_args(argv)
+    extra = None
     try:
         rows, manifest_sha256 = read_manifest(args.manifest)
+        if args.exclude_header is not None:
+            ids, join_sha256 = read_exclude_header(args.exclude_header)
+            rows = leave_out(rows, ids)
+            extra = {"join_header_sha256": join_sha256, "left_out": len(ids)}
         pairs = select_sample(rows, args.n, args.seed)
     except DuplicateIdError as error:
         print(f"select_sample: {error}", file=sys.stderr)
@@ -201,7 +270,7 @@ def main(argv=None):
         print(f"select_sample: {error}", file=sys.stderr)
         return 1
     try:
-        write_selection(pairs, args.out, manifest_sha256, args.n, args.seed)
+        write_selection(pairs, args.out, manifest_sha256, args.n, args.seed, extra)
     except OSError as error:
         reason = type(error).__name__
         print(f"select_sample: cannot write the selection ({reason})", file=sys.stderr)

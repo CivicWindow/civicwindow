@@ -20,11 +20,15 @@ Stops (exit 2, nothing written):
   - a bad line: not UTF-8 or not JSON, not an object, no string id, a decision
     outside confirm/correct/none_fits, a label list of a wrong type, or a
     confirm/correct row with no label;
-  - a corpus row whose title is missing, null, empty or not a string (T-037r3d
-    :26, E-0506): the same as a corpus row with no id;
+  - a corpus row with no title key, or whose title is neither a string nor null;
+  - an untitled corpus row (its title is null, empty or only spaces) whose id has
+    a labels row, whatever the decision;
   - no row kept;
   - an --out that exists, or is not under handoff/local/.
 Every stop is found before the output is opened, so a stop leaves no file.
+
+Skipped and counted as ``untitled_corpus_rows``: an untitled corpus row whose id
+has no labels row. It is not a drop, because the drops count label rows.
 
 Dropped and counted (each label row counts once, in this order):
   none_fits          the decision is none_fits
@@ -57,14 +61,11 @@ from typing import Any
 ML_DIR = Path(__file__).resolve().parent.parent
 DATA_FILE = ML_DIR / "training" / "data.py"
 
-# TBS: W3-14. Placeholder key names (AC-7 open). No record fixes these two key
-# names in the labels file; W3-14 (L115 b, the real-label output) supplies them.
-# The tests use these constants. Don't change them until W3-14 cites the source.
-LABELS_KEY = "reviewed_labels"  # TBS: W3-14
-DECISION_KEY = "decision"  # TBS: W3-14
-# TBS: W3-14. Placeholder: the labels header's key for the taxonomy sha256 is not
-# fixed by a record either. This is the key the weak-label header uses.
-HEADER_TAXONOMY_KEY = "taxonomy_sha256"  # TBS: W3-14
+# The labels file's key names for the reviewed label ids and the decision.
+LABELS_KEY = "labels"
+DECISION_KEY = "decision"
+# README_reviewed_labels.md gives the key names of the labels file and its header.
+HEADER_TAXONOMY_KEY = "taxonomy_sha256"
 # The sha256 of ml/taxonomy/civic-topics-v0.md, taxonomy v0.
 TAXONOMY_V0_SHA256 = "99e278cb064aec7b5c26b81ea85d1d823c22fe52e90745c08bce44b8732c7d17"
 
@@ -166,15 +167,28 @@ def check_label_row(number: int, row: dict[str, Any]) -> None:
         raise BuildError(f"labels line {number}: a label id is not a v0 id")
 
 
-def check_corpus(corpus_rows: list[tuple[int, dict[str, Any]]]) -> None:
-    """Stop on any corpus row whose title is missing, null, empty or not a str.
+def check_corpus(
+    corpus_rows: list[tuple[int, dict[str, Any]]], label_ids: set[str]
+) -> int:
+    """Return the number of untitled corpus rows that have no labels row.
 
-    Every corpus row is checked, matched by a labels row or not (T-037r3d :26).
+    ``label_ids`` holds the id of every labels row. An untitled row has a title
+    that is null, empty or only spaces. Stop on an untitled row that has a labels
+    row, and on any row with no title key or a title of a wrong type.
     """
+    untitled = 0
     for number, row in corpus_rows:
-        title = row.get(TITLE_KEY)
-        if not isinstance(title, str) or not title.strip():
-            raise BuildError(f"corpus line {number}: no title")
+        if TITLE_KEY not in row:
+            raise BuildError(f"corpus line {number}: no title key")
+        title = row[TITLE_KEY]
+        if title is not None and not isinstance(title, str):
+            raise BuildError(f"corpus line {number}: the title must be a str or null")
+        if title is not None and title.strip():
+            continue
+        if row[ID_KEY] in label_ids:
+            raise BuildError(f"corpus line {number}: no title, but it has a labels row")
+        untitled += 1
+    return untitled
 
 
 def check_labels(label_rows: list[tuple[int, dict[str, Any]]]) -> None:
@@ -227,8 +241,7 @@ def check_out(out: Path) -> Path:
 def to_jsonl(rows: list[dict[str, Any]]) -> bytes:
     """Encode rows as JSON Lines: sorted keys, no spaces, ASCII only."""
     lines = (
-        json.dumps(row, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
-        + "\n"
+        json.dumps(row, sort_keys=True, ensure_ascii=True, separators=(",", ":")) + "\n"
         for row in rows
     )
     return "".join(lines).encode("ascii")
@@ -272,7 +285,7 @@ def run(
     corpus_rows = read_jsonl(corpus_path, "corpus")
     check_unique(label_rows, "labels")
     check_unique(corpus_rows, "corpus")
-    check_corpus(corpus_rows)
+    untitled = check_corpus(corpus_rows, {row[ID_KEY] for _, row in label_rows})
     kept, dropped = build(label_rows, corpus_rows)
     if not kept:
         raise BuildError("stop: no row kept; load_rows refuses an empty file")
@@ -281,6 +294,7 @@ def run(
         "label_rows": len(label_rows),
         "kept": len(kept),
         "dropped": dropped,
+        "untitled_corpus_rows": untitled,
         "out_sha256": sha,
     }
 
