@@ -1,4 +1,4 @@
-"""Tests that the labelling and corpus modules load as packages.
+"""Tests that the labelling, corpus and manifest modules load as packages.
 
 Each module is imported by its package name, as the tests that use it import it.
 Each one still runs as a script from its file. No test connects a socket.
@@ -16,13 +16,18 @@ import pytest
 
 TESTS_DIR = Path(__file__).resolve().parent
 ML_DIR = TESTS_DIR.parent
+MANIFESTS_DIR = ML_DIR / "manifests"
 MODULES = {
     "ml.labelling.join_items": ML_DIR / "labelling" / "join_items.py",
     "ml.labelling.weak_labels": ML_DIR / "labelling" / "weak_labels.py",
     "ml.labelling.build_rows": ML_DIR / "labelling" / "build_rows.py",
     "ml.labelling.check_labels": ML_DIR / "labelling" / "check_labels.py",
     "ml.corpus.select_sample": ML_DIR / "corpus" / "select_sample.py",
+    "ml.corpus.build_corpus": ML_DIR / "corpus" / "build_corpus.py",
+    "ml.manifests.check_model_manifest": MANIFESTS_DIR / "check_model_manifest.py",
 }
+# This script takes file names only, so it has no --help to run.
+NO_HELP = {"ml.manifests.check_model_manifest"}
 # The modules that write through the shared helper in ml/labelling/_atomic_write.py.
 WRITERS = (
     "ml.labelling.join_items",
@@ -33,9 +38,14 @@ PACKAGES = {
     "ml": ML_DIR / "__init__.py",
     "ml.labelling": ML_DIR / "labelling" / "__init__.py",
     "ml.corpus": ML_DIR / "corpus" / "__init__.py",
+    "ml.manifests": MANIFESTS_DIR / "__init__.py",
 }
-# The start of the made-up names these modules had when loaded by path.
-OLD_NAME_PREFIX = "civicwindow_ml_labelling_"
+# The starts of the made-up names these modules had when loaded by path.
+OLD_NAME_PREFIXES = (
+    "civicwindow_ml_labelling_",
+    "civicwindow_ml_corpus_",
+    "civicwindow_ml_check_model_manifest",
+)
 
 
 @pytest.mark.parametrize("name", sorted(MODULES))
@@ -71,19 +81,22 @@ def test_no_test_of_these_modules_loads_by_path():
     """Check that no test of these modules loads a module from its file path."""
     assert loads_by_path("importlib.util.spec_from_file_location('m', 'm.py')")
     assert loads_by_path("spec_from_file_location('m', 'm.py')")
-    stems = {path.stem for path in MODULES.values()}
+    # test_model_manifest.py is not named after its module, so its stem is added.
+    stems = {path.stem for path in MODULES.values()} | {"model_manifest"}
     tests = [
         path
         for path in sorted(TESTS_DIR.glob("test_*.py"))
         if any(path.stem.startswith(f"test_{stem}") for stem in stems)
     ]
     moved = {
+        "test_build_corpus.py",
         "test_build_rows.py",
         "test_check_labels.py",
         "test_join_items.py",
         "test_join_items_encoding.py",
         "test_join_items_same_bytes.py",
         "test_join_items_write.py",
+        "test_model_manifest.py",
         "test_weak_labels.py",
         "test_weak_labels_encoding.py",
         "test_weak_labels_same_bytes.py",
@@ -98,7 +111,7 @@ def test_one_module_object_per_module():
     for name in MODULES:
         importlib.import_module(name)
     assert set(MODULES) <= set(sys.modules)
-    assert [name for name in sys.modules if name.startswith(OLD_NAME_PREFIX)] == []
+    assert [name for name in sys.modules if name.startswith(OLD_NAME_PREFIXES)] == []
 
 
 def test_the_writers_share_one_atomic_write():
@@ -110,7 +123,7 @@ def test_the_writers_share_one_atomic_write():
         assert importlib.import_module(name).atomic_write is helper
 
 
-@pytest.mark.parametrize("name", sorted(MODULES))
+@pytest.mark.parametrize("name", sorted(set(MODULES) - NO_HELP))
 def test_each_module_still_runs_as_a_script(name, tmp_path):
     """Check that ``python <file> --help`` exits 0, run from outside the tree."""
     result = subprocess.run(

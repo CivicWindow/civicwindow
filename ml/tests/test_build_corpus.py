@@ -8,32 +8,18 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import importlib.util
 import json
 import socket
-import sys
 from pathlib import Path
 
 import pytest
+
+from ml.corpus import build_corpus
 
 TESTS_DIR = Path(__file__).resolve().parent
 ML_DIR = TESTS_DIR.parent
 SOURCE_FILE = ML_DIR / "corpus" / "build_corpus.py"
 LEGISTAR_FILE = ML_DIR / "sources" / "legistar.py"
-
-
-def _load_module():
-    # ml/ has no package setting for pytest, so the module is loaded from its path.
-    spec = importlib.util.spec_from_file_location(
-        "civicwindow_ml_corpus_build_corpus", SOURCE_FILE
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-build_corpus = _load_module()
 TEXT_FREE_FILES = ("corpus_manifest.csv", "corpus_counts.json", "corpus_header.json")
 
 
