@@ -361,6 +361,19 @@ def test_a_matters_file_that_is_not_utf8_exits_2_with_one_line(synthetic_copy, c
     assert not out.exists()
 
 
+# Fails before the change: the UnicodeEncodeError is not caught.
+def test_half_of_a_character_pair_in_a_title_exits_2_with_one_line(tmp_path, capsys):
+    """Check the exit code and the one line, and that nothing is written."""
+    rows = [matter(4, "Synthetic \ud800 name")]
+    copy, sums = make_copy(tmp_path, {"synthalpha": rows})
+    out = tmp_path / "out"
+    assert build_corpus.main(build_args(copy, sums, out)) == 2
+    err = capsys.readouterr().err
+    line = "synthalpha/matters.jsonl line 1: the title holds half of a character pair"
+    assert err == f"build_corpus: {line}\n"
+    assert not out.exists()
+
+
 # Fails before the change: the PermissionError is not caught.
 def test_an_out_folder_that_cannot_be_listed_is_refused(
     synthetic_copy, monkeypatch, capsys

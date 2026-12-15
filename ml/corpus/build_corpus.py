@@ -61,6 +61,9 @@ SUMS_LINE = re.compile(r"^([0-9a-fA-F]{64}) [ *](.+)$")
 # governance/SECURITY_POLICY.md :5: keep tokens and keys out of generated files.
 KEY_SHAPE = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{40,}(?![A-Za-z0-9_-])")
 TOKEN_PARAM = re.compile(r"token=[^\s<'\"{]")
+# Half of a character pair: a JSON escape such as \ud800 with no partner. UTF-8
+# cannot hold it, so a title with one cannot be hashed.
+HALF_PAIR = re.compile(r"[\ud800-\udfff]")
 
 
 class CorpusError(Exception):
@@ -191,8 +194,9 @@ def read_rows(path, where):
 def read_records(copy):
     """Return the corpus records, ordered by client, then MatterId.
 
-    A record's id is "<client>-<MatterId>". A missing or non-integer MatterId
-    and a duplicate id are refused; the message names the line or the id only.
+    A record's id is "<client>-<MatterId>". A missing or non-integer MatterId, a
+    title with half of a character pair and a duplicate id are refused; the message
+    names the line or the id only.
     """
     files = matters_files(copy)
     if not files:
@@ -210,11 +214,16 @@ def read_records(copy):
             if matter_id in rows:
                 raise CorpusError(f"{where}: duplicate id {record_id}")
             kept = {key: row.get(key) for key in MATTER_FIELDS}
+            title = title_of(kept)
+            if title is not None and HALF_PAIR.search(title):
+                raise CorpusError(
+                    f"{where} line {number}: the title holds half of a character pair"
+                )
             rows[matter_id] = {
                 **kept,
                 "id": record_id,
                 "client": client,
-                "title": title_of(kept),
+                "title": title,
             }
         records += [rows[key] for key in sorted(rows)]
     return records
