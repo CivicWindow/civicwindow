@@ -128,6 +128,24 @@ Under `docs/data/L325_run/`:
 
 They hold identifiers, field names, results, counts and hashes. No bill title or text, no person's name, no raw answer, no differing value and no bulk file is committed.
 
+## Further states (ticket L365)
+
+**Status: sessions chosen; no bulk file is pinned, no run exists and there is no result.**
+
+The script holds one row per state (`STATES` in `connectors/validate_openstates.py`). For these five, the bulk file's size and sha256, the member sizes, the member ending and the columns are empty until that state's own zip is read, and a run of an empty row is refused before the key is read. Their runs go under `docs/data/L365_run/<state>/`. The script has changed since the L325 runs, so the script sha256 under "Results" is the earlier script's.
+
+The sessions are read from `openstates_session_csv_listing.html`. A settled session is preferred, as for Wisconsin above. No page read says that any of these sessions is finished, and the listing gives no end date and no bill count.
+
+| State (`--state`) | Session, listing line | Listing "updated", as saved | Why this session |
+|---|---|---|---|
+| Washington (`washington`) | "Washington 2023-2024 Regular Session", 6215 | 2025-06-11 | ranked first fallback above; 2025-2026 is listed separately (6224) |
+| Georgia (`georgia`) | "Georgia 2023-2024 Regular Session", 1745 | 2024-12-11 | the latest regular session listed before 2025-2026 (1754) |
+| North Carolina (`north_carolina`) | "North Carolina 2023-2024 Session", 4515 | 2025-01-14 | the latest session listed before 2025-2026 (4524) |
+| Texas (`texas`) | "Texas 88th Legislature (2023)", 5551 | 2023-06-27 | ranked second fallback above; whether that date is well after the session ended is not established |
+| Florida (`florida`) | "Florida 2023 Regular Session", 1542 | 2024-03-07 | the same years as the other four; 2024 and 2025 regular sessions are listed too (1569, 1578) |
+
+Licence per listing entry: the bulk page says "public domain dedication unless otherwise noted". For each of the five entries, an "otherwise noted" text: none seen in the lines read. The Terms of Use above are not per state.
+
 ## Sources
 
 | File | Address | Date saved | sha256 |
