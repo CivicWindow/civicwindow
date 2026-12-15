@@ -172,8 +172,11 @@ The checks of the `ai-ml` role, which owns `ml/` (the Python job, `python-checks
 uv sync --locked
 uv run ruff check . ../scripts
 uv run ruff format --check . ../scripts
+uv run ruff check ../connectors ../modules/data
+uv run ruff format --check ../connectors ../modules/data
 uv run pytest --cov --cov-branch --cov-report=term-missing
 uv run pytest ../scripts/validation/tests
+uv run pytest ../connectors ../modules/data
 ```
 
 Ruff checks style and format and pytest runs the tests. Open: confirmed at the first build: the coverage options of the third `pytest` command and the command `uv run pytest ../scripts/validation/tests`. There is no coverage threshold.
