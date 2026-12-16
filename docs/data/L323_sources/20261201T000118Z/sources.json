@@ -1,0 +1,29 @@
+[
+  {
+    "requested_url": "https://webapi.legistar.com/Help",
+    "final_url": "https://webapi.legistar.com/Help",
+    "fetched_at": "2026-12-01T00:01:32Z",
+    "http_status": 200,
+    "bytes": 41921,
+    "sha256": "9f2193296fc70184f30822d0a021508bb64d8d428dc0d42d67c1484acb98df64",
+    "file_name": "help.page"
+  },
+  {
+    "requested_url": "https://madison.legistar.com/",
+    "final_url": "https://madison.legistar.com/Calendar.aspx",
+    "fetched_at": "2026-12-01T00:01:33Z",
+    "http_status": 200,
+    "bytes": 626264,
+    "sha256": "34e62ade6c7495e36d951fea3873373328e7044df5e7606a1acc9660e7752c24",
+    "file_name": "site_madison.page"
+  },
+  {
+    "requested_url": "https://seattle.legistar.com/",
+    "final_url": "https://seattle.legistar.com/",
+    "fetched_at": "2026-12-01T00:01:36Z",
+    "http_status": 200,
+    "bytes": 54921,
+    "sha256": "e900a5aa09d94784127ef4ea0654c18cfb02e5a41e3cc78558cde0e562d60c1e",
+    "file_name": "site_seattle.page"
+  }
+]

@@ -1,0 +1,37 @@
+{
+  "synthetic": true,
+  "note": "One case or more per row of the L330 outcome table. Every record is made up and uses the reserved host example.invalid. 'accepted' is the planned record_count.",
+  "jurisdiction_name": "Example City",
+  "records": {
+    "good": {
+      "municipality": "Example City",
+      "source_id": "556",
+      "source_link": "https://example.invalid/api/matters/556",
+      "retrieved_at": "2026-12-01T10:00:00Z",
+      "title": "A title"
+    },
+    "bad": {
+      "municipality": "Example City",
+      "source_id": "5 6",
+      "source_link": "https://example.invalid/api/matters/56",
+      "retrieved_at": "2026-12-01T10:00:00Z"
+    }
+  },
+  "cases": [
+    {"name": "row 1 bad_data", "row": 1, "failure_class": "bad_data", "records": ["good"], "outcome": "FAILED", "class": "bad_data", "accepted": 0, "rejected": 0},
+    {"name": "row 1 unexpected_shape", "row": 1, "failure_class": "unexpected_shape", "records": ["good"], "outcome": "FAILED", "class": "unexpected_shape", "accepted": 0, "rejected": 0},
+    {"name": "row 1 missing_field", "row": 1, "failure_class": "missing_field", "records": ["good"], "outcome": "FAILED", "class": "missing_field", "accepted": 0, "rejected": 0},
+    {"name": "row 1 duplicate_ids", "row": 1, "failure_class": "duplicate_ids", "records": ["good"], "outcome": "FAILED", "class": "duplicate_ids", "accepted": 0, "rejected": 0},
+    {"name": "row 1 order_violation", "row": 1, "failure_class": "order_violation", "records": ["good"], "outcome": "FAILED", "class": "order_violation", "accepted": 0, "rejected": 0},
+    {"name": "row 1 unlisted class", "row": 1, "failure_class": "something_new", "records": ["good", "bad"], "outcome": "FAILED", "class": "something_new", "accepted": 0, "rejected": 0},
+    {"name": "row 2 timeout", "row": 2, "failure_class": "timeout", "records": ["good", "bad"], "outcome": "FAILED", "class": "timeout", "accepted": 1, "rejected": 1},
+    {"name": "row 2 network_error", "row": 2, "failure_class": "network_error", "records": ["good"], "outcome": "FAILED", "class": "network_error", "accepted": 1, "rejected": 0},
+    {"name": "row 2 incomplete_response", "row": 2, "failure_class": "incomplete_response", "records": [], "outcome": "FAILED", "class": "incomplete_response", "accepted": 0, "rejected": 0},
+    {"name": "row 2 response_too_large", "row": 2, "failure_class": "response_too_large", "records": ["good"], "outcome": "FAILED", "class": "response_too_large", "accepted": 1, "rejected": 0},
+    {"name": "row 2 http status", "row": 2, "failure_class": "http_503", "records": ["good"], "outcome": "FAILED", "class": "http_503", "accepted": 1, "rejected": 0},
+    {"name": "row 2 every record refused keeps the transport class", "row": 2, "failure_class": "timeout", "records": ["bad"], "outcome": "FAILED", "class": "timeout", "accepted": 0, "rejected": 1},
+    {"name": "row 3 empty", "row": 3, "failure_class": null, "records": [], "outcome": "EMPTY_SUCCESS", "class": null, "accepted": 0, "rejected": 0},
+    {"name": "row 4 all refused", "row": 4, "failure_class": null, "records": ["bad", "bad"], "outcome": "FAILED", "class": "all_rejected", "accepted": 0, "rejected": 2},
+    {"name": "row 5 some accepted", "row": 5, "failure_class": null, "records": ["good", "bad"], "outcome": "SUCCESS", "class": null, "accepted": 1, "rejected": 1}
+  ]
+}

@@ -1,0 +1,79 @@
+[
+  {
+    "order": 1,
+    "client": "madison",
+    "municipality": "Madison",
+    "url": "https://webapi.legistar.com/v1/madison/bodies?$top=1",
+    "time": "2026-12-01T00:01:18Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 2,
+    "client": "seattle",
+    "municipality": "Seattle",
+    "url": "https://webapi.legistar.com/v1/seattle/bodies?$top=1",
+    "time": "2026-12-01T00:01:19Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 3,
+    "client": "atlantacityga",
+    "municipality": "Atlanta",
+    "url": "https://webapi.legistar.com/v1/atlantacityga/bodies?$top=1",
+    "time": "2026-12-01T00:01:20Z",
+    "status": 500,
+    "record_count": null,
+    "failure_class": "http_500",
+    "qualifies": false
+  },
+  {
+    "order": 4,
+    "client": "charlottenc",
+    "municipality": "Charlotte",
+    "url": "https://webapi.legistar.com/v1/charlottenc/bodies?$top=1",
+    "time": "2026-12-01T00:01:24Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 5,
+    "client": "raleighnc",
+    "municipality": "Raleigh",
+    "url": "https://webapi.legistar.com/v1/raleighnc/bodies?$top=1",
+    "time": "2026-12-01T00:01:25Z",
+    "status": 500,
+    "record_count": null,
+    "failure_class": "http_500",
+    "qualifies": false
+  },
+  {
+    "order": 6,
+    "client": "austintexas",
+    "municipality": "Austin",
+    "url": "https://webapi.legistar.com/v1/austintexas/bodies?$top=1",
+    "time": "2026-12-01T00:01:29Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 7,
+    "client": "nyc",
+    "municipality": "New York City",
+    "url": "https://webapi.legistar.com/v1/nyc/bodies?$top=1",
+    "time": "2026-12-01T00:01:31Z",
+    "status": 403,
+    "record_count": null,
+    "failure_class": "http_403",
+    "qualifies": false
+  }
+]

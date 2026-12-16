@@ -1,0 +1,47 @@
+{
+  "synthetic": "SYNTHETIC reply shape, written by hand for ticket L328. Copied from no source. The field names follow the assumed shape of L323's synthetic fixtures.",
+  "what": "Five matters wanted with a page size of three: a full page, then a short last page of two. The second request skips three and asks for two.",
+  "wanted": 5,
+  "replies": [
+    {
+      "status": 200,
+      "body": [
+        {
+          "MatterId": 9100001,
+          "MatterTitle": "SYNTHETIC made-up matter one",
+          "MatterRequester": "SYNTHETIC made-up requester"
+        },
+        {
+          "MatterId": 9100002,
+          "MatterTitle": "SYNTHETIC made-up matter two",
+          "MatterRequester": "SYNTHETIC made-up requester"
+        },
+        {
+          "MatterId": 9100003,
+          "MatterTitle": "SYNTHETIC made-up matter three",
+          "MatterRequester": "SYNTHETIC made-up requester"
+        }
+      ]
+    },
+    {
+      "status": 200,
+      "body": [
+        {
+          "MatterId": 9100004,
+          "MatterTitle": "SYNTHETIC made-up matter four",
+          "MatterRequester": "SYNTHETIC made-up requester"
+        },
+        {
+          "MatterId": 9100005,
+          "MatterTitle": "SYNTHETIC made-up matter five",
+          "MatterRequester": "SYNTHETIC made-up requester"
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "source_ids": ["9100001", "9100002", "9100003", "9100004", "9100005"],
+    "attempts": 2,
+    "failure_class": null
+  }
+}

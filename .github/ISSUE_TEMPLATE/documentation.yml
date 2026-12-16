@@ -1,6 +1,6 @@
 name: Documentation
 description: A change to project documentation.
-title: "[Docs]: "
+title: "[L<nnn>] "
 labels: ["type: documentation"]
 body:
   - type: dropdown

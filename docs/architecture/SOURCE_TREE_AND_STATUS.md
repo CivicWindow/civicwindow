@@ -1,6 +1,6 @@
 # Source tree and staging status
 
-**Current root:** This repository's root is the one source tree being constructed. No Git repository, branches, linked worktrees, remote or role clones exist until the team publishes it (see [GitHub setup](../operations/GITHUB_SETUP.md)).
+**Current root:** This repository's root is the one source tree being constructed. It is published on GitHub with the branches `main`, `dev` and the three role branches (see [GitHub setup](../operations/GITHUB_SETUP.md)).
 
 ```text
 CivicWindow/                         Current single source root
@@ -32,10 +32,10 @@ The 14 feature areas are already represented as directories. Every feature has `
 | Schemas and Kotlin contracts | Directory indexes | Agreed fields, interface behavior, versions and validation |
 | Role environments | Ownership and process documentation; the `.properties` role files in `role-configs/` (project lists, no build has run yet) | The rest of each role profile (owned source, tools, check commands), accepted inputs, clean-checkout proof; the first CI run after publication checks the toolchain |
 | Feature areas | 14 definitions and source directories; a minimal first module (`discovery`) with a build file | Code, module manifests, tests and accepted dependencies; the first CI run after publication checks the first module |
-| Git collaboration | Planned branch and ticket rules; the CI workflows in `.github/workflows/` (none has run yet) | One initialized repository, role views, tracker, review controls and the first CI run, on the first pull request after publication |
+| Git collaboration | The published repository with its branch rules and review controls; GitHub issues and the organization Project as the tracker; the CI workflows in `.github/workflows/` | Role views: the recorded sparse checkout paths of each role (see the [worktree guide](../operations/WORKTREE_GUIDE.md)) |
 | Release and distribution | Process documentation, local `dist/` | Real candidate manifest, builds, checks, hashes and retained artifacts |
 | Faculty cloud folder | Mapping described in planning | Chosen service, approved snapshots, sharing and submitted link |
 
-**Directory marker policy:** `.gitkeep` may appear only in an otherwise empty planned leaf. It preserves a directory when the repository is created and is never implementation, a test, an approval or evidence of a build. `dist/` intentionally has no tracked marker because it is generated output. Empty JSON schemas and scripts are deliberately absent until their actual inputs and behavior are decided. The CI workflows in `.github/workflows/` are not empty: each runs real commands, and none has run yet; the first run is the first pull request after the repository is published.
+**Directory marker policy:** `.gitkeep` may appear only in an otherwise empty planned leaf. It preserves a directory when the repository is created and is never implementation, a test, an approval or evidence of a build. `dist/` intentionally has no tracked marker because it is generated output. Empty JSON schemas and scripts are deliberately absent until their actual inputs and behavior are decided. The CI workflows in `.github/workflows/` are not empty: each runs real commands, on every pull request into `dev` and `main`.
 
 The external `CivicWindow_Blueprint_v0.7.md` proposal is kept in the COS359 planning workspace, outside this source root; this file records the current physical mapping without copying that candidate into project authority. The older v0.6 drawing retains its original form in that workspace. Reconcile and approve future design changes there before treating them as implemented here.

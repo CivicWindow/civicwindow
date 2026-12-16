@@ -1,0 +1,51 @@
+# The L116a training environment (T-024, W3-15): a standalone uv project with its own
+# lock, ml/training/uv.lock. It is not a uv workspace member, and it declares no
+# workspace: L110's ml/pyproject.toml and ml/uv.lock stay separate, and
+# tests/test_training_env.py (test_lock_is_separate_from_l110) fails if they are shared.
+#
+# Enforcement: uv rejects a malformed project table, and `uv sync --locked` (form
+# F-T2 in docs/ai-ml/L116a-training-env.md) fails when the lock is out of date with
+# this file.
+#
+# Standards: the [project] table follows PEP 621; version limits are PEP 440
+# specifiers; the dependency group follows PEP 735. The [tool.uv] tables follow uv's
+# project, index and sources settings.
+
+[project]
+name = "civicwindow-ml-training"
+version = "0.1.0"
+description = "CivicWindow ML training environment (L116a): CPU torch and transformers."
+# Equal to ml/pyproject.toml:16 (ADR-0005): Python 3.12 only.
+requires-python = "==3.12.*"
+# The training libraries, CPU-only. Lower bounds here; ml/training/uv.lock pins the
+# exact versions. transformers 4.48.0 is the first release with the ModernBERT classes
+# that config_dryrun.toml names.
+dependencies = [
+    "torch>=2.5.0",
+    "transformers>=4.48.0",
+]
+
+[dependency-groups]
+# Development tools only; uv installs the "dev" group by default. The same pytest pin
+# as ml/pyproject.toml.
+dev = [
+    "pytest==9.2.0",
+]
+
+[tool.uv]
+# An application, not a package: no build backend is needed.
+package = false
+
+# The CPU torch wheels. explicit = true means only the packages mapped to this index in
+# [tool.uv.sources] are taken from it; every other package comes from the default index.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[tool.pytest.ini_options]
+# Tests live in ml/training/tests and run in the training environment (form F-T3).
+testpaths = ["tests"]

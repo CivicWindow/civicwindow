@@ -1,0 +1,11 @@
+{
+  "id": "ocd-bill/synthetic-0000",
+  "session": "synthetic-session-a",
+  "identifier": "SYN 0000",
+  "title": "SYNTHETIC title 0000",
+  "classification": [
+    "bill"
+  ],
+  "first_action_date": "2023-01-01",
+  "latest_action_date": null
+}

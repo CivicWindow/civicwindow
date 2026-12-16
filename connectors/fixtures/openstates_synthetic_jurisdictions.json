@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "id": "ocd-jurisdiction/synthetic/other",
+      "name": "SYNTHETIC Other State",
+      "legislative_sessions": []
+    },
+    {
+      "id": "ocd-jurisdiction/synthetic/wisconsin",
+      "name": "Wisconsin",
+      "legislative_sessions": [
+        {
+          "identifier": "synthetic-session-a",
+          "name": "2023-2024 Regular Session"
+        },
+        {
+          "identifier": "synthetic-session-b",
+          "name": "SYNTHETIC Special Session"
+        }
+      ]
+    }
+  ],
+  "pagination": {
+    "per_page": 52,
+    "page": 1,
+    "max_page": 1,
+    "total_items": 2
+  }
+}

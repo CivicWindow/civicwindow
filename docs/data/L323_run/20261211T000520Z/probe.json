@@ -1,0 +1,112 @@
+[
+  {
+    "order": 1,
+    "client": "madison",
+    "municipality": "Madison",
+    "url": "https://webapi.legistar.com/v1/madison/bodies?$top=1",
+    "time": "2026-12-11T00:05:20Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 2,
+    "client": "seattle",
+    "municipality": "Seattle",
+    "url": "https://webapi.legistar.com/v1/seattle/bodies?$top=1",
+    "time": "2026-12-11T00:05:21Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 3,
+    "client": "atlantaga",
+    "municipality": "Atlanta",
+    "url": "https://webapi.legistar.com/v1/atlantaga/bodies?$top=1",
+    "time": "2026-12-11T00:05:22Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 4,
+    "client": "charlottenc",
+    "municipality": "Charlotte",
+    "url": "https://webapi.legistar.com/v1/charlottenc/bodies?$top=1",
+    "time": "2026-12-11T00:05:23Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 5,
+    "client": "wake",
+    "municipality": "Raleigh (Wake County)",
+    "url": "https://webapi.legistar.com/v1/wake/bodies?$top=1",
+    "time": "2026-12-11T00:05:25Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 6,
+    "client": "austintexas",
+    "municipality": "Austin",
+    "url": "https://webapi.legistar.com/v1/austintexas/bodies?$top=1",
+    "time": "2026-12-11T00:05:26Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 7,
+    "client": "nyc",
+    "municipality": "New York City",
+    "url": "https://webapi.legistar.com/v1/nyc/bodies?$top=1",
+    "time": "2026-12-11T00:05:27Z",
+    "status": 403,
+    "record_count": null,
+    "failure_class": "http_403",
+    "qualifies": false
+  },
+  {
+    "order": 8,
+    "client": "harriscountytx",
+    "municipality": "Harris County, TX",
+    "url": "https://webapi.legistar.com/v1/harriscountytx/bodies?$top=1",
+    "time": "2026-12-11T00:05:28Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 9,
+    "client": "houstonisd",
+    "municipality": "Houston ISD",
+    "url": "https://webapi.legistar.com/v1/houstonisd/bodies?$top=1",
+    "time": "2026-12-11T00:05:29Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 10,
+    "client": "miamidade",
+    "municipality": "Miami-Dade County",
+    "url": "https://webapi.legistar.com/v1/miamidade/bodies?$top=1",
+    "time": "2026-12-11T00:05:31Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  }
+]

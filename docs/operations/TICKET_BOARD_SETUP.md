@@ -1,6 +1,6 @@
 # Ticket board setup
 
-**Status:** Planned; no board exists yet. This file holds the course mapping only. The settings of the board itself are written when the board is set up on the Git host.
+**Status:** The board exists as a Project of the organization on GitHub. This file holds the course mapping only; the board's fields (Item type, Sprint, Points, Priority, Parallel and Status) are set in the Project itself.
 
 ## Course mapping
 
@@ -16,7 +16,7 @@ Gitflow is a branch plan with a production branch, a development branch, feature
 |---|---|---|
 | Production branch | `main`, the approved production source | [branching policy](../../governance/BRANCHING_POLICY.md) |
 | Development branch | `dev`, the integration branch. It is also the repository's default branch | [branching policy](../../governance/BRANCHING_POLICY.md); [GitHub setup](GITHUB_SETUP.md) |
-| Feature branch | A ticket branch, `feature/<n>-<short-name>`: one ticket, one branch, one merge, within the week of the ticket. The branch is deleted after its merge | [branching policy](../../governance/BRANCHING_POLICY.md); [ticket workflow](TICKET_WORKFLOW.md) |
+| Feature branch | A ticket branch, `feature/<id>-<short-name>`: one ticket, one branch, one merge, within the week of the ticket. The branch is deleted after its merge | [branching policy](../../governance/BRANCHING_POLICY.md); [ticket workflow](TICKET_WORKFLOW.md) |
 | No Gitflow element | The role branches `role/ai-ml`, `role/android` and `role/data-platform`. Each is a lead's reviewed baseline. A ticket enters one only when it is finished and reviewed | [branching policy](../../governance/BRANCHING_POLICY.md) |
 | Merge of features into develop | The integration pull request into `dev`, which carries "Closes #n". A ticket's own pull request into a role branch carries "Refs #n" | [branching policy](../../governance/BRANCHING_POLICY.md); [GitHub setup](GITHUB_SETUP.md) |
 | Release branch | A fixed release candidate: one exact `dev` commit and a manifest, checked as they stand. `main` is then confirmed to hold it | [release process](RELEASE_PROCESS.md) |
@@ -33,7 +33,7 @@ The course uses a Jira board. CivicWindow keeps its tickets as GitHub issues, an
 3. Create or update the matching Jira items by hand from the export. The Jira copy lives outside this repository.
 4. Update the Jira copy when the instructors next ask. Never edit it as the source.
 
-This is an equivalent mapping, not set up. GitHub Projects, GitHub's board for issues, is where the board itself will be built; its fields and automation are written when that is done.
+This is an equivalent mapping. The board is a GitHub Project of the organization; its fields (Item type, Sprint, Points, Priority, Parallel and Status) are set in the Project itself.
 
 ### The weekly all-members test
 

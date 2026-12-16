@@ -1,6 +1,6 @@
 name: Research
 description: A time-boxed question to answer before building.
-title: "[Research]: "
+title: "[L<nnn>] "
 labels: ["type: research"]
 body:
   - type: dropdown

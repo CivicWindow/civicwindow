@@ -1,0 +1,2 @@
+# Raw source records are held on disk and never committed (ticket L323).
+**/matters.jsonl

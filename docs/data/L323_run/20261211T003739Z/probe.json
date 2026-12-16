@@ -1,0 +1,24 @@
+[
+  {
+    "order": 1,
+    "client": "charlottenc",
+    "municipality": "Charlotte",
+    "url": "https://webapi.legistar.com/v1/charlottenc/bodies?$top=1",
+    "time": "2026-12-11T00:37:39Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  },
+  {
+    "order": 2,
+    "client": "austintexas",
+    "municipality": "Austin",
+    "url": "https://webapi.legistar.com/v1/austintexas/bodies?$top=1",
+    "time": "2026-12-11T00:37:40Z",
+    "status": 200,
+    "record_count": 1,
+    "failure_class": null,
+    "qualifies": true
+  }
+]

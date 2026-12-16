@@ -1,0 +1,29 @@
+# L116 scored first fine-tune on the synthetic set.
+# config_dryrun.toml stays as it is. No output directory here: the run takes --out,
+# with no default inside the clone. ModernBERT-base is the loop's
+# test vehicle, not the model choice.
+
+[model]
+id = "ModernBERT-base"
+# Relative to ml/; a local copy, not in git (as in config_dryrun.toml).
+source = "checkpoints/L110/source/ModernBERT-base"
+class = "ModernBertForSequenceClassification"
+num_labels = 9
+
+[data]
+generator = "training/synthetic.py"
+seed = 1116
+size = 90
+# 18 eval rows, 72 train; every label is in eval.
+eval_size = 18
+
+[train]
+seed = 1116
+epochs = 1
+batch_size = 8
+lr = 5.0e-5
+max_length = 64
+threads = 4
+
+[score]
+threshold = 0.5

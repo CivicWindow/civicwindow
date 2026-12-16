@@ -1,0 +1,15 @@
+{
+  "synthetic": "SYNTHETIC reply shape, written by hand for ticket L328. Copied from no source.",
+  "what": "Every attempt times out. A timeout is retried twice, so three attempts are made, and the failure class is timeout.",
+  "wanted": 3,
+  "replies": [
+    {"error": "timeout"},
+    {"error": "timeout"},
+    {"error": "timeout"}
+  ],
+  "expected": {
+    "source_ids": [],
+    "attempts": 3,
+    "failure_class": "timeout"
+  }
+}

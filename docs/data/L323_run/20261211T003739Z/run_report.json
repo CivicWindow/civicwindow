@@ -1,0 +1,55 @@
+{
+  "script_sha256": "57bc059c5503a8f294aee8bb3fbc6f0420fb9e7a44b96a395c4b3209c34f05e2",
+  "python_version": "3.13.17",
+  "stamp": "20261211T003739Z",
+  "started_at": "2026-12-11T00:37:39Z",
+  "ended_at": "2026-12-11T00:38:00Z",
+  "outcome": "failure",
+  "selection_rule": "filter 'MatterId gt 0', order 'MatterId asc', first N records by paging",
+  "link_kind": "API record address",
+  "chosen_cities": [
+    "charlottenc",
+    "austintexas"
+  ],
+  "steps": {
+    "pages_dir": "success",
+    "probe": "success",
+    "pages": "success",
+    "retrieval": "success",
+    "failure_case": "failure"
+  },
+  "terms_links_found": [],
+  "cities": {
+    "charlottenc": {
+      "run1": "success",
+      "run2": "success",
+      "id_sets_equal": true,
+      "differing_id_count": 0,
+      "differing_ids": [],
+      "link_check": {
+        "source_id": "1626",
+        "result": "same_matter"
+      }
+    },
+    "austintexas": {
+      "run1": "success",
+      "run2": "success",
+      "id_sets_equal": true,
+      "differing_id_count": 0,
+      "differing_ids": [],
+      "link_check": {
+        "source_id": "1637",
+        "result": "same_matter"
+      }
+    }
+  },
+  "failures": [
+    {
+      "step": "failure_case",
+      "city": "charlottenc",
+      "failure_class": "network_error"
+    }
+  ],
+  "terms_status": "no terms of use found",
+  "terms_evidence": "PM planner read read_legistar_terms.md sha256 d5cb08eeedfe38593a5fc1f06bc8156ae28a06ea65f6e6c994ac7bda5597c811"
+}

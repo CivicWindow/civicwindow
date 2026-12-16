@@ -1,0 +1,16 @@
+{
+  "client": "madison",
+  "run": "run1",
+  "requests": [
+    {
+      "url": "https://webapi.legistar.com/v1/madison/matters?$filter=MatterId%20gt%200&$orderby=MatterId%20asc&$top=50&$skip=0",
+      "time": "2026-12-01T03:40:03Z"
+    }
+  ],
+  "outcome": "success",
+  "failure_class": null,
+  "record_count": 50,
+  "unique_id_count": 50,
+  "matters_sha256": "7383aed4f0a8314baa5c6a8b2b9590570b43d8b8ba63a7219416e0f4d6ac0ff4",
+  "ids_sha256": "18484aba3016022187b9d14fb34b5226a972194a0c20f949aa770d9302b0dfbb"
+}

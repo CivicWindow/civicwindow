@@ -1,0 +1,38 @@
+[
+  {
+    "requested_url": "https://webapi.legistar.com/Help",
+    "final_url": "https://webapi.legistar.com/Help",
+    "fetched_at": "2026-12-01T03:39:57Z",
+    "http_status": 200,
+    "bytes": 41921,
+    "sha256": "9f2193296fc70184f30822d0a021508bb64d8d428dc0d42d67c1484acb98df64",
+    "file_name": "help.page"
+  },
+  {
+    "requested_url": "https://webapi.legistar.com/Home/Examples",
+    "final_url": "https://webapi.legistar.com/Home/Examples",
+    "fetched_at": "2026-12-01T03:39:58Z",
+    "http_status": 200,
+    "bytes": 5802,
+    "sha256": "8a8b8b46f0ba5681835203a6bd6fb1601f943d0c3ed29901394e4dac22219109",
+    "file_name": "examples.page"
+  },
+  {
+    "requested_url": "https://madison.legistar.com/",
+    "final_url": "https://madison.legistar.com/Calendar.aspx",
+    "fetched_at": "2026-12-01T03:39:59Z",
+    "http_status": 200,
+    "bytes": 626264,
+    "sha256": "286575e1f2e455974f482e038984b694aac0e8468498bafafcaf80d43defdd96",
+    "file_name": "site_madison.page"
+  },
+  {
+    "requested_url": "https://seattle.legistar.com/",
+    "final_url": "https://seattle.legistar.com/",
+    "fetched_at": "2026-12-01T03:40:02Z",
+    "http_status": 200,
+    "bytes": 54921,
+    "sha256": "e00e216366c292c6087a2f0c586b82c69f7310c447b5dc3356f57224eea1d381",
+    "file_name": "site_seattle.page"
+  }
+]

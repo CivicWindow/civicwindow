@@ -1,0 +1,11 @@
+{
+  "synthetic": true,
+  "note": "SYNTHETIC. A made-up bulk CSV with made-up headers. The real headers are unknown until L325 reads them (input 48, WAITS); the column map here is a test stand-in, not the real mapping. obtained_at stands for when the file was obtained, not parsed.",
+  "obtained_at": "2026-12-01T09:00:00Z",
+  "columns": {
+    "id": "synthetic_bill_id",
+    "identifier": "synthetic_identifier",
+    "title": "synthetic_title"
+  },
+  "csv_text": "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_extra\r\nocd-bill/synthetic-0001,AB1,A synthetic bill one,x\r\nocd-bill/synthetic-0002,AB2,A synthetic bill two,x\r\nocd-bill/synthetic-0003,AB3,A synthetic bill three,x\r\nocd-bill/synthetic-0004,AB4,A synthetic bill four,x\r\nocd-bill/synthetic-0005,AB5,A synthetic bill five,x\r\nocd-bill/synthetic-0006,SB1,A synthetic bill six,x\r\nocd-bill/synthetic-0007,SB2,A synthetic bill seven,x\r\nocd-bill/synthetic-0008,SB3,A synthetic bill eight,x\r\nocd-bill/synthetic-0009,SB4,A synthetic bill nine,x\r\nocd-bill/synthetic-0010,SB5,A synthetic bill ten,x\r\nocd-bill/synthetic-0011,AJR1,A synthetic bill eleven,x\r\nocd-bill/synthetic-0012,SJR1,,x\r\n"
+}

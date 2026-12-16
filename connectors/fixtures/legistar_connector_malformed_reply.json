@@ -1,0 +1,13 @@
+{
+  "synthetic": "SYNTHETIC reply shape, written by hand for ticket L328. Copied from no source.",
+  "what": "The source answers HTTP 200 with text that is not JSON. It is a named failure, bad_data, not an empty list. It is not retried.",
+  "wanted": 3,
+  "replies": [
+    {"status": 200, "body_text": "<html>SYNTHETIC page that is not JSON</html>"}
+  ],
+  "expected": {
+    "source_ids": [],
+    "attempts": 1,
+    "failure_class": "bad_data"
+  }
+}

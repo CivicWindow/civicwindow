@@ -19,3 +19,4 @@ Each record follows the [MADR](https://adr.github.io/madr/) (Markdown Architectu
 | [ADR-0007](0007-module-and-build-structure.md) | Module and build structure | Data Integration/Platform lead | Accepted |
 | [ADR-0008](0008-python-lock-tool.md) | Python environment and lock tool | AI/ML lead | Proposed |
 | [ADR-0009](0009-test-libraries-and-coverage.md) | Test libraries and coverage | Android/Product lead | Proposed |
+| [ADR-0010](0010-supported-jurisdiction-set.md) | Supported jurisdiction set | Data Integration/Platform lead | Proposed |

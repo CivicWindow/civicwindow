@@ -1,0 +1,206 @@
+{
+  "stamp": "20261210T030049Z",
+  "counted": [
+    {
+      "agenda_id": "Nov1726",
+      "document_address": "https://www.houstontx.gov/sites/default/files/citysec/2026/Nov1726.pdf",
+      "retrieved_at": "2026-12-10T03:00:54Z",
+      "sha256": "e56b7fda438898077f0e37335dffa311165a65aaa613a428631167371eb9f646",
+      "bytes": 193422,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "539be410548bf7d93733ff160c4faf20161d18ca420fcf9f3925cef3ee17affa"
+    },
+    {
+      "agenda_id": "Nov1026",
+      "document_address": "https://www.houstontx.gov/sites/default/files/citysec/2026/Nov1026.pdf",
+      "retrieved_at": "2026-12-10T03:00:56Z",
+      "sha256": "ae002939b1f614a37fce052f58ad8a07995f32b474e459ebc9f3173dc855a8a7",
+      "bytes": 174810,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "1d102868cd641a383d56be68b3934f12cc7e23c0d6d1ee5de8813ffb75b6383d"
+    },
+    {
+      "agenda_id": "Nov0426",
+      "document_address": "https://www.houstontx.gov/sites/default/files/citysec/2026/Nov0426.pdf",
+      "retrieved_at": "2026-12-10T03:00:57Z",
+      "sha256": "eb0dd8850e279c7b74461862f3d06c50001b67b1128d8ec5e6523cdc8018f304",
+      "bytes": 176927,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "cfc343d6e93e2f6965266d5365f2e712823e65f35dcdb3940ffc8f74467ad3af"
+    },
+    {
+      "agenda_id": "Oct2726",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Oct2726.pdf",
+      "retrieved_at": "2026-12-10T03:00:59Z",
+      "sha256": "af5d6f3fda90deb01b3e5f79eb7d11f0651ac822bfdb356794a1350616ded8bf",
+      "bytes": 172336,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "8c277b5beffe31b7134ab7cbbe36a7ff4b0cbdb8d864ed5ef86fa4ee1aa6e447"
+    },
+    {
+      "agenda_id": "Oct2026",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Oct2026.pdf",
+      "retrieved_at": "2026-12-10T03:01:00Z",
+      "sha256": "901d581d2654a1cc66d4d04fe7d28488e0e373ca2f96428f808e006ffde7f25d",
+      "bytes": 189741,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "b20b9de8ac43c9818d343acfcba06681c364a0c8147e86d28b41e5691f890912"
+    },
+    {
+      "agenda_id": "Oct1326",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Oct1326.pdf",
+      "retrieved_at": "2026-12-10T03:01:02Z",
+      "sha256": "3f9b8a4d6235fea4694504f0b5f101d72943666a23597c8c795d98e78afd85e7",
+      "bytes": 188183,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "9d2dd9dc312d20e68a9a17a38b17cc43b06df3fd45efd34a0e1c870b41d96102"
+    },
+    {
+      "agenda_id": "Oct0726",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Oct0726.pdf",
+      "retrieved_at": "2026-12-10T03:01:03Z",
+      "sha256": "9fdb52b05ddb2c5b81af1a5b4e818a528462f9b68506a9fd379deda0b32cd369",
+      "bytes": 172226,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "2b016ee2e25ad5a5a0435782c6fc89cd403e014eb415e05e9395775037d9a8de"
+    },
+    {
+      "agenda_id": "Sep2926",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Sep2926.pdf",
+      "retrieved_at": "2026-12-10T03:01:05Z",
+      "sha256": "683c5c181207e235fc95afe8031310f960eba82cd2075f20d47d37a87c80ca25",
+      "bytes": 195851,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "3f8a0f646ec47e293b0ba58479c38a706d508159001b524d1919ba01fe865a19"
+    },
+    {
+      "agenda_id": "Sep2226",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Sep2226.pdf",
+      "retrieved_at": "2026-12-10T03:01:07Z",
+      "sha256": "c4a09e376762f3f9a34f73924f826e247cdd6f6a59f36fa8841c886b5179d85a",
+      "bytes": 150940,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "9eec2ea545db584928e98258b2e069e773152be8c54442150b303155a2be907c"
+    },
+    {
+      "agenda_id": "Sep1526",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Sep1526.pdf",
+      "retrieved_at": "2026-12-10T03:01:08Z",
+      "sha256": "6d3a0163948a2c3172aa7ac349a16a3047e0c9acc13f92134bfde27c247373b3",
+      "bytes": 144509,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "57a1e6297981de764536d5a9f42b6fe76bdcb614f7eef21773fc335fb058cf64"
+    },
+    {
+      "agenda_id": "Sep0926",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Sep0926.pdf",
+      "retrieved_at": "2026-12-10T03:01:10Z",
+      "sha256": "e3ee95873981ee0bf445c912826a61863664cb1ca748b06ea5a018b1258dc824",
+      "bytes": 164447,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "2ea83ed324f81854796a51851f2257050d008838cd7664d03748b83c0230d89b"
+    },
+    {
+      "agenda_id": "Sep0126",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Sep0126.pdf",
+      "retrieved_at": "2026-12-10T03:01:11Z",
+      "sha256": "63fb1cfc83ffb866664e65a6df9defe6457ede0d96cf08957eec6ce315143986",
+      "bytes": 160735,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "0dbc17fb92eb4e7f764088633686c04ba3ced82d1e07e8e0ee899436590bd58c"
+    },
+    {
+      "agenda_id": "Aug2526",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Aug2526.pdf",
+      "retrieved_at": "2026-12-10T03:01:13Z",
+      "sha256": "a93511557b0d2259df76302856d3c436c119942429df860e1e2ce20280808b48",
+      "bytes": 173272,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "32c1ebbf5ebe28353826e5280559addc8feb6a789810dfd32578cb4592078d32"
+    },
+    {
+      "agenda_id": "Aug1826",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Aug1826.pdf",
+      "retrieved_at": "2026-12-10T03:01:15Z",
+      "sha256": "00e1015a4ca57a496cc1c7cce678ad26c3171910b2fa4d31496e6600624e77da",
+      "bytes": 171924,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "833bd47e715e4bf88f0ee921969ecb84ad6c0b6df744c377ac70038df2056af2"
+    },
+    {
+      "agenda_id": "Aug1126",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Aug1126.pdf",
+      "retrieved_at": "2026-12-10T03:01:16Z",
+      "sha256": "3f2f088d4c48747f318f6a0011d33ed83ecc110453c22b44c36648433de90680",
+      "bytes": 230701,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "646c813d7c61a3154675a89c4bceac67f1d35463e22d5fbe172edf8428885c15"
+    },
+    {
+      "agenda_id": "Jul2826",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Jul2826.pdf",
+      "retrieved_at": "2026-12-10T03:01:18Z",
+      "sha256": "485451d56264d9e1855959c753814780fae55eb016da239ff0dba5df7277dcf8",
+      "bytes": 199804,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "799799ce4f305c3f8c5ad1b2b44cad23c38dd012169d92cf2f95b16c9bdfcfe1"
+    },
+    {
+      "agenda_id": "Jul2126",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Jul2126.pdf",
+      "retrieved_at": "2026-12-10T03:01:20Z",
+      "sha256": "ca325aedff3a91b278a4a75f2e68bc366d23888423aacbc5ca0af896504fa9e5",
+      "bytes": 188225,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "3c7d416fd3cfb8fc5ac8a9bcd375e86d1f25d9963c321c6552a6651d45ab3cd9"
+    },
+    {
+      "agenda_id": "Jul1426",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Jul1426.pdf",
+      "retrieved_at": "2026-12-10T03:01:21Z",
+      "sha256": "c70cf403d2cae4e955a54fa073b2c78aea04facf8bbb7fcc435cf33fedc8b1c7",
+      "bytes": 208866,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "f1db19bb75304d8ba9f91d48211959c16fe9f2d636b19b84a5e11d6b4ff0c4c0"
+    },
+    {
+      "agenda_id": "Jul0726",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Jul0726.pdf",
+      "retrieved_at": "2026-12-10T03:01:23Z",
+      "sha256": "f46ec99ddc7cf8fb17fccdf8c3f575a43e130d526c2382c489644a4be53d8b5f",
+      "bytes": 163542,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "4571792700f71bd101e636002a98baf83e1aa567eb819c2a2c9353de96ef54ef"
+    },
+    {
+      "agenda_id": "Jun2326",
+      "document_address": "https://houstontx.gov/sites/default/files/migrated/citysec/agenda/2026/Jun2326.pdf",
+      "retrieved_at": "2026-12-10T03:01:24Z",
+      "sha256": "8bd3919732224b2b6dd260c3d3fae3ef65435b4a9f97ed013a480080648bb495",
+      "bytes": 226435,
+      "format": "pdf",
+      "class": "text",
+      "text_sha256": "d4dc21411e1cd95696ea70a6259c8f005bafe9236710a90f722080aa10a5246d"
+    }
+  ],
+  "needs_ocr": []
+}
