@@ -1,6 +1,6 @@
 # Required checks
 
-The rulesets on `dev` and `main` require six status checks on a pull request. Each check name is the name of a job in a workflow file.
+One ruleset, `pull-requests`, on `dev` and `main`, requires six status checks on a pull request into either branch. Each check name is the name of a job in a workflow file.
 
 | Check name | Workflow file | What the job runs |
 |---|---|---|
@@ -15,4 +15,4 @@ The rulesets on `dev` and `main` require six status checks on a pull request. Ea
 
 **When they run.** All four workflow files run on a pull request into `dev` or `main`, on a push to `dev` or `main`, and when started by hand. No workflow runs on a pull request into a role branch (`role/*`), so such a pull request shows none of these checks. Before you open one, run the commands for your area on your own machine ([development environment](DEV_ENVIRONMENT.md#first-build-test-and-check-commands)).
 
-**When a job is renamed or removed.** The rulesets list the checks by name. Change the rulesets and this table in the same piece of work.
+**When a job is renamed or removed.** The ruleset lists the checks by name. Change the ruleset and this table in the same piece of work.

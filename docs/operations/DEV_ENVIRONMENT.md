@@ -115,6 +115,8 @@ Check the wrapper (not yet run):
 
 It should report Gradle 9.6.0 and JDK 17.
 
+When Gradle 9.6.0 is not yet in the Gradle user home (`GRADLE_USER_HOME`), `./gradlew` downloads it there first, so the first run needs a network connection; later runs reuse it while the distribution address in `gradle/wrapper/gradle-wrapper.properties` stays the same. Gradle fails the build if a new download does not match the sha256 in that file ([Gradle Wrapper](https://docs.gradle.org/9.6.0/userguide/gradle_wrapper.html)).
+
 ### Files Gradle makes for the build
 
 The dependency verification metadata, `gradle/verification-metadata.xml`, is made by Gradle and checked in. A new member does not write it. It is written again only when the build's dependencies change (not yet run):
@@ -135,11 +137,11 @@ A new member skips this part. The Gradle version is changed by running the wrapp
 ./gradlew :wrapper --gradle-version 9.6.0 --distribution-type bin --gradle-distribution-sha256-sum bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01
 ```
 
-Then run the same command a second time (not yet run). Gradle's ["Gradle Wrapper"](https://docs.gradle.org/9.6.0/userguide/gradle_wrapper.html) page gives the reason: the first run updates `gradle/wrapper/gradle-wrapper.properties` only, and leaves the wrapper itself in `gradle/wrapper/gradle-wrapper.jar` untouched. After the second run, the settings in `gradle/wrapper/gradle-wrapper.properties` must equal the values in the command.
+Then run the same command a second time (not yet run). Gradle's ["Gradle Wrapper"](https://docs.gradle.org/9.6.0/userguide/gradle_wrapper.html) page gives the reason: the first run updates `gradle/wrapper/gradle-wrapper.properties` only, and leaves the wrapper itself in `gradle/wrapper/gradle-wrapper.jar` untouched. The second run brings all the wrapper files up to date, `gradlew` and `gradlew.bat` among them. After the second run, the settings in `gradle/wrapper/gradle-wrapper.properties` must equal the values in the command.
 
 ## First build, test and check commands
 
-Run the Gradle commands from the repository root and the Python commands from the `ml` folder. They are the commands that CI runs, so a local run matches CI ([CI workflows](../../.github/workflows/README.md)). All are **not yet run**.
+Run the Gradle commands from the repository root and the Python commands from the `ml` folder. They are the commands that CI runs, so a local run matches CI ([CI workflows](../../.github/workflows/README.md)). All are **not yet run**. The checks that a pull request into `dev` or `main` must pass are listed in [required checks](REQUIRED_CHECKS.md).
 
 First build and unit tests:
 
@@ -157,7 +159,7 @@ The checks of the `android` role, one command for each CI job (`android-build`, 
 
 `assembleDebugAndroidTest` compiles the device tests; they run by hand on a physical device (see [Physical device setup](#physical-device-setup)). ktlint checks the format of Kotlin files and Android Lint checks Android code. detekt is added later, as the [build-logic README](../../build-logic/README.md) says; no command here runs it.
 
-The checks of the `ai-ml` role, which owns `ml/` (the Python job, `python-checks`, which also checks the shared `scripts/` folder), from the `ml` folder:
+The Python checks (the job `python-checks`), from the `ml` folder. The job checks `ml/`, which the `ai-ml` role owns, the `data-platform` role's `connectors/` and `modules/data/` folders, and the shared `scripts/` folder:
 
 ```powershell
 uv sync --locked
