@@ -1,5 +1,6 @@
 // DRAFT (L362 Phase A, draft-ahead, P00:48). Not in the clone, not compiled, not run.
-// Target path: modules/data/legistar/build.gradle.kts, in L362's commit (T-020r3 C-1; P07 §4a 362-4).
+// Target path: modules/data/legistar/build.gradle.kts, in L362's commit (T-020r3 C-1;
+// P07 §4a 362-4).
 // Lead: LEAD_EXEC_2 (executor/dev_team/ROSTER.md:8, as P07 §4a and P11 §4a:58 cite it).
 //
 // Enforcement: the build fails if this project or a plugin or library alias below is missing
