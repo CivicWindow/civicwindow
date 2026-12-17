@@ -16,13 +16,13 @@ package org.civicwindow.data.localstorage
 /** A jurisdiction the user selected or a record belongs to. `kind` is a proposal (SDD line 812). */
 data class Jurisdiction(
     val name: String,
-    val kind: String? = null,
+    val kind: String? = null
 )
 
 /** An interest the user entered, stored only on the device (SDD line 823). */
 data class Interest(
     val kind: String,
-    val text: String,
+    val text: String
 )
 
 /**
@@ -40,11 +40,13 @@ data class StoredRecord(
     val itemIdentifier: String? = null,
     val title: String? = null,
     val text: String? = null,
-    val fetchEventId: Long? = null,
+    val fetchEventId: Long? = null
 )
 
 interface LocalStorage {
-    /** Stores a jurisdiction (the user's selection). Storing the same name again changes nothing. */
+    /**
+     * Stores a jurisdiction (the user's selection). Storing the same name again changes nothing.
+     */
     suspend fun storeJurisdiction(jurisdiction: Jurisdiction)
 
     suspend fun listJurisdictions(): List<Jurisdiction>
@@ -69,8 +71,8 @@ interface LocalStorage {
     suspend fun listRecords(): List<StoredRecord>
 
     /**
-     * Returns the stored records that match [filter], in storage order. A filter that is not set does
-     * not constrain; no match is an empty list, not an error. Reads the local database only.
+     * Returns the stored records that match [filter], in storage order. A filter that is not set
+     * does not constrain; no match is an empty list, not an error. Reads the local database only.
      */
     suspend fun filterRecords(filter: RecordFilter): List<StoredRecord>
 

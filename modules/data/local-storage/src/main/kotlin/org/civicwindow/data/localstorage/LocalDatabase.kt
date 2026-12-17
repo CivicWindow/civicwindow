@@ -19,10 +19,10 @@ import androidx.room.RoomDatabase
         AgendaItemEntity::class,
         FetchEventEntity::class,
         AgendaItemFtsEntity::class,
-        RecordEmbeddingEntity::class,
+        RecordEmbeddingEntity::class
     ],
     version = 1,
-    exportSchema = true,
+    exportSchema = true
 )
 abstract class LocalDatabase : RoomDatabase() {
     abstract fun dao(): LocalStorageDao

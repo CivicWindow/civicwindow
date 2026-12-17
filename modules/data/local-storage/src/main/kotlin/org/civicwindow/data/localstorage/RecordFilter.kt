@@ -18,5 +18,5 @@ package org.civicwindow.data.localstorage
 
 data class RecordFilter(
     /** Null means "not set": the filter does not narrow by jurisdiction. */
-    val jurisdictionName: String? = null,
+    val jurisdictionName: String? = null
 )

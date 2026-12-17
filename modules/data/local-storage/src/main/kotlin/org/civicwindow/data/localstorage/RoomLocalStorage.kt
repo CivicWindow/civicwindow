@@ -10,7 +10,7 @@ package org.civicwindow.data.localstorage
 class RoomLocalStorage(
     private val dao: LocalStorageDao,
     private val filterDao: FilterDao,
-    private val fetchEventDao: FetchEventDao,
+    private val fetchEventDao: FetchEventDao
 ) : LocalStorage, RetrievalLog {
 
     override suspend fun storeJurisdiction(jurisdiction: Jurisdiction) {
@@ -21,7 +21,9 @@ class RoomLocalStorage(
         dao.listJurisdictions().map { Jurisdiction(name = it.name, kind = it.kind) }
 
     override suspend fun storeInterest(interest: Interest) {
-        dao.insertInterest(InterestProfileEntity(interestKind = interest.kind, interestText = interest.text))
+        dao.insertInterest(
+            InterestProfileEntity(interestKind = interest.kind, interestText = interest.text)
+        )
     }
 
     override suspend fun listInterests(): List<Interest> =
@@ -45,7 +47,7 @@ class RoomLocalStorage(
     override suspend fun sourceStatus(
         sourceKey: String,
         now: String,
-        staleAfterSeconds: Long,
+        staleAfterSeconds: Long
     ): SourceStatus =
         computeSourceStatus(sourceKey, listOutcomes(sourceKey), now, staleAfterSeconds)
 
@@ -89,7 +91,7 @@ class RoomLocalStorage(
                 itemIdentifier = row.itemIdentifier,
                 title = row.title,
                 text = row.text,
-                fetchEventId = row.fetchEventId,
+                fetchEventId = row.fetchEventId
             )
         }
 
@@ -100,7 +102,7 @@ class RoomLocalStorage(
     private fun toRecord(
         artifact: SourceArtifactEntity,
         jurisdiction: JurisdictionEntity,
-        item: AgendaItemEntity?,
+        item: AgendaItemEntity?
     ): StoredRecord = StoredRecord(
         municipality = jurisdiction.name,
         sourceId = artifact.sourceId,
@@ -111,7 +113,7 @@ class RoomLocalStorage(
         itemIdentifier = item?.itemIdentifier,
         title = item?.title,
         text = item?.text,
-        fetchEventId = artifact.fetchEventId,
+        fetchEventId = artifact.fetchEventId
     )
 
     private fun toEntity(event: FetchEvent): FetchEventEntity = FetchEventEntity(
@@ -120,7 +122,7 @@ class RoomLocalStorage(
         outcome = event.outcome.name,
         failureClass = event.failureClass,
         recordCount = event.recordCount,
-        rejectedCount = event.rejectedCount,
+        rejectedCount = event.rejectedCount
     )
 
     private fun toEvent(row: FetchEventEntity): FetchEvent = FetchEvent(
@@ -129,7 +131,7 @@ class RoomLocalStorage(
         outcome = RetrievalOutcome.valueOf(row.outcome),
         failureClass = row.failureClass,
         recordCount = row.recordCount,
-        rejectedCount = row.rejectedCount,
+        rejectedCount = row.rejectedCount
     )
 
     private companion object {

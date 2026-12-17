@@ -38,7 +38,7 @@ class RetrievalLogTest {
         sourceId = sourceId,
         sourceLink = "https://example.invalid/api/matters/$sourceId",
         retrievedAt = at(1),
-        title = title,
+        title = title
     )
 
     private fun event(
@@ -46,19 +46,19 @@ class RetrievalLogTest {
         hour: Int,
         records: Int = 0,
         failureClass: String? = null,
-        source: String = SOURCE,
+        source: String = SOURCE
     ) = FetchEvent(
         sourceKey = source,
         finishedAt = at(hour),
         outcome = outcome,
         failureClass = failureClass,
-        recordCount = records,
+        recordCount = records
     )
 
     private suspend fun succeed(hour: Int, sourceId: String = "1") =
         storage.storeRetrieval(
             event(RetrievalOutcome.SUCCESS, hour, records = 1),
-            listOf(record(sourceId)),
+            listOf(record(sourceId))
         )
 
     private suspend fun status(hour: Int = 12, threshold: Long = 86_400) =
@@ -78,7 +78,7 @@ class RetrievalLogTest {
         storage.recordOutcome(missing)
         assertEquals(
             listOf(event(RetrievalOutcome.SUCCESS, 1, records = 1), empty, failed, missing),
-            storage.listOutcomes(SOURCE),
+            storage.listOutcomes(SOURCE)
         )
     }
 
@@ -101,7 +101,7 @@ class RetrievalLogTest {
             event(RetrievalOutcome.EMPTY_SUCCESS, 1).copy(finishedAt = "2026-12-01") to
                 FetchRule.BAD_TIME,
             event(RetrievalOutcome.FAILED, 1, records = -1, failureClass = "x") to
-                FetchRule.NEGATIVE_COUNT,
+                FetchRule.NEGATIVE_COUNT
         )
         for ((refused, rule) in cases) {
             assertEquals(rule, refusal { storage.recordOutcome(refused) })
@@ -114,16 +114,16 @@ class RetrievalLogTest {
         val one = event(RetrievalOutcome.SUCCESS, 1, records = 1)
         assertEquals(
             FetchRule.RECORDS_REQUIRE_STORE_RETRIEVAL,
-            refusal { storage.recordOutcome(one) },
+            refusal { storage.recordOutcome(one) }
         )
         assertEquals(
             FetchRule.RECORD_COUNT_MISMATCH,
-            refusal { storage.storeRetrieval(one, listOf(record("1"), record("2"))) },
+            refusal { storage.storeRetrieval(one, listOf(record("1"), record("2"))) }
         )
         val carried = record("1").copy(fetchEventId = 7L)
         assertEquals(
             FetchRule.CALLER_SET_FETCH_EVENT_ID,
-            refusal { storage.storeRetrieval(one, listOf(carried)) },
+            refusal { storage.storeRetrieval(one, listOf(carried)) }
         )
         assertEquals(FetchRule.CALLER_SET_FETCH_EVENT_ID, refusal { storage.storeRecord(carried) })
         assertTrue(storage.listOutcomes(SOURCE).isEmpty())
@@ -194,7 +194,7 @@ class RetrievalLogTest {
     fun aRecordsSourceIsReachableFromBothReadPaths() = runBlocking {
         val eventId = storage.storeRetrieval(
             event(RetrievalOutcome.SUCCESS, 1, records = 2),
-            listOf(record("1", "with item"), record("2")),
+            listOf(record("1", "with item"), record("2"))
         )
         for (read in listOf(storage.listRecords(), storage.filterRecords(RecordFilter()))) {
             assertEquals(listOf<Long?>(eventId, eventId), read.map { it.fetchEventId })
@@ -208,12 +208,12 @@ class RetrievalLogTest {
     fun aFailingRecordLeavesNeitherEventNorRecords() = runBlocking {
         database.openHelper.writableDatabase.execSQL(
             "CREATE TRIGGER refuse_item BEFORE INSERT ON agenda_item " +
-                "WHEN NEW.title = 'refuse' BEGIN SELECT RAISE(ABORT, 'refused'); END",
+                "WHEN NEW.title = 'refuse' BEGIN SELECT RAISE(ABORT, 'refused'); END"
         )
         val result = runCatching {
             storage.storeRetrieval(
                 event(RetrievalOutcome.SUCCESS, 1, records = 2),
-                listOf(record("1"), record("2", "refuse")),
+                listOf(record("1"), record("2", "refuse"))
             )
         }
         assertTrue(result.isFailure)

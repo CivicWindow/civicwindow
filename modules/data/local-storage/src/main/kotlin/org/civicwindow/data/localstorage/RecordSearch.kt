@@ -38,7 +38,7 @@ sealed interface RefreshState {
     data class Source(
         val sourceKey: String,
         val lastSuccessAt: String?,
-        val suspectEmptySince: String?,
+        val suspectEmptySince: String?
     ) : RefreshState
 }
 
@@ -51,7 +51,7 @@ fun interface RefreshLookup {
 class RetrievalLogRefreshLookup(
     private val log: RetrievalLog,
     private val now: () -> String,
-    private val staleAfterSeconds: Long,
+    private val staleAfterSeconds: Long
 ) : RefreshLookup {
     override suspend fun refreshOf(fetchEventId: Long): RefreshState {
         val sourceKey = log.sourceKeyOfEvent(fetchEventId) ?: return RefreshState.SourceUnknown
@@ -68,7 +68,7 @@ data class SearchResult(
     val record: StoredRecord,
     val agendaItemId: Long,
     val refresh: RefreshState,
-    val similarity: Double? = null,
+    val similarity: Double? = null
 )
 
 /** Data's own search interface. It is not contracts' VectorIndex (OI-0). */
@@ -88,7 +88,7 @@ interface RecordSearch {
         agendaItemId: Long,
         modelSha256: String,
         companionsSha256: String,
-        vector: FloatArray,
+        vector: FloatArray
     )
 
     /**
@@ -101,13 +101,13 @@ interface RecordSearch {
         modelSha256: String,
         companionsSha256: String,
         vector: FloatArray,
-        limit: Int,
+        limit: Int
     ): List<SearchResult>
 }
 
 class RoomRecordSearch(
     private val dao: SearchDao,
-    private val refresh: RefreshLookup,
+    private val refresh: RefreshLookup
 ) : RecordSearch {
 
     override suspend fun searchText(query: String, limit: Int): List<SearchResult> {
@@ -122,7 +122,7 @@ class RoomRecordSearch(
         agendaItemId: Long,
         modelSha256: String,
         companionsSha256: String,
-        vector: FloatArray,
+        vector: FloatArray
     ) {
         requirePair(modelSha256, companionsSha256)
         require(SearchVectors.isUsable(vector)) { "unusable vector" }
@@ -132,8 +132,8 @@ class RoomRecordSearch(
                 modelSha256 = modelSha256,
                 companionsSha256 = companionsSha256,
                 dimension = vector.size,
-                vector = SearchVectors.toBytes(vector),
-            ),
+                vector = SearchVectors.toBytes(vector)
+            )
         )
     }
 
@@ -141,7 +141,7 @@ class RoomRecordSearch(
         modelSha256: String,
         companionsSha256: String,
         vector: FloatArray,
-        limit: Int,
+        limit: Int
     ): List<SearchResult> {
         requirePair(modelSha256, companionsSha256)
         require(SearchVectors.isUsable(vector)) { "unusable vector" }
@@ -173,7 +173,7 @@ class RoomRecordSearch(
 
     private suspend fun results(
         rows: List<SearchRow>,
-        similarities: Map<Long, Double>,
+        similarities: Map<Long, Double>
     ): List<SearchResult> {
         // One lookup for each fetch event in this call.
         val states = mutableMapOf<Long, RefreshState>()
@@ -188,7 +188,7 @@ class RoomRecordSearch(
                 record = toRecord(row),
                 agendaItemId = row.agendaItemId,
                 refresh = state,
-                similarity = similarities[row.agendaItemId],
+                similarity = similarities[row.agendaItemId]
             )
         }
     }
@@ -203,7 +203,7 @@ class RoomRecordSearch(
         itemIdentifier = row.itemIdentifier,
         title = row.title,
         text = row.text,
-        fetchEventId = row.fetchEventId,
+        fetchEventId = row.fetchEventId
     )
 
     private companion object {
