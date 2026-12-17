@@ -54,7 +54,7 @@ None of these has run yet.
 
 ## Running the tests
 
-Every command below is **not yet run**. Gradle tasks run with the Gradle wrapper at the repository root; the first-run steps are in [gradle/README.md](../../gradle/README.md).
+Every command below is **not yet run**. Gradle tasks run with the Gradle wrapper at the repository root; the setup steps are in [the development environment guide](../operations/DEV_ENVIRONMENT.md#first-run-the-gradle-wrapper).
 
 | layer | where it lives | command | note |
 |---|---|---|---|

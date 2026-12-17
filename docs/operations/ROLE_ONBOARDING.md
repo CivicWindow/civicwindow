@@ -12,7 +12,7 @@ The commands are in the [development environment guide](DEV_ENVIRONMENT.md); thi
 
 The three roles are written `android`, `ai-ml` and `data-platform`. The role names are the values of `-Pcivicwindow.role` and the file names in [`role-configs/`](../../role-configs/README.md).
 
-1. **Set up the machine.** Follow [What to install](DEV_ENVIRONMENT.md#what-to-install): install only what your role's table lists. If `gradlew` is not in the repository yet, the guide also tells you how to make it once.
+1. **Set up the machine.** Follow [What to install](DEV_ENVIRONMENT.md#what-to-install): install only what your role's table lists.
 2. **Clone or add a worktree.** Check out your role branch (`role/android`, `role/ai-ml` or `role/data-platform`) in a separate clone or linked worktree. The commands are in [Clones, worktrees and source views](WORKTREE_GUIDE.md); they are not copied here.
 3. **Choose the role build.** Select the projects of your role with the role property. The build reads `role-configs/<role>.properties` and includes only the projects listed there; a listed project whose folder is absent stops the build with a message that names the project and the role file. With no property, the full integration build includes every project (not yet run):
 

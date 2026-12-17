@@ -38,7 +38,7 @@ All commands are **not yet run**. Gradle commands run from the repository root, 
 |---|---|---|---|---|
 | A dependency or plugin version is written once, in `gradle/libs.versions.toml` | [ADR-0007](../docs/adr/0007-module-and-build-structure.md), rule 1 | the Gradle build fails on an alias the catalog does not declare; a version written elsewhere is caught by review | `./gradlew assembleDebug` | Proposed; check not yet run; review is the check on a version written outside the catalog |
 | Shared build rules live in convention plugins in `build-logic`, not in copies | [ADR-0007](../docs/adr/0007-module-and-build-structure.md), rule 2 | the Gradle build | `./gradlew assembleDebug` | Proposed; check not yet run |
-| Dependency locking and dependency verification are used | [ADR-0007](../docs/adr/0007-module-and-build-structure.md), rule 3 | Gradle | the first-run commands in [`gradle/README.md`](../gradle/README.md) make the files; none exists yet | not yet made |
+| Dependency locking and dependency verification are used | [ADR-0007](../docs/adr/0007-module-and-build-structure.md), rule 3 | Gradle | [`gradle/README.md`](../gradle/README.md) lists the files; the verification metadata is checked in, the Gradle dependency lock files are not | partly made |
 | A role build selects its projects explicitly and fails when one is missing | [ADR-0007](../docs/adr/0007-module-and-build-structure.md), rule 4 | `settings.gradle.kts` and `role-configs/` | `./gradlew -Pcivicwindow.role=<ai-ml\|android\|data-platform> <task>` | Proposed; check not yet run |
 
 ## Across the repository
