@@ -1,16 +1,16 @@
 # Source connector support
 
-**Status:** Three validation scripts with offline tests: `validate_legistar.py`, `validate_openstates.py` (ticket L325) and `validate_agenda_source.py` (ticket L324). The Legistar live run of 2026-12-01 (stamp `20261201T033943Z`) succeeded; an earlier run failed. Its results are in `docs/data/LEGISTAR_SOURCE_TERMS.md`. The agenda script has had no live run. No runtime connector is implemented. A draft civic record schema and its offline checker, `check_civic_record.py`, are here (ticket L327); the schema is not approved until the other two leads review it.
+**Status:** Three validation scripts with offline tests: `validate_legistar.py`, `validate_openstates.py` (ticket L325) and `validate_agenda_source.py` (ticket L324). The Legistar live run of 2026-12-01 (stamp `20261201T033943Z`) succeeded; an earlier run failed. Its results are in `docs/data/LEGISTAR_SOURCE_TERMS.md`. The agenda script ran twice against houstontx.gov on 2026-12-10 (stamps `20261210T030008Z` and `20261210T030049Z`), and both runs succeeded. Its results are in `docs/data/AGENDA_SOURCE_TERMS.md`. No runtime connector is implemented. A draft civic record schema and its offline checker, `check_civic_record.py`, are here (ticket L327); the schema is not approved until the other two leads review it.
 
 A reference model of the Legistar connector's rules, `legistar_connector_model.py`, with synthetic reply shapes and a draft registry entry format, is here too (ticket L328); it is a model, not the connector.
 
-**Also here (ticket L325):** `validate_openstates.py`, a validation script for the Open States API and bulk data, with offline tests. It has not run against the service.
+**Also here (ticket L325):** `validate_openstates.py`, a validation script for the Open States API and bulk data, with offline tests. Its two recorded runs against the Open States API on 2026-12-09 (stamps `20261209T165752Z` and `20261209T170040Z`) succeeded; two runs of an earlier version that day failed. Its results are in `docs/data/OPENSTATES_SOURCE_NOTES.md`.
 
 Data/Platform owns source registration, approved fixtures and connector checks here. Runtime modules live in modules/data/. Every external record needs source identity, jurisdiction and evidence provenance.
 
 ## Legistar source validation
 
-`validate_legistar.py` checks whether the Legistar Web API gives repeatable retrieval without a token for two municipalities. It probes ten candidates in a fixed order, saves the source pages, retrieves at least 50 matters twice for each of the first two that answer, checks one stored link per city and shows that a timeout is handled. It uses only the standard library.
+`validate_legistar.py` checks whether the Legistar Web API gives repeatable retrieval without a token for two municipalities. It probes 11 candidates in a fixed order, saves the source pages, retrieves at least 50 matters twice for each of the first two that answer, checks one stored link per city and shows that a timeout is handled. It uses only the standard library. New York City (`nyc`) is not a candidate: its probe answered 403 with no token. It is the first candidate for a later phase that works with cities needing a token (owner, 2026-12-11). The owner-verified `occompt` (Winter Park, FL) takes its place and `seminolecountyfl` (Seminole County, FL) is added (owner, 2026-12-11).
 
 The addresses, field names, query parameters, response shape and link form in it began as assumptions, and the code comments still mark them "unverified". `docs/data/LEGISTAR_SOURCE_TERMS.md` records what the live run showed. The script fails with a named failure when a response doesn't match them. The offline tests use made-up responses with the same assumed shape, so they show nothing about the real service.
 
@@ -22,7 +22,7 @@ A live run makes network requests. It is started by a person, after the script h
 
 One run saves the source pages and then retrieves matters straight after, before anyone has read them. It looks for a terms link on the API's Help page. With one such link it saves the terms page. With none it records the status "no terms of use found" and the evidence for it in `run_report.json`, and saves the API's Examples page instead. With more than one it stops before retrieval. Exit code 0 means every check passed.
 
-With `--client <id>` added twice (ticket L361), a run probes only those two candidates, in the order given, instead of all ten, and both must answer. After the owner's browser check of 2026-12-10 (BL-PRJ-021), ticket L361 renamed Atlanta's client to `atlantaga`, replaced `raleighnc` with Wake County's client, `wake`, for Raleigh, and added the owner-verified `harriscountytx`, `houstonisd` and `miamidade`. Each id is one of the script's candidates and the two differ; anything else is refused before any request. Without `--client` the run is as described above.
+With `--client <id>` added twice (ticket L361), a run probes only those two candidates, in the order given, instead of all 11, and both must answer. After the owner's browser check of 2026-12-10 (BL-PRJ-021), ticket L361 renamed Atlanta's client to `atlantaga`, replaced `raleighnc` with Wake County's client, `wake`, for Raleigh, and added the owner-verified `harriscountytx`, `houstonisd` and `miamidade`. Each id is one of the script's candidates and the two differ; anything else is refused before any request. Without `--client` the run is as described above.
 
     python -I -B connectors/validate_legistar.py --pages-dir <folder outside the repository> --client <id> --client <id>
 

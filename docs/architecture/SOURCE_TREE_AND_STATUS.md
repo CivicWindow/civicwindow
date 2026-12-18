@@ -20,7 +20,7 @@ CivicWindow/                         Current single source root
 ├── tests/                           Cross-role and workflow checks
 ├── scripts/                         Planned PowerShell controls
 ├── build-logic/                     Build conventions (no build has run yet; the first CI run checks them)
-├── gradle/                          Pinned build inputs (wrapper files not yet made; the first CI run checks them)
+├── gradle/                          Pinned build inputs (wrapper files checked in; no Gradle dependency lock file yet)
 └── dist/                            Local generated output; excluded from Git
 ```
 
