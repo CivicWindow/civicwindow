@@ -1,6 +1,6 @@
 # AI and ML development assets
 
-**Status:** Planned, with a Python environment boilerplate: one pinned interpreter, one shared Ruff configuration and one environment test exist. There is no training, preprocessing, evaluation or conversion code yet. Every command below is **not yet run**: the first run is the first run of the Python job in CI.
+**Status:** Planned, with a Python environment boilerplate: one pinned interpreter, one shared Ruff configuration and one environment test exist. A model conversion script exists in [`conversion/`](conversion/README.md) and is not yet run. There is no training, preprocessing or evaluation code yet. Every command below is **not yet run**: the first run is the first run of the Python job in CI.
 
 This tree holds development-time taxonomy, dataset manifests and approved samples, preprocessing, training, evaluation, conversion, model manifests and their checks. The shipped inference boundary belongs in modules/ai/. Large datasets, model binaries and credentials need an approved artifact provider and hashes rather than casual Git commits.
 
@@ -15,7 +15,7 @@ This tree holds development-time taxonomy, dataset manifests and approved sample
 | Style | [`ruff.toml`](../ruff.toml) at the repository root | [PEP 8](https://peps.python.org/pep-0008/), [PEP 257](https://peps.python.org/pep-0257/), import order; 88 columns |
 | Tests | [`tests/`](tests/README.md) | pytest |
 
-No training library is installed yet. The first training ticket adds the libraries to `pyproject.toml`, and the lock file pins them then. Type checking is not adopted at this stage (ADR-0008 says when it is revisited).
+No training library is installed yet. The first training ticket adds the libraries to `pyproject.toml`, and the lock file pins them then. The model conversion libraries are in the optional `conversion` group of `pyproject.toml`, for Linux only; a plain `uv sync` is not expected to install them (not yet checked). Type checking is not adopted at this stage (ADR-0008 says when it is revisited).
 
 The versions are proposed baselines, checked again at the first run of the Python job in CI.
 
@@ -56,6 +56,14 @@ The commands are for Windows 10 and 11 with PowerShell 7 ([ADR-0002](../docs/adr
    ```powershell
    uv run pytest
    ```
+
+The model conversion is the one exception to the Windows form: its packages install on Linux only (for example under WSL). It is one command, run from the `ml` folder on Linux after `uv sync --locked --extra conversion`, and it is **not yet run**:
+
+```bash
+uv run --locked --offline --extra conversion python conversion/convert_models.py
+```
+
+[`conversion/README.md`](conversion/README.md) gives the setup, the smoke checks to run first, and what the command reads and writes.
 
 `scripts/` holds the commit-message check and its test, which use the standard library only. The Python job of CI covers that folder too, so both folders use the one configuration: it runs `uv run ruff check . ../scripts` and `uv run ruff format --check . ../scripts` in place of the two Ruff commands above, and `uv run pytest ../scripts/validation/tests` after the tests of the ML folder.
 
