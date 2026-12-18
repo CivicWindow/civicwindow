@@ -15,3 +15,7 @@
   - `corpus_header.json`: the copy folder name; the sha256 of the sums file, `run_report.json` and `build_corpus.py`; and the sha256 of the id list.
 - **Writing:** the four outputs are written together through `ml/labelling/_atomic_write.py`, all or none. A failed write leaves none of them behind, and `<out>` is removed if the command made it. The file system of `<out>` must support hard links; without them the command exits 1 and writes nothing. If a failed write cannot remove a file it made, the next run into that folder is refused: delete that file by hand.
 - Only `corpus.jsonl` holds text. A report may quote the other three files, but never `corpus.jsonl` or any title.
+
+## Title lengths in tokens
+
+`title_lengths.py --corpus <corpus.jsonl> --tokenizer <tokenizer.json> --limits <n> [<n> ...]` counts the length in tokens of the `title` of each record in a corpus file, with the tokenizer's special tokens counted and no cut, and prints numbers only: the count of titles, the count of records without a title, the smallest, median, 90th, 95th and 99th percentile and largest length, for each limit the count of titles longer than it, and the sha256 of the corpus file and of the tokenizer file. It reads the two local paths and nothing else: it makes no network call, loads no tokenizer by name, writes no file, and never prints or stores a title or a record id. A refused input exits 2 with one line, which never holds a title. It needs the `tokenizers` package, which the ml project does not list, so it runs only in an environment that has it.
