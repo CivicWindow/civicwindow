@@ -29,7 +29,7 @@ class RecordSearchTest {
     fun createDatabase() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).build()
-        storage = RoomLocalStorage(database.dao(), database.filterDao())
+        storage = RoomLocalStorage(database.dao(), database.filterDao(), database.fetchEventDao())
         search = RoomRecordSearch(database.searchDao()) { RefreshState.SourceUnknown }
     }
 
