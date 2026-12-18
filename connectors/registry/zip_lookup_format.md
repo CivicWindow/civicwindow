@@ -6,7 +6,7 @@
 
 ## What the file can and cannot say
 
-The file is built from the Census Bureau's ZIP Code Tabulation Areas (ZCTAs). A ZCTA is not a ZIP code, so every result is approximate. The file carries this text, word for word, and so does the screen that shows a result:
+The file is built from the Census Bureau's ZIP Code Tabulation Areas (ZCTAs). A ZCTA is not a ZIP code, so every result is approximate. The file carries this text, word for word, and the screen that shows a result must do so too:
 
 > A ZCTA approximates a ZIP code's area and is not the ZIP code. The match is approximate: for some addresses it can miss or add a jurisdiction. The manual list is always offered.
 
@@ -65,7 +65,7 @@ The key is a five-digit ZIP code. The value is a non-empty list of items, each e
 - A **state** item comes from the ZCTA-to-county file, by the state of each county. A county is never an item. A state's share is the sum of the parts of its counties, divided once and rounded once.
 - `share` is the overlapping land area divided by the ZCTA's land area (`AREALAND_PART` over `AREALAND_ZCTA5_20`), rounded half up to three places.
 - A pair whose overlap is zero, or whose share rounds to 0.000, is not written.
-- A pair with a share from 0.001 up to but not including 0.01 **stays in the file**. The match drops it (below), and the builder prints each such pair (ZIP code, key, share) so that a person can review it.
+- A pair with a share from 0.001 up to but not including 0.01 **stays in the file**. The match drops it (below). The builder prints every pair whose share is below 0.01 (ZIP code, key, share), including a pair that rounds to 0.000 and is not written, so that a person can review them.
 
 ## The match rule
 
@@ -73,8 +73,8 @@ The function takes the typed text and the lookup. It returns a list of matches o
 
 1. Accept exactly five ASCII digits, or five digits, a hyphen and four digits (a ZIP+4). Anything else gives `input_invalid`. The code holds no part of the input, and the input is never logged or repeated. Unicode digits, spaces and a trailing newline are refused.
 2. A ZIP code that is not a key of the file gives the empty list.
-3. Keep each item whose share is **0.01** or more. An overlap below 0.01 is a sliver: it would offer a place the person is almost surely not in.
-4. Mark a match `partial` when its share is below **0.99**. At 0.99 and above the place is treated as covering the whole ZIP code.
+3. Keep each item whose share is **0.01** or more. The value is a judgement: no source we read gives a number. The share is of land area, not of people. A person who lives in a dropped overlap isn't offered that place and picks it from the manual list.
+4. Mark a match `partial` when its share is below **0.99**. At 0.99 and above the place is treated as covering the whole ZIP code. This value is a judgement too.
 5. Order the cities first, by share from high to low and then by name, and then the states, by name. The order is the same on every run.
 
 The two cuts are fixed, and the list has no cap: a ZIP code with many places shows them all, and the person picks one.

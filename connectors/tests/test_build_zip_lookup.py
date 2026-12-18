@@ -1,8 +1,8 @@
 """Offline tests for the ZIP lookup builder and match rule (ticket L376).
 
 Every place, ZIP code, GEOID and name here is made up, and no real Census row is
-copied. The match rule's shared cases sit in one file that the Kotlin tests read as
-well (contracts/src/test/resources/zip_lookup_cases.tsv), so the two cannot drift
+copied. The shared match cases are in contracts/src/test/resources/zip_lookup_cases.tsv;
+the Kotlin tests are to read it when the Kotlin side is built, so the two cannot drift
 apart (Z-16). The builder runs here only through its functions and main(argv), never
 from the command line. Any real network connection fails the test.
 """
