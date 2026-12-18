@@ -2,7 +2,7 @@
 
 **Status:** draft. The Kotlin sources are written and not yet compiled, and nothing here has been run. The module's build file, and its settings and version catalog entries, land with the build follow-up (BLD-1) and are not yet in dev; until then the Kotlin is merged but uncompiled by any role build. **Owner:** Data Integration/Platform lead.
 
-**Reading the sources.** "SDD line n" is `docs/design/SOFTWARE_DESIGN_DOCUMENT.md`. "L327 v0.1" is the civic record schema `schemas/civic_record/civic_record.schema.json`. **[P]** marks a proposal made for this draft: the SDD says the identifiers, keys, column types and relations are not settled (SDD lines 796 and 802), so each one is for the Android/Product and AI/ML leads to review.
+**Reading the sources.** "SDD line n" is `docs/design/SOFTWARE_DESIGN_DOCUMENT.md`. "L327 v0.2" is the civic record schema `schemas/civic_record/civic_record.schema.json`. **[P]** marks a proposal made for this draft: the SDD says the identifiers, keys, column types and relations are not settled (SDD lines 796 and 802), so each one is for the Android/Product and AI/ML leads to review.
 
 ## Purpose
 
@@ -14,7 +14,7 @@ Records and a user's choices must live on the device, and the user must be able 
 |---|---|
 | Store and read jurisdictions, interests and records | row L329 |
 | One call that deletes everything the app keeps | row L329 |
-| Records carry the official link and the source ID | row L327; L327 v0.1 |
+| Records carry the official link and the source ID | row L327; L327 v0.2 |
 | Work offline, on the device, in Room / SQLite | SDD line 794 |
 | The first four tables: `jurisdiction`, `interest_profile`, `source_artifact`, `agenda_item` | ruling OI-4 |
 | A fifth table, `fetch_event`: the outcome of each retrieval per source ([OUTCOMES_DESIGN.md](OUTCOMES_DESIGN.md)) | row L333 |
@@ -26,13 +26,13 @@ Constraints: Room 2.8.5 is the baseline and Room 3.0 is not proposed (ADR-0001 l
 
 ## Inputs and outputs
 
-- **Inputs:** a `Jurisdiction` (name, optional kind), an `Interest` (kind, text) and a `StoredRecord` (the L327 v0.1 fields that have a column, below).
+- **Inputs:** a `Jurisdiction` (name, optional kind), an `Interest` (kind, text) and a `StoredRecord` (the L327 v0.2 fields that have a column, below).
 - **Outputs:** the same objects read back, in the order of their row identifiers (jurisdictions by name).
 - **The caller maps** a connector's civic record to a `StoredRecord`. This module does not parse connector output.
 
 ## Contract versions
 
-L327 civic record **v0.1**. L327's Phase A drafts are now **audited**. The schema this design reads is `schemas/civic_record/civic_record.schema.json`, sha256 `5d88f948bf8b27bfca39762801f384037f846c2c4a35c60b33023f970fdd32bd`. A change to L327 after its audit means a revision of this design and of `column_map.json`.
+L327 civic record **v0.2**. L327's Phase A drafts are now **audited**. The schema this design reads is `schemas/civic_record/civic_record.schema.json`, sha256 `e038f6c2f322550087c07e8c97f0b4597fa7b3693064d4f09928ba440e9fe2b9`. The pin is the sha256 of the committed (LF) bytes of `schemas/civic_record/civic_record.schema.json` at the commit, not of a checkout that converts line endings to CRLF. A change to L327 after its audit means a revision of this design and of `column_map.json`.
 
 ## The tables
 
@@ -40,7 +40,7 @@ L327 civic record **v0.1**. L327's Phase A drafts are now **audited**. The schem
 |---|---|---|
 | `jurisdiction` | `id` (Long, key, [P]); `name` (L327 `municipality`); `kind` (L327 `jurisdiction_kind`, optional) | SDD line 812; `kind` is a proposal there. A unique index on `name` is [P] |
 | `interest_profile` | `id` ([P]); `interest_kind`; `interest_text` | SDD line 823. User data stored only on the device; not a connector field |
-| `source_artifact` | `id` ([P]); `jurisdiction_id` (foreign key, [P]); `source_id` (L327, required); `source_url` (L327 `source_link`, required); `retrieved_at` (L327, required); `content_hash` (L327, optional); `fetch_event_id` (L333, optional, no declared foreign key, [P]) | SDD line 816 (source URL, content hash); SDD line 815 (retrieved at); SDD line 828 (fetch events yield artifacts); L327 v0.1 |
+| `source_artifact` | `id` ([P]); `jurisdiction_id` (foreign key, [P]); `source_id` (L327, required); `source_url` (L327 `source_link`, required); `retrieved_at` (L327, required); `content_hash` (L327, optional); `fetch_event_id` (L333, optional, no declared foreign key, [P]) | SDD line 816 (source URL, content hash); SDD line 815 (retrieved at); SDD line 828 (fetch events yield artifacts); L327 v0.2 |
 | `agenda_item` | `id` ([P]); `source_artifact_id` (foreign key); `item_identifier`, `title`, `text` (L327, all optional) | SDD line 819; the link to the artifact as evidence, SDD line 828 |
 | `fetch_event` | `id` ([P]); `source_key`; `finished_at`; `outcome`; `failure_class` (optional); `record_count`; `rejected_count` (L333, [P]) | SDD line 815 (retrieved at, outcome, source health; "source health" has no column). See [OUTCOMES_DESIGN.md](OUTCOMES_DESIGN.md) |
 | `agenda_item_fts` | `title`, `text`: a full-text index with `agenda_item` as its content table (L332, [P]) | SDD line 804. See [SEARCH_DESIGN.md](SEARCH_DESIGN.md) |
@@ -50,7 +50,7 @@ Column types are [P]: text for strings and for the time and hash fields (the L32
 
 ### The L327 mapping
 
-| L327 v0.1 property | required | column |
+| L327 v0.2 property | required | column |
 |---|---|---|
 | `municipality` | yes | `jurisdiction.name` |
 | `source_id` | yes | `source_artifact.source_id` |
