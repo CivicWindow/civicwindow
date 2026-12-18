@@ -1,26 +1,39 @@
-# L116a dry-run configuration (T-024 Phase D; read by the W3-15b dry run).
+# Dry-run configuration.
 #
 # There is no output directory here: the run takes it as an argument (--out), with no
-# default inside the clone (W3-15b rule (c)). Paths are relative to ml/.
+# default inside the clone. Paths are relative to ml/.
 #
-# The model family is still open (docs/ai-ml/README.md:3). This file names the L110
+# The model family is still open (docs/ai-ml/README.md:3). This file names the
 # ModernBERT-base source copy only so the environment can be checked offline; it is
 # not a model choice.
 
 [model]
 id = "ModernBERT-base"
-# The read-only local copy of the model files (L110 sources; not in git).
+# The read-only local copy of the model files (not in git).
 source = "checkpoints/L110/source/ModernBERT-base"
 class = "ModernBertForSequenceClassification"
 num_labels = 9
 
 [data]
-# The synthetic set only (training/synthetic.py). No real record.
+# train.py with no --data uses the synthetic set (training/synthetic.py), at this size.
+# dry_run.py uses only seed and eval_size from this table. Its rows are real titles
+# with weak labels, read from its run folder (--root), which lies outside the clone.
 generator = "training/synthetic.py"
 seed = 1116
 size = 90
+eval_size = 18
 
 [train]
 seed = 1116
 epochs = 1
 batch_size = 8
+lr = 5.0e-5
+max_length = 64
+threads = 4
+# The dry run is pinned to the CPU; the GPU is checked by its own smoke run.
+device = "cpu"
+# Mixed precision, used on CUDA only.
+fp16 = false
+
+[score]
+threshold = 0.5

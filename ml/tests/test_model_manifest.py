@@ -1,46 +1,32 @@
-"""Tests for ml/manifests/check_model_manifest.py (T-023 r3, phase D; A-049c R-1).
+"""Tests for ml/manifests/check_model_manifest.py.
 
 Every manifest here is written synthetic text with visible placeholder hashes; no
 real model, file or record is read. Standard library and pytest only; no network.
 
 The option allow_tbs_runtime is passed only here, and only for manifests that hold
-the "TBS" runtime placeholder (T-023 AC-10b).
+the "TBS" runtime placeholder.
 """
 
 from __future__ import annotations
 
 import ast
 import copy
-import importlib.util
 import json
-import sys
 from pathlib import Path
 
 import pytest
+
+from ml.manifests import check_model_manifest as cm
 
 ML_ROOT = Path(__file__).resolve().parents[1]
 MANIFESTS = ML_ROOT / "manifests"
 CHECKER_FILE = MANIFESTS / "check_model_manifest.py"
 VALID = MANIFESTS / "model_manifest_valid.json"
 MISSING_SHA256 = MANIFESTS / "model_manifest_invalid_missing_sha256.json"
-# A-049c R-1: this fixture always holds "TBS" (on its second model only), whatever
-# the valid example holds after W3-10, so the default refusal keeps its own test.
+# This fixture always holds "TBS" (on its second model only), whatever
+# the valid example holds, so the default refusal keeps its own test.
 FIXTURES = ML_ROOT / "tests" / "fixtures" / "model_manifest"
 RUNTIME_TBS = FIXTURES / "model_manifest_invalid_runtime_tbs.json"
-
-
-def _load_checker():
-    spec = importlib.util.spec_from_file_location(
-        "civicwindow_ml_check_model_manifest",
-        CHECKER_FILE,
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-cm = _load_checker()
 P = cm.Problem
 
 
@@ -52,9 +38,9 @@ def _holds_tbs(path: Path) -> bool:
     return any(m.get("runtime") == "TBS" for m in _models(path))
 
 
-# Until W3-10 the examples hold "TBS", so their cases pass the option; after W3-10
-# they hold the engine name and the cases run with the default. The switch follows
-# the file.
+# While the examples hold "TBS", their cases pass the option; once they hold the
+# engine name instead, the cases run with the default. The switch follows the file's
+# own runtime value.
 TBS_NOW = _holds_tbs(VALID)
 
 
@@ -68,7 +54,7 @@ def _valid_data() -> dict:
     return json.loads(VALID.read_text("utf-8"))
 
 
-# AC-1: the schema, on the two examples.
+# The schema, on the two examples.
 
 
 def test_ac1_valid_example_passes():
@@ -83,7 +69,7 @@ def test_ac1_missing_sha256_example_fails_at_sha256():
     assert problems == [P("models[0].sha256", "missing_required")]
 
 
-# AC-2: strictness. Each case edits the valid example's text in one place.
+# Strictness. Each case edits the valid example's text in one place.
 
 
 def _edited(old: str, new: str) -> str:
@@ -134,11 +120,11 @@ def test_ac2_strictness(tmp_path, old, new, expected):
 )
 def test_ac2_plain_json_loads_would_accept_these(text):
     """Check that plain json.loads accepts the texts the checker refuses."""
-    # Why the checker sets object_pairs_hook and parse_constant (AC-2, A-049 R-3).
+    # Why the checker sets object_pairs_hook and parse_constant.
     json.loads(text)
 
 
-# AC-3: required fields. Each case removes one field from the valid example.
+# Required fields. Each case removes one field from the valid example.
 
 M0 = ("models", 0)
 REC = (*M0, "record")
@@ -196,7 +182,7 @@ def test_ac3_empty_companions_and_rollback_pass(tmp_path):
     assert cm.check(file, allow_tbs_runtime=TBS_NOW) == []
 
 
-# The format's value rules (T-023 section 2; the L120 draft's field table).
+# The format's value rules.
 
 
 def _set(data: dict, path: tuple, value) -> None:
@@ -278,14 +264,14 @@ def test_bad_json_and_non_object_top_level(tmp_path):
     assert cm.check(_write(tmp_path, "[]")) == [P("$", "wrong_type")]
 
 
-# AC-10, AC-10a and the paired case: the dedicated always-TBS fixture (A-049c R-1).
+# The default refusal and the paired case, on the dedicated always-TBS fixture.
 
 TBS_AT_RUNTIME = [P("models[1].runtime", "tbs_runtime")]
 
 
 def test_ac10_tbs_fixture_holds_tbs():
     """Check that the always-TBS fixture holds TBS on its second model."""
-    # Guards the fixture: it must keep "TBS" after W3-10, or the cases below
+    # Guards the fixture: it must always keep "TBS", or the cases below
     # prove nothing.
     runtimes = [m["runtime"] for m in _models(RUNTIME_TBS)]
     assert runtimes == ["synthetic-engine", "TBS"]
@@ -308,8 +294,8 @@ def test_ac10_paired_tbs_fixture_with_the_option_passes():
 
 def test_ac10a_valid_example_default_refuses_each_tbs_runtime():
     """Check that the default call refuses each TBS runtime in the example."""
-    # AC-10a as the ticket words it. True before W3-10 (both models "TBS") and
-    # after it (no "TBS", so no problem), because the expectation follows the file.
+    # True while both models hold "TBS" and also once neither does (then there is no
+    # problem), because the expectation follows the file.
     expected = [
         P(f"models[{i}].runtime", "tbs_runtime")
         for i, m in enumerate(_models(VALID))
@@ -330,7 +316,7 @@ def test_ac10_option_is_keyword_only():
         cm.check(RUNTIME_TBS, True)
 
 
-# AC-10b: the option's reach.
+# The option's reach.
 
 
 def _calls_to_check(tree: ast.AST):
@@ -375,7 +361,7 @@ def test_ac10b_no_true_option_outside_tests():
 
 def test_ac10b_cli_on_valid_example_follows_its_runtime(capsys):
     """Check that the CLI result on the example follows its runtime value."""
-    # Before W3-10 the CLI refuses the example (it holds "TBS"); after, it passes.
+    # The CLI refuses the example while it holds "TBS", and passes it after that.
     assert cm.main([str(VALID)]) == (1 if TBS_NOW else 0)
     capsys.readouterr()
 
