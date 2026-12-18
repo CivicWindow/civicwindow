@@ -1,0 +1,4 @@
+[
+  {"EventId": 8041, "EventGuid": "00000000-0000-0000-0000-000000008041", "EventBodyName": "Synthetic Board of Commissioners", "EventDate": "2026-01-20T00:00:00", "EventTime": "2:00 PM", "EventLocation": "Synthetic Room 6", "EventLastModifiedUtc": "2026-01-06T10:00:00.000"},
+  {"EventId": 8042, "EventGuid": "00000000-0000-0000-0000-000000008042", "EventBodyName": "Synthetic Work Session", "EventDate": "2026-01-12T00:00:00", "EventTime": "9:00 AM", "EventLocation": "Synthetic Room 7", "EventLastModifiedUtc": "2026-01-05T09:00:00.000"}
+]
