@@ -50,7 +50,7 @@ CREDIT_FORM = (
 )
 
 # The delimiter, the encoding and the column names below come from the public layout
-# of the two files. Part 2, step 0 confirms them against the real files.
+# of the two files. The headers of the real files confirmed them.
 CENSUS_DELIMITER = "|"
 CENSUS_ENCODING = "utf-8-sig"
 ZCTA_COLUMN = "GEOID_ZCTA5_20"

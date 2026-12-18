@@ -1,4 +1,4 @@
-"""Match a typed ZIP code to the supported places (ticket L376, part 1).
+"""Match a typed ZIP code to the supported places (ticket L376).
 
 This is the Python twin of the Kotlin match function. Both follow the same rule and
 read the same shared cases (contracts/src/test/resources/zip_lookup_cases.tsv).

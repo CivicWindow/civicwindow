@@ -864,7 +864,7 @@ def test_a_byte_order_mark_at_the_start_of_a_file_is_ignored(tmp_path):
 
 
 def test_rows_with_an_empty_zip_column_are_skipped_and_counted(tmp_path):
-    """Check delta 1, test 4: rows with an empty GEOID_ZCTA5_20 are skipped."""
+    """Check that rows with an empty GEOID_ZCTA5_20 are skipped."""
     built = build(make_inputs(tmp_path))
     assert built.skipped == {"place": 2, "county": 1}
     assert pairs_of(built.lookup) == EXPECTED_ZIPS
@@ -1336,11 +1336,11 @@ def test_check_source_refuses_a_changed_source_block(label, tmp_path):
     assert "SENTINEL" not in str(caught.value)
 
 
-# --- Delta 1: the command line is exactly four options, run through main(argv)
+# --- The command line is exactly four options, run through main(argv)
 
 
 def test_all_four_options_write_the_expected_file(tmp_path, capsys):
-    """Check delta 1, test 1: four options, exit 0, and the function's own output."""
+    """Check that four options give exit 0 and the function's own output."""
     inputs = make_inputs(tmp_path)
     assert builder.main(argv_of(inputs)) == 0
     written = json.loads(inputs.out.read_bytes())
@@ -1354,7 +1354,7 @@ def test_all_four_options_write_the_expected_file(tmp_path, capsys):
 
 
 def test_the_skipped_row_counts_are_printed_for_each_file(tmp_path, capsys):
-    """Check delta 1, test 4: the number of skipped rows is printed for each file."""
+    """Check that the number of skipped rows is printed for each file."""
     assert builder.main(argv_of(make_inputs(tmp_path))) == 0
     lines = capsys.readouterr().out.splitlines()
     assert "place file: rows skipped for an empty GEOID_ZCTA5_20: 2" in lines
@@ -1363,7 +1363,7 @@ def test_the_skipped_row_counts_are_printed_for_each_file(tmp_path, capsys):
 
 @pytest.mark.parametrize("option", OPTIONS)
 def test_leaving_out_one_option_exits_2_and_writes_nothing(option, tmp_path, capsys):
-    """Check delta 1, test 2: each option is required, so a missing one stops it."""
+    """Check that each option is required, so a missing one stops it."""
     inputs = make_inputs(tmp_path)
     assert builder.main(argv_of(inputs, leave_out=option)) == 2
     capsys.readouterr()
@@ -1383,7 +1383,7 @@ def test_leaving_out_one_option_exits_2_and_writes_nothing(option, tmp_path, cap
     ],
 )
 def test_an_unknown_option_exits_2_and_writes_nothing(extra, tmp_path, capsys):
-    """Check delta 1, test 2: no fifth option, no help option, no abbreviation."""
+    """Check that there is no fifth option, no help option and no abbreviation."""
     inputs = make_inputs(tmp_path)
     assert builder.main([*argv_of(inputs), *extra]) == 2
     capsys.readouterr()
@@ -1391,13 +1391,13 @@ def test_an_unknown_option_exits_2_and_writes_nothing(extra, tmp_path, capsys):
 
 
 def test_no_arguments_exits_2(capsys):
-    """Check delta 1: the options have no defaults, so none at all is a usage error."""
+    """Check that the options have no defaults, so none at all is a usage error."""
     assert builder.main([]) == 2
     capsys.readouterr()
 
 
 def test_bad_data_through_main_exits_1_and_writes_nothing(tmp_path, capsys):
-    """Check delta 1, test 3: bad_data gives an exit other than 0 and no file."""
+    """Check that bad_data gives an exit other than 0 and no file."""
     inputs = make_inputs(tmp_path)
     apply_header_fault("place_missing_column", inputs)
     assert builder.main(argv_of(inputs)) != 0
@@ -1406,7 +1406,7 @@ def test_bad_data_through_main_exits_1_and_writes_nothing(tmp_path, capsys):
 
 
 def test_the_builder_declares_exactly_the_four_options():
-    """Check delta 1: the builder's own list of options is the four, in this order."""
+    """Check that the builder's own list of options is the four, in this order."""
     assert tuple(builder.OPTIONS) == OPTIONS
 
 
