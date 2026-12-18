@@ -44,21 +44,20 @@ class UrlConnectionTransport(
     }
 
     /** The address, if it is HTTPS, names a host and holds no user information. */
-    private fun httpsUrl(url: String): URL? =
-        try {
-            val uri = URI(url)
-            val usable =
-                "https".equals(uri.scheme, ignoreCase = true) &&
-                    uri.host != null &&
-                    uri.rawUserInfo == null
-            if (usable) uri.toURL() else null
-        } catch (_: URISyntaxException) {
-            null
-        } catch (_: IOException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+    private fun httpsUrl(url: String): URL? = try {
+        val uri = URI(url)
+        val usable =
+            "https".equals(uri.scheme, ignoreCase = true) &&
+                uri.host != null &&
+                uri.rawUserInfo == null
+        if (usable) uri.toURL() else null
+    } catch (_: URISyntaxException) {
+        null
+    } catch (_: IOException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     private fun exchange(
         connection: HttpURLConnection,
@@ -81,8 +80,10 @@ class UrlConnectionTransport(
         return when {
             // The reply was not HTTP.
             status < 0 -> failed(TransportFailure.NETWORK_ERROR)
+
             status != HttpURLConnection.HTTP_OK ->
                 TransportResult.Reply(status, location = connection.getHeaderField("Location"))
+
             else -> readBody(connection, deadline, readLimit)
         }
     }

@@ -29,7 +29,7 @@ class RecordSearchTest {
     fun createDatabase() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).build()
-        storage = RoomLocalStorage(database.dao(), database.filterDao())
+        storage = RoomLocalStorage(database.dao(), database.filterDao(), database.fetchEventDao())
         search = RoomRecordSearch(database.searchDao()) { RefreshState.SourceUnknown }
     }
 
@@ -44,7 +44,7 @@ class RecordSearchTest {
         sourceLink = "https://example.invalid/$id",
         retrievedAt = "2026-01-02T00:00:00Z",
         title = title,
-        text = text,
+        text = text
     )
 
     private suspend fun found(query: String): List<String> =
@@ -63,10 +63,12 @@ class RecordSearchTest {
         database.openHelper.writableDatabase.execSQL(statement)
     }
 
-    private fun embeddingCount(): Long =
-        database.openHelper.writableDatabase
-            .query("SELECT COUNT(*) FROM record_embedding")
-            .use { it.moveToFirst(); it.getLong(0) }
+    private fun embeddingCount(): Long = database.openHelper.writableDatabase
+        .query("SELECT COUNT(*) FROM record_embedding")
+        .use {
+            it.moveToFirst()
+            it.getLong(0)
+        }
 
     private fun checkIndex() {
         sql("INSERT INTO agenda_item_fts(agenda_item_fts) VALUES('integrity-check')")
@@ -216,7 +218,7 @@ class RecordSearchTest {
         // A 4-byte blob under dimension 2, written around storeEmbedding.
         sql(
             "INSERT INTO record_embedding (agenda_item_id, model_sha256, companions_sha256, " +
-                "dimension, vector) VALUES ($other, '$MODEL_A', '$COMPANIONS_A', 2, X'0000803F')",
+                "dimension, vector) VALUES ($other, '$MODEL_A', '$COMPANIONS_A', 2, X'0000803F')"
         )
         val inBlob = assertThrows(VectorDimensionMismatch::class.java) {
             runBlocking { search.searchSimilar(MODEL_A, COMPANIONS_A, floatArrayOf(1f, 0f), 10) }
@@ -252,8 +254,8 @@ class RecordSearchTest {
             3L to RefreshState.Source(
                 "gamma-example",
                 "2026-01-05T00:00:00Z",
-                "2026-01-06T00:00:00Z",
-            ),
+                "2026-01-06T00:00:00Z"
+            )
         )
         val eventIds = listOf(1L, 2L, 3L, null, 99L)
         val fake = FixedSearchDao(eventIds)
@@ -283,7 +285,7 @@ class RecordSearchTest {
                 fetchEventId = eventId,
                 itemIdentifier = null,
                 title = "harbor",
-                text = null,
+                text = null
             )
         }
 
@@ -294,19 +296,18 @@ class RecordSearchTest {
 
         override suspend fun embeddingsOfPair(
             modelSha256: String,
-            companionsSha256: String,
+            companionsSha256: String
         ): List<RecordEmbeddingEntity> = rows.map {
             RecordEmbeddingEntity(
                 agendaItemId = it.agendaItemId,
                 modelSha256 = modelSha256,
                 companionsSha256 = companionsSha256,
                 dimension = 2,
-                vector = SearchVectors.toBytes(floatArrayOf(1f, 0f)),
+                vector = SearchVectors.toBytes(floatArrayOf(1f, 0f))
             )
         }
 
-        override suspend fun dimensionOfPair(modelSha256: String, companionsSha256: String): Int =
-            2
+        override suspend fun dimensionOfPair(modelSha256: String, companionsSha256: String): Int = 2
 
         override suspend fun countSearchableItems(agendaItemId: Long): Int = 1
 

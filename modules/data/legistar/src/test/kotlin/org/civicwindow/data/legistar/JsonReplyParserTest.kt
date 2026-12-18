@@ -161,5 +161,4 @@ class JsonReplyParserTest {
         val expected = ParsedReply.Page((1..1000).map { whole(it.toLong()) })
         assertEquals(expected, parse(text))
     }
-
 }

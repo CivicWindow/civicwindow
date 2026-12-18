@@ -27,7 +27,7 @@ private class FieldRule(
     val name: String,
     val required: Boolean,
     val pattern: Regex,
-    val value: (ConnectorRecord) -> String?,
+    val value: (ConnectorRecord) -> String?
 )
 
 // The patterns are the L327 schema's, without the anchors: each is applied to the whole value.
@@ -38,7 +38,7 @@ private val FIELD_RULES = listOf(
     FieldRule(
         "retrieved_at",
         true,
-        Regex("""[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"""),
+        Regex("""[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z""")
     ) { it.retrievedAt },
     FieldRule("official_page_link", false, Regex("""https://\S+""")) { it.officialPageLink },
     FieldRule("content_hash", false, Regex("""[0-9a-f]{64}""")) { it.contentHash },
@@ -47,22 +47,18 @@ private val FIELD_RULES = listOf(
     FieldRule("meeting_date", false, Regex("""[0-9]{4}-[0-9]{2}-[0-9]{2}""")) { it.meetingDate },
     FieldRule("item_identifier", false, Regex("""\S+""")) { it.itemIdentifier },
     FieldRule("title", false, Regex("""\S.*""")) { it.title },
-    FieldRule("text", false, Regex("""[\s\S]*\S[\s\S]*""")) { it.text },
+    FieldRule("text", false, Regex("""[\s\S]*\S[\s\S]*""")) { it.text }
 )
 
 /** One refused record: its position, its source ID when that is itself valid, and the reason. */
-data class Rejection(
-    val position: Int,
-    val sourceId: String?,
-    val reason: String,
-)
+data class Rejection(val position: Int, val sourceId: String?, val reason: String)
 
 /** What a connector result turns into, before anything is written. */
 data class NormalizationPlan(
     val event: FetchEvent,
     val records: List<StoredRecord>,
     val rejections: List<Rejection>,
-    val fieldsNotStored: Set<String>,
+    val fieldsNotStored: Set<String>
 )
 
 sealed interface NormalizationResult {
@@ -70,10 +66,8 @@ sealed interface NormalizationResult {
     val eventId: Long
 
     /** The planned event and records were written. */
-    data class Stored(
-        override val plan: NormalizationPlan,
-        override val eventId: Long,
-    ) : NormalizationResult
+    data class Stored(override val plan: NormalizationPlan, override val eventId: Long) :
+        NormalizationResult
 
     /**
      * The joint write failed and no record was kept. `eventId` is the separate FAILED event of
@@ -82,7 +76,7 @@ sealed interface NormalizationResult {
     data class StorageFailed(
         override val plan: NormalizationPlan,
         override val eventId: Long,
-        val error: Exception,
+        val error: Exception
     ) : NormalizationResult
 }
 
@@ -127,20 +121,20 @@ private fun toStoredRecord(record: ConnectorRecord, kindFromResult: String?): St
             sourceLink,
             record.itemIdentifier,
             record.title,
-            record.text,
+            record.text
         ),
         jurisdictionKind = record.jurisdictionKind
             ?: kindFromResult?.takeIf { Regex("""\S.*""").matches(it) },
         itemIdentifier = record.itemIdentifier,
         title = record.title,
-        text = record.text,
+        text = record.text
     )
 }
 
 private fun fieldsWithoutColumn(record: ConnectorRecord): List<String> = listOfNotNull(
     "official_page_link".takeIf { record.officialPageLink != null },
     "body_name".takeIf { record.bodyName != null },
-    "meeting_date".takeIf { record.meetingDate != null },
+    "meeting_date".takeIf { record.meetingDate != null }
 )
 
 /**
@@ -160,7 +154,7 @@ fun planNormalization(result: ConnectorResult): NormalizationPlan {
             outcome = outcome,
             failureClass = failureClass,
             recordCount = accepted,
-            rejectedCount = rejected,
+            rejectedCount = rejected
         )
     if (failure != null && !keepsRecords(failure)) {
         val dropped = event(RetrievalOutcome.FAILED, failure, 0, 0)
@@ -188,14 +182,11 @@ fun planNormalization(result: ConnectorResult): NormalizationPlan {
         event = event(outcome, failureClass, accepted.size, rejections.size),
         records = accepted,
         rejections = rejections,
-        fieldsNotStored = notStored,
+        fieldsNotStored = notStored
     )
 }
 
-class Normalizer(
-    private val storage: LocalStorage,
-    private val log: RetrievalLog,
-) {
+class Normalizer(private val storage: LocalStorage, private val log: RetrievalLog) {
     /**
      * Writes the plan in one transaction. A refused event or record (FetchRefusedException) reaches
      * the caller unchanged. Any other failure of the write records a separate FAILED event of class
@@ -218,7 +209,7 @@ class Normalizer(
         val event = plan.event.copy(
             outcome = RetrievalOutcome.FAILED,
             failureClass = STORAGE_ERROR,
-            recordCount = 0,
+            recordCount = 0
         )
         return try {
             log.recordOutcome(event)

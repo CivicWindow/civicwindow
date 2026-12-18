@@ -18,7 +18,7 @@ import androidx.room.PrimaryKey
  */
 @Entity(
     tableName = "fetch_event",
-    indices = [Index(value = ["source_key"])],
+    indices = [Index(value = ["source_key"])]
 )
 data class FetchEventEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val id: Long = 0,
@@ -27,5 +27,5 @@ data class FetchEventEntity(
     @ColumnInfo(name = "outcome") val outcome: String,
     @ColumnInfo(name = "failure_class") val failureClass: String? = null,
     @ColumnInfo(name = "record_count") val recordCount: Int,
-    @ColumnInfo(name = "rejected_count") val rejectedCount: Int,
+    @ColumnInfo(name = "rejected_count") val rejectedCount: Int
 )

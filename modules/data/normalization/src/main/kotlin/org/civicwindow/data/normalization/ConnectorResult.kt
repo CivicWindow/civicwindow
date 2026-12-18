@@ -22,7 +22,7 @@ data class ConnectorRecord(
     val meetingDate: String? = null,
     val itemIdentifier: String? = null,
     val title: String? = null,
-    val text: String? = null,
+    val text: String? = null
 )
 
 /**
@@ -36,5 +36,5 @@ data class ConnectorResult(
     val finishedAt: String,
     val records: List<ConnectorRecord>,
     val jurisdictionKind: String? = null,
-    val failureClass: String? = null,
+    val failureClass: String? = null
 )

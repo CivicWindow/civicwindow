@@ -21,12 +21,12 @@ import androidx.room.PrimaryKey
 /** SDD line 812: jurisdiction (name, kind). `kind` is a proposal (SDD line 812). */
 @Entity(
     tableName = "jurisdiction",
-    indices = [Index(value = ["name"], unique = true)],
+    indices = [Index(value = ["name"], unique = true)]
 )
 data class JurisdictionEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val id: Long = 0,
     @ColumnInfo(name = "name") val name: String,
-    @ColumnInfo(name = "kind") val kind: String? = null,
+    @ColumnInfo(name = "kind") val kind: String? = null
 )
 
 /** SDD line 823: interest_profile (interest kind, interest text). Stored only on the device. */
@@ -34,7 +34,7 @@ data class JurisdictionEntity(
 data class InterestProfileEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val id: Long = 0,
     @ColumnInfo(name = "interest_kind") val interestKind: String,
-    @ColumnInfo(name = "interest_text") val interestText: String,
+    @ColumnInfo(name = "interest_text") val interestText: String
 )
 
 /**
@@ -49,14 +49,14 @@ data class InterestProfileEntity(
             entity = JurisdictionEntity::class,
             parentColumns = ["id"],
             childColumns = ["jurisdiction_id"],
-            onDelete = ForeignKey.CASCADE,
-        ),
+            onDelete = ForeignKey.CASCADE
+        )
     ],
     indices = [
         Index(value = ["jurisdiction_id"]),
         Index(value = ["source_id"]),
-        Index(value = ["fetch_event_id"]),
-    ],
+        Index(value = ["fetch_event_id"])
+    ]
 )
 data class SourceArtifactEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val id: Long = 0,
@@ -65,10 +65,13 @@ data class SourceArtifactEntity(
     @ColumnInfo(name = "source_url") val sourceUrl: String,
     @ColumnInfo(name = "retrieved_at") val retrievedAt: String,
     @ColumnInfo(name = "content_hash") val contentHash: String? = null,
-    @ColumnInfo(name = "fetch_event_id") val fetchEventId: Long? = null,
+    @ColumnInfo(name = "fetch_event_id") val fetchEventId: Long? = null
 )
 
-/** SDD line 819: agenda_item (item identifier, title, text), linked to its artifact as evidence (SDD line 828). */
+/**
+ * SDD line 819: agenda_item (item identifier, title, text), linked to its artifact as evidence
+ * (SDD line 828).
+ */
 @Entity(
     tableName = "agenda_item",
     foreignKeys = [
@@ -76,15 +79,15 @@ data class SourceArtifactEntity(
             entity = SourceArtifactEntity::class,
             parentColumns = ["id"],
             childColumns = ["source_artifact_id"],
-            onDelete = ForeignKey.CASCADE,
-        ),
+            onDelete = ForeignKey.CASCADE
+        )
     ],
-    indices = [Index(value = ["source_artifact_id"])],
+    indices = [Index(value = ["source_artifact_id"])]
 )
 data class AgendaItemEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val id: Long = 0,
     @ColumnInfo(name = "source_artifact_id") val sourceArtifactId: Long,
     @ColumnInfo(name = "item_identifier") val itemIdentifier: String? = null,
     @ColumnInfo(name = "title") val title: String? = null,
-    @ColumnInfo(name = "text") val text: String? = null,
+    @ColumnInfo(name = "text") val text: String? = null
 )

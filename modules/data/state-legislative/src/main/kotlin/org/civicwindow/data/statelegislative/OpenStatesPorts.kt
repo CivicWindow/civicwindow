@@ -49,7 +49,7 @@ data class OpenStatesEntry(
     val stateName: String,
     val jurisdiction: String,
     val session: String,
-    val pageSize: Int,
+    val pageSize: Int
 )
 
 /** The bulk CSV header of each field. WAITS input 48: [EMPTY] until L325 reads the headers. */
@@ -62,5 +62,5 @@ data class BulkColumns(val id: String, val identifier: String, val title: String
 enum class CollectPath(val text: String) {
     API("api"),
     BULK("bulk"),
-    NONE("none"),
+    NONE("none")
 }

@@ -232,7 +232,7 @@ def kotlin_enum(name):
     text = KOTLIN_PATH.read_text(encoding="utf-8")
     found = re.search(rf"enum class {name} \{{(.*?)\}}", text, re.DOTALL)
     assert found is not None
-    return tuple(re.findall(r"^\s*([A-Z_]+),", found.group(1), re.MULTILINE))
+    return tuple(re.findall(r"^\s*([A-Z_]+)\s*(?:,|$)", found.group(1), re.MULTILINE))
 
 
 def test_kotlin_names_the_same_outcomes_and_rules():
