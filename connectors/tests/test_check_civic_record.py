@@ -46,6 +46,7 @@ INVALID = {
     "empty_source_id": ("pattern_mismatch", "#/source_id"),
     "retrieved_at_not_utc": ("pattern_mismatch", "#/retrieved_at"),
     "unknown_field": ("unknown_field", "#/synthetic_extra_field"),
+    "item_identifier_space": ("pattern_mismatch", "#/item_identifier"),
 }
 
 
@@ -97,14 +98,17 @@ def reasons(failures):
 
 
 def test_the_schema_is_usable_and_has_a_version(schema):
-    """The shipped schema has no problem and its version is v0.1."""
+    """The shipped schema has no problem and its version is v0.2."""
     assert checker.check_schema(schema) == []
-    assert checker.schema_version(schema) == "v0.1"
+    assert checker.schema_version(schema) == "v0.2"
 
 
-@pytest.mark.parametrize("name", ["valid_api_source", "valid_document_source"])
-def test_both_connector_kinds_pass(schema, name):
-    """Example (1), an API source, and example (2), a document source, pass."""
+@pytest.mark.parametrize(
+    "name",
+    ["valid_api_source", "valid_document_source", "valid_item_identifier_space"],
+)
+def test_every_valid_example_passes(schema, name):
+    """Every valid example passes."""
     assert checker.check_record(schema, example(name)) == []
 
 
@@ -187,6 +191,27 @@ def test_a_pattern_ends_at_the_end_of_the_text(schema):
     record["source_id"] = "9000001\n"
     assert reasons(checker.check_record(schema, record)) == [
         ("pattern_mismatch", "#/source_id")
+    ]
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        "AB  1",
+        " AB1",
+        "AB1 ",
+        "AB\t1",
+        "AB" + chr(0xA0) + "1",
+        "AB" + chr(0x1F) + "1",
+        "AB 1\n",
+    ],
+)
+def test_an_item_identifier_takes_only_single_inner_spaces(schema, identifier):
+    """Any space other than a single inner one is a pattern mismatch."""
+    record = example("valid_api_source")
+    record["item_identifier"] = identifier
+    assert reasons(checker.check_record(schema, record)) == [
+        ("pattern_mismatch", "#/item_identifier")
     ]
 
 
@@ -276,7 +301,7 @@ def test_the_command_passes_valid_records_and_prints_the_version(capsys):
     assert checker.main(["--schema", str(SCHEMA), *valid]) == 0
     output = capsys.readouterr().out
     assert output.count("OK ") == 2
-    assert "schema v0.1" in output
+    assert "schema v0.2" in output
 
 
 def test_the_command_fails_on_an_invalid_or_missing_record(capsys, tmp_path):

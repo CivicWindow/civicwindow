@@ -1,6 +1,6 @@
 # Interface record: civic record
 
-**Status:** Draft v0.1. Not approved. Evidence marks: a source line is cited; **[P]** is the drafter's proposal. The behavior is in `contracts/civic_record_contract.md`; the fields are in `schemas/civic_record/civic_record.schema.json`. Every example is synthetic and shows nothing about a real source.
+**Status:** Draft v0.2. Not approved. Evidence marks: a source line is cited; **[P]** is the drafter's proposal. The behavior is in `contracts/civic_record_contract.md`; the fields are in `schemas/civic_record/civic_record.schema.json`. Every example is synthetic and shows nothing about a real source.
 
 This record has the parts `docs/api-contracts/README.md` line 5 lists.
 
@@ -8,15 +8,15 @@ This record has the parts `docs/api-contracts/README.md` line 5 lists.
 |---|---|
 | **Producer** | Connectors under Data Integration/Platform (`connectors/`, `modules/data/`). The only real source seen so far is the Legistar Web API (L323). Author: Data Integration/Platform |
 | **Consumers** | The tickets the row says L327 blocks: L114, L231, L328, L329 and L330 (`DATA_WORK_MAP.csv`, row L327). Required reviewers: the Android/Product and AI/ML leads (`docs/operations/OWNERSHIP_AND_COVERAGE.md` line 13). No source states what a consumer needs beyond the row's field list |
-| **Version** | v0.1: the last path part of the schema's `$id`. A change that adds an optional field raises the minor number [P]; anything else is breaking (`governance/SCHEMA_VERSIONING.md` line 5) |
-| **Sample valid payloads** | `schemas/civic_record/examples/civic_record_valid_api_source.json` (API source, the four fields L323 stored) and `civic_record_valid_document_source.json` (document source, all fields; synthetic until L324 has a result) |
-| **Sample invalid payloads** | `civic_record_invalid_*.json`, eight files: missing source link, missing source ID, missing retrieval time, missing municipality, link not HTTPS, empty source ID, retrieval time not UTC, unknown field. Each has one defect |
+| **Version** | v0.2: the last path part of the schema's `$id`. A change that adds an optional field raises the minor number [P]; anything else is breaking (`governance/SCHEMA_VERSIONING.md` line 5) |
+| **Sample valid payloads** | `schemas/civic_record/examples/civic_record_valid_api_source.json` (API source, the four fields L323 stored), `civic_record_valid_document_source.json` (document source, all fields; synthetic until L324 has a result) and `civic_record_valid_item_identifier_space.json` (an item identifier with one inner space) |
+| **Sample invalid payloads** | `civic_record_invalid_*.json`, nine files: missing source link, missing source ID, missing retrieval time, missing municipality, link not HTTPS, empty source ID, retrieval time not UTC, unknown field, item identifier with a repeated space. Each has one defect |
 | **Error behavior** | The checker names every failure: `missing_required`, `unknown_field`, `wrong_type`, `pattern_mismatch`, `not_in_enum`, `schema_keyword_not_supported`, `schema_not_valid`, `schema_version_missing`, `file_missing`, `file_unreadable`, `not_json`. A file or schema that cannot be used is never a pass. See the contract's "Errors" |
 | **Local and offline behavior** | The check needs no network. A record that passed stays valid offline. Following `source_link` needs a network and isn't checked. See the contract's "Offline behavior" |
 | **Provenance** | Each schema field cites the row, an SDD line, an L323 record or "unsettled". Observed in L323's real records: `municipality`, `source_id`, `source_link`, `retrieved_at`. Not observed: content hash (L323 hashed pages and files, not records), body, meeting date, title, text, official page |
-| **Compatibility** | New: no earlier version. A consumer written against v0.1 may rely on the four required fields and must treat every other field as possibly absent |
+| **Compatibility** | v0.2: item_identifier now admits single inner spaces; every v0.1-valid record stays valid. A v0.1 validator refuses a value with a space. A consumer may rely on the four required fields and must treat every other field as possibly absent |
 | **Fixtures** | `schemas/civic_record/examples/`, listed with their provenance in `connectors/fixtures/README.md` |
-| **Acceptance checks** | `connectors/check_civic_record.py` passes both valid examples, rejects a record without a source URL, rejects each other invalid example for its one named reason, and passes a record with only the four L323 fields (`connectors/tests/test_check_civic_record.py`) |
+| **Acceptance checks** | `connectors/check_civic_record.py` passes all three valid examples, rejects a record without a source URL, rejects each other invalid example for its one named reason, and passes a record with only the four L323 fields (`connectors/tests/test_check_civic_record.py`) |
 
 ## The link rule
 

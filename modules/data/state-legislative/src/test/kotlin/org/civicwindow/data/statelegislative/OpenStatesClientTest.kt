@@ -1,6 +1,8 @@
 package org.civicwindow.data.statelegislative
 
 import kotlinx.coroutines.test.runTest
+import org.civicwindow.data.normalization.ConnectorRecord
+import org.civicwindow.data.normalization.contentHashOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -81,6 +83,15 @@ private fun bulkFile(): BulkFile {
     val text = "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_extra\r\n$rows"
     return BulkFile(text.toByteArray(Charsets.UTF_8), OBTAINED_AT)
 }
+
+private fun contentHash(record: ConnectorRecord) = contentHashOf(
+    record.municipality!!,
+    record.sourceId!!,
+    record.sourceLink!!,
+    record.itemIdentifier,
+    record.title,
+    record.text
+)
 
 class OpenStatesClientTest {
     private fun client(
@@ -215,6 +226,20 @@ class OpenStatesClientTest {
     }
 
     @Test
+    fun aSingleInnerSpaceIsKeptByApiAndBulk() = runTest {
+        val bills = listOf(bill(1, identifier = "AB 1"))
+        val header = "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_extra"
+        val row = "ocd-bill/synthetic-0001,AB 1,A synthetic bill 1,x"
+        val file = BulkFile("$header\r\n$row\r\n".toByteArray(Charsets.UTF_8), OBTAINED_AT)
+        val fromApi = client(FakeTransport(bills)).collect(1).records.single()
+        val limited = FakeTransport(bills, HttpReply(429, ByteArray(0)))
+        val fromBulk = client(limited).collect(1, file).records.single()
+        assertEquals("AB 1", fromApi.itemIdentifier)
+        assertEquals("AB 1", fromBulk.itemIdentifier)
+        assertEquals(contentHash(fromApi), contentHash(fromBulk))
+    }
+
+    @Test
     fun mappingFieldsAndLink() = runTest {
         val record = client(FakeTransport(BILLS)).collect(1).records.single()
         assertEquals("Synthetic State", record.municipality)
@@ -229,7 +254,9 @@ class OpenStatesClientTest {
     @Test
     fun nothingIsRepaired() = runTest {
         val cases = listOf(
-            Triple("ocd-bill/synthetic-0001", "AB 1", "t") to "identifier_whitespace",
+            Triple("ocd-bill/synthetic-0001", "AB  1", "t") to "identifier_whitespace",
+            Triple("ocd-bill/synthetic-0001", " AB1", "t") to "identifier_whitespace",
+            Triple("ocd-bill/synthetic-0001", "AB1 ", "t") to "identifier_whitespace",
             // [GK]: a no-break space and U+001F are whitespace to Python's `\S`.
             Triple("ocd-bill/synthetic-0001", "AB" + 0xA0.toChar() + "1", "t") to
                 "identifier_whitespace",
