@@ -8,6 +8,7 @@
 # The Python checks: the lock file is current, Ruff passes on the ML folder and the scripts
 # folder, and pytest passes. Everything is checked again at the first CI run.
 # The Data role's connectors and modules/data folders are checked by the steps named for the Data role.
+# The training project in ml/training has its own lock file; the last three steps decide whether to check it, install it and run its tests.
 # open: the input names of the actions, the runner image name and the uv option names follow
 # their documentation as understood at writing; they are confirmed at the first CI run.
 
@@ -77,3 +78,46 @@ jobs:
 
       - name: Tests of the Data role
         run: uv run pytest ../connectors ../modules/data
+
+      # ml/training is a uv project of its own, with its own lock file and the CPU build of torch.
+      # A pull request runs its two steps only if it changes ml/ or this file. A push, a manual start
+      # and a comparison that fails always run them. GitHub builds a pull request as a merge commit:
+      # its first parent is the base, so the difference from that parent is what the pull request changes.
+      - name: Decide whether to check the training project
+        id: training
+        continue-on-error: true
+        run: |
+          run=true
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            reason="this run is not for a pull request"
+          elif ! timeout 60 git fetch --no-tags --depth=2 origin "$GITHUB_SHA"; then
+            reason="the parent commits could not be fetched"
+          elif ! git rev-parse --verify --quiet "$GITHUB_SHA^2" > /dev/null; then
+            reason="the commit is not a merge commit"
+          else
+            code=0
+            git diff --quiet "$GITHUB_SHA^1" "$GITHUB_SHA" -- ':(top)ml' ':(top).github/workflows/python.yml' || code=$?
+            case "$code" in
+              0) run=false; reason="the pull request changes neither ml/ nor python.yml" ;;
+              1) reason="the pull request changes ml/ or python.yml" ;;
+              *) reason="git diff failed with code $code" ;;
+            esac
+          fi
+          echo "Run the training steps: $run ($reason)."
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: Install the training project from its lock file
+        if: steps.training.outputs.run != 'false'
+        working-directory: ml/training
+        run: uv sync --locked
+
+      # Leaves out one test by name: it fails without the local model files, which are not in git.
+      # Other tests that need those files skip, and the log lists them.
+      - name: Tests of the training project
+        if: steps.training.outputs.run != 'false'
+        working-directory: ml/training
+        env:
+          HF_HUB_OFFLINE: "1"
+        run: >-
+          uv run --locked pytest -rs --no-fold-skipped
+          --deselect tests/test_training_env.py::test_ac5_torch_and_the_model_config_load_offline
