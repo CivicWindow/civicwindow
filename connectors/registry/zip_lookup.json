@@ -1,0 +1,6369 @@
+{
+  "format": "civicwindow-zip-lookup",
+  "version": "v0.1",
+  "supported_set": {
+    "record": "docs/adr/0010-supported-jurisdiction-set.md",
+    "blob": "ec9e1b18f116a49762ae0471496a0d2ed85bc2fc",
+    "status": "Proposed"
+  },
+  "source": {
+    "limits": "A ZCTA approximates a ZIP code's area and is not the ZIP code. The match is approximate: for some addresses it can miss or add a jurisdiction. The manual list is always offered.",
+    "notice": "Filtered to CivicWindow's supported jurisdictions; not produced or endorsed by the U.S. Census Bureau.",
+    "files": [
+      {
+        "author": "U.S. Census Bureau",
+        "title": "2020 ZCTA to Place Relationship File",
+        "file": "tab20_zcta520_place20_natl.txt",
+        "product": "2020 Census ZIP Code Tabulation Area Relationship Files",
+        "vintage": "2020",
+        "url": "https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_place20_natl.txt",
+        "accessed": "2026-12-18",
+        "sha256": "698a5dad71ed419411677d0ffd8ecd9331067f59c472cdd239b92c12f698285d",
+        "layout_url": "https://www.census.gov/programs-surveys/geography/technical-documentation/records-layout/2020-zcta-record-layout.html",
+        "credit": "Source: U.S. Census Bureau, \"2020 ZCTA to Place Relationship File (tab20_zcta520_place20_natl.txt),\" 2020 Census ZIP Code Tabulation Area Relationship Files, 2020, https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_place20_natl.txt, accessed 2026-12-18."
+      },
+      {
+        "author": "U.S. Census Bureau",
+        "title": "2020 ZCTA to County Relationship File",
+        "file": "tab20_zcta520_county20_natl.txt",
+        "product": "2020 Census ZIP Code Tabulation Area Relationship Files",
+        "vintage": "2020",
+        "url": "https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_county20_natl.txt",
+        "accessed": "2026-12-18",
+        "sha256": "3ed41278d637dc249e0323306f68be8a6c234e3090f4de88ef328dee71aeaaaf",
+        "layout_url": "https://www.census.gov/programs-surveys/geography/technical-documentation/records-layout/2020-zcta-record-layout.html",
+        "credit": "Source: U.S. Census Bureau, \"2020 ZCTA to County Relationship File (tab20_zcta520_county20_natl.txt),\" 2020 Census ZIP Code Tabulation Area Relationship Files, 2020, https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_county20_natl.txt, accessed 2026-12-18."
+      }
+    ]
+  },
+  "jurisdictions": [
+    {
+      "key": "austin-tx",
+      "name": "Austin",
+      "kind": "city",
+      "state": "TX"
+    },
+    {
+      "key": "charlotte-nc",
+      "name": "Charlotte",
+      "kind": "city",
+      "state": "NC"
+    },
+    {
+      "key": "houston-tx",
+      "name": "Houston",
+      "kind": "city",
+      "state": "TX"
+    },
+    {
+      "key": "madison-wi",
+      "name": "Madison",
+      "kind": "city",
+      "state": "WI"
+    },
+    {
+      "key": "seattle-wa",
+      "name": "Seattle",
+      "kind": "city",
+      "state": "WA"
+    },
+    {
+      "key": "wisconsin",
+      "name": "Wisconsin",
+      "kind": "state",
+      "state": "WI"
+    }
+  ],
+  "zips": {
+    "28078": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.001
+      }
+    ],
+    "28104": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.004
+      }
+    ],
+    "28105": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.158
+      }
+    ],
+    "28134": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.164
+      }
+    ],
+    "28202": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28203": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28204": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28205": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28206": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28207": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28208": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28209": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28210": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.966
+      }
+    ],
+    "28211": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28212": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28213": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.876
+      }
+    ],
+    "28214": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.565
+      }
+    ],
+    "28215": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.725
+      }
+    ],
+    "28216": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.645
+      }
+    ],
+    "28217": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.946
+      }
+    ],
+    "28223": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28226": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.988
+      }
+    ],
+    "28227": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.178
+      }
+    ],
+    "28244": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28262": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.789
+      }
+    ],
+    "28269": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.919
+      }
+    ],
+    "28270": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.998
+      }
+    ],
+    "28273": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.953
+      }
+    ],
+    "28274": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28277": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.929
+      }
+    ],
+    "28278": [
+      {
+        "j": "charlotte-nc",
+        "share": 0.273
+      }
+    ],
+    "28280": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "28282": [
+      {
+        "j": "charlotte-nc",
+        "share": 1.0
+      }
+    ],
+    "53001": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53002": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53003": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53004": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53005": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53006": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53007": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53010": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53011": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53012": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53013": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53014": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53015": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53016": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53017": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53018": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53019": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53020": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53021": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53022": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53023": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53024": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53027": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53029": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53031": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53032": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53033": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53034": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53035": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53036": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53037": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53038": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53039": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53040": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53042": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53044": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53045": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53046": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53047": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53048": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53049": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53050": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53051": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53057": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53058": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53059": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53061": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53063": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53065": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53066": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53069": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53070": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53072": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53073": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53074": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53075": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53076": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53078": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53079": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53080": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53081": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53083": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53085": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53086": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53088": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53089": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53090": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53091": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53092": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53093": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53094": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53095": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53097": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53098": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53099": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53103": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53104": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53105": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53108": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53110": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53114": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53115": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53118": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53119": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53120": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53121": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53122": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53125": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53126": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53127": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53128": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53129": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53130": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53132": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53137": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53139": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53140": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53142": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53143": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53144": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53146": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53147": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53149": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53150": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53151": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53153": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53154": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53156": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53157": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53158": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53167": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53168": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53170": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53172": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53176": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53177": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53178": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53179": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53181": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53182": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53183": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53184": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53185": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53186": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53188": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53189": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53190": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53191": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53192": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53195": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53202": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53203": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53204": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53205": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53206": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53207": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53208": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53209": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53210": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53211": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53212": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53213": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53214": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53215": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53216": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53217": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53218": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53219": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53220": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53221": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53222": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53223": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53224": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53225": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53226": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53227": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53228": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53233": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53235": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53295": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53402": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53403": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53404": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53405": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53406": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53501": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53502": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53503": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53504": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53505": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53506": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53507": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53508": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53510": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53511": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53515": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53516": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53517": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53518": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53520": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53521": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53522": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53523": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53525": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53526": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53527": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53528": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53529": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53530": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53531": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53532": [
+      {
+        "j": "madison-wi",
+        "share": 0.006
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53533": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53534": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53536": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53537": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53538": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53540": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53541": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53543": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53544": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53545": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53546": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53548": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53549": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53550": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53551": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53553": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53554": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53555": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53556": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53557": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53558": [
+      {
+        "j": "madison-wi",
+        "share": 0.029
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53559": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53560": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53561": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53562": [
+      {
+        "j": "madison-wi",
+        "share": 0.055
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53563": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53565": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53566": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53569": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53570": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53571": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53572": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53573": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53574": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53575": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53576": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53577": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53578": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53579": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53580": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53581": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53582": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53583": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53584": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53585": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53586": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53587": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53588": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53589": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53590": [
+      {
+        "j": "madison-wi",
+        "share": 0.006
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53593": [
+      {
+        "j": "madison-wi",
+        "share": 0.059
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53594": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53597": [
+      {
+        "j": "madison-wi",
+        "share": 0.008
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53598": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53599": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53703": [
+      {
+        "j": "madison-wi",
+        "share": 1.0
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53704": [
+      {
+        "j": "madison-wi",
+        "share": 0.712
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53705": [
+      {
+        "j": "madison-wi",
+        "share": 0.874
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53706": [
+      {
+        "j": "madison-wi",
+        "share": 1.0
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53711": [
+      {
+        "j": "madison-wi",
+        "share": 0.308
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53713": [
+      {
+        "j": "madison-wi",
+        "share": 0.552
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53714": [
+      {
+        "j": "madison-wi",
+        "share": 0.941
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53715": [
+      {
+        "j": "madison-wi",
+        "share": 1.0
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53716": [
+      {
+        "j": "madison-wi",
+        "share": 0.612
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53717": [
+      {
+        "j": "madison-wi",
+        "share": 0.985
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53718": [
+      {
+        "j": "madison-wi",
+        "share": 0.695
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53719": [
+      {
+        "j": "madison-wi",
+        "share": 0.664
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53726": [
+      {
+        "j": "madison-wi",
+        "share": 1.0
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53792": [
+      {
+        "j": "madison-wi",
+        "share": 1.0
+      },
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53801": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53802": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53803": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53804": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53805": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53806": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53807": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53808": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53809": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53810": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53811": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53812": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53813": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53816": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53817": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53818": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53820": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53821": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53825": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53826": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53827": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53901": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53910": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53911": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53913": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53916": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53919": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53920": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53922": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53923": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53924": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53925": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53926": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53928": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53929": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53930": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53931": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53932": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53933": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53934": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53935": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53936": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53937": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53939": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53940": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53941": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53942": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53943": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53944": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53946": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53947": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53948": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53949": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53950": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53951": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53952": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53953": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53954": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53955": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53956": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53959": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53960": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53961": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53962": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53963": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53964": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53965": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53968": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "53969": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54001": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54002": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54003": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54004": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54005": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54006": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54007": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54009": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54011": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54013": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54014": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54015": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54016": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54017": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54020": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54021": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54022": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54023": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54024": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54025": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54026": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54027": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54028": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54082": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54101": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54102": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54103": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54104": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54106": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54107": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54110": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54111": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54112": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54113": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54114": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54115": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54119": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54120": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54121": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54123": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54124": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54125": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54126": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54127": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54128": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54129": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54130": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54135": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54136": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54137": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54138": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54139": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54140": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54141": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54143": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54149": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54150": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54151": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54152": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54153": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54154": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54155": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54156": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54157": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54159": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54160": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54161": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54162": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54165": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54166": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54169": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54170": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54171": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54173": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54174": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54175": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54177": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54180": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54201": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54202": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54204": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54205": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54207": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54208": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54209": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54210": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54211": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54212": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54213": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54214": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54215": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54216": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54217": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54220": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54227": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54228": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54229": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54230": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54232": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54234": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54235": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54241": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54245": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54246": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54247": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54301": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54302": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54303": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54304": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54307": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54311": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54313": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54401": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54403": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54405": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54406": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54407": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54408": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54409": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54410": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54411": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54412": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54413": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54414": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54416": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54417": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54418": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54420": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54421": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54422": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54423": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54424": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54425": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54426": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54427": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54428": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54430": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54433": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54435": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54436": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54437": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54440": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54441": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54442": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54443": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54446": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54447": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54448": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54449": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54450": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54451": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54452": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54454": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54455": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54456": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54457": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54458": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54459": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54460": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54462": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54463": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54464": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54465": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54466": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54467": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54469": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54470": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54471": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54473": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54474": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54475": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54476": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54479": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54480": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54481": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54482": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54484": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54485": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54486": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54487": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54488": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54489": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54490": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54491": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54493": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54494": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54495": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54498": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54499": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54501": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54511": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54512": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54513": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54514": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54515": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54517": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54519": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54520": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54521": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54524": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54525": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54526": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54527": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54529": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54530": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54531": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54534": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54536": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54537": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54538": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54539": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54540": [
+      {
+        "j": "wisconsin",
+        "share": 0.996
+      }
+    ],
+    "54541": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54542": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54545": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54546": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54547": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54548": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54550": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54552": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54554": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54555": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54556": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54557": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54558": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54559": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54560": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54561": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54562": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54563": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54564": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54565": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54566": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54568": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54601": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54603": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54610": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54611": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54612": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54613": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54614": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54615": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54616": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54618": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54619": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54621": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54622": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54623": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54624": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54625": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54626": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54627": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54628": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54629": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54630": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54631": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54632": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54634": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54635": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54636": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54637": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54638": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54639": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54642": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54643": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54644": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54645": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54646": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54648": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54650": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54651": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54652": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54653": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54654": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54655": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54656": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54657": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54658": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54659": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54660": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54661": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54664": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54665": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54666": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54667": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54669": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54670": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54701": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54703": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54720": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54721": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54722": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54723": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54724": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54725": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54726": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54727": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54728": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54729": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54730": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54731": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54732": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54733": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54734": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54736": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54737": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54738": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54739": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54740": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54741": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54742": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54745": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54746": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54747": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54748": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54749": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54750": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54751": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54754": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54755": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54756": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54757": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54758": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54759": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54760": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54761": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54762": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54763": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54766": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54767": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54768": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54769": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54770": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54771": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54772": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54773": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54801": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54805": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54806": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54810": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54812": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54813": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54814": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54817": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54819": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54820": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54821": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54822": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54824": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54826": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54827": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54828": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54829": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54830": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54832": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54835": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54836": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54837": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54838": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54839": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54840": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54841": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54842": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54843": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54844": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54845": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54846": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54847": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54848": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54849": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54850": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54853": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54854": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54855": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54856": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54857": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54858": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54859": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54861": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54862": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54864": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54865": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54867": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54868": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54870": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54871": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54872": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54873": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54874": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54875": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54876": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54880": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54888": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54889": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54891": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54893": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54895": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54896": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54901": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54902": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54904": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54909": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54911": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54913": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54914": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54915": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54921": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54922": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54923": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54926": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54927": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54928": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54929": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54930": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54931": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54932": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54933": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54935": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54937": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54940": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54941": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54942": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54943": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54944": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54945": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54946": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54947": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54948": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54949": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54950": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54952": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54956": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54960": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54961": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54962": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54963": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54964": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54965": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54966": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54967": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54968": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54970": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54971": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54974": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54977": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54978": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54979": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54980": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54981": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54982": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54983": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54984": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54985": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "54986": [
+      {
+        "j": "wisconsin",
+        "share": 1.0
+      }
+    ],
+    "77002": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77003": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77004": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77005": [
+      {
+        "j": "houston-tx",
+        "share": 0.44
+      }
+    ],
+    "77006": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77007": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77008": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77009": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77010": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77011": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77012": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77013": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77014": [
+      {
+        "j": "houston-tx",
+        "share": 0.078
+      }
+    ],
+    "77015": [
+      {
+        "j": "houston-tx",
+        "share": 0.365
+      }
+    ],
+    "77016": [
+      {
+        "j": "houston-tx",
+        "share": 0.883
+      }
+    ],
+    "77017": [
+      {
+        "j": "houston-tx",
+        "share": 0.996
+      }
+    ],
+    "77018": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77019": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77020": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77021": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77022": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77023": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77024": [
+      {
+        "j": "houston-tx",
+        "share": 0.504
+      }
+    ],
+    "77025": [
+      {
+        "j": "houston-tx",
+        "share": 0.97
+      }
+    ],
+    "77026": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77027": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77028": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77029": [
+      {
+        "j": "houston-tx",
+        "share": 0.766
+      }
+    ],
+    "77030": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77031": [
+      {
+        "j": "houston-tx",
+        "share": 0.889
+      }
+    ],
+    "77032": [
+      {
+        "j": "houston-tx",
+        "share": 0.8
+      }
+    ],
+    "77033": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77034": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77035": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77036": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77037": [
+      {
+        "j": "houston-tx",
+        "share": 0.328
+      }
+    ],
+    "77038": [
+      {
+        "j": "houston-tx",
+        "share": 0.225
+      }
+    ],
+    "77039": [
+      {
+        "j": "houston-tx",
+        "share": 0.06
+      }
+    ],
+    "77040": [
+      {
+        "j": "houston-tx",
+        "share": 0.358
+      }
+    ],
+    "77041": [
+      {
+        "j": "houston-tx",
+        "share": 0.365
+      }
+    ],
+    "77042": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77043": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77044": [
+      {
+        "j": "houston-tx",
+        "share": 0.186
+      }
+    ],
+    "77045": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77046": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77047": [
+      {
+        "j": "houston-tx",
+        "share": 0.568
+      }
+    ],
+    "77048": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77049": [
+      {
+        "j": "houston-tx",
+        "share": 0.08
+      }
+    ],
+    "77050": [
+      {
+        "j": "houston-tx",
+        "share": 0.097
+      }
+    ],
+    "77051": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77053": [
+      {
+        "j": "houston-tx",
+        "share": 0.395
+      }
+    ],
+    "77054": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77055": [
+      {
+        "j": "houston-tx",
+        "share": 0.849
+      }
+    ],
+    "77056": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77057": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77058": [
+      {
+        "j": "houston-tx",
+        "share": 0.479
+      }
+    ],
+    "77059": [
+      {
+        "j": "houston-tx",
+        "share": 0.762
+      }
+    ],
+    "77060": [
+      {
+        "j": "houston-tx",
+        "share": 0.513
+      }
+    ],
+    "77061": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77062": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77063": [
+      {
+        "j": "houston-tx",
+        "share": 0.942
+      }
+    ],
+    "77064": [
+      {
+        "j": "houston-tx",
+        "share": 0.263
+      }
+    ],
+    "77065": [
+      {
+        "j": "houston-tx",
+        "share": 0.192
+      }
+    ],
+    "77066": [
+      {
+        "j": "houston-tx",
+        "share": 0.108
+      }
+    ],
+    "77067": [
+      {
+        "j": "houston-tx",
+        "share": 0.327
+      }
+    ],
+    "77068": [
+      {
+        "j": "houston-tx",
+        "share": 0.105
+      }
+    ],
+    "77069": [
+      {
+        "j": "houston-tx",
+        "share": 0.129
+      }
+    ],
+    "77070": [
+      {
+        "j": "houston-tx",
+        "share": 0.259
+      }
+    ],
+    "77071": [
+      {
+        "j": "houston-tx",
+        "share": 0.792
+      }
+    ],
+    "77072": [
+      {
+        "j": "houston-tx",
+        "share": 0.974
+      }
+    ],
+    "77073": [
+      {
+        "j": "houston-tx",
+        "share": 0.196
+      }
+    ],
+    "77074": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77075": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77076": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77077": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77078": [
+      {
+        "j": "houston-tx",
+        "share": 0.762
+      }
+    ],
+    "77079": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77080": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77081": [
+      {
+        "j": "houston-tx",
+        "share": 0.996
+      }
+    ],
+    "77082": [
+      {
+        "j": "houston-tx",
+        "share": 0.785
+      }
+    ],
+    "77083": [
+      {
+        "j": "houston-tx",
+        "share": 0.152
+      }
+    ],
+    "77084": [
+      {
+        "j": "houston-tx",
+        "share": 0.528
+      }
+    ],
+    "77085": [
+      {
+        "j": "houston-tx",
+        "share": 0.997
+      }
+    ],
+    "77086": [
+      {
+        "j": "houston-tx",
+        "share": 0.242
+      }
+    ],
+    "77087": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77088": [
+      {
+        "j": "houston-tx",
+        "share": 0.728
+      }
+    ],
+    "77089": [
+      {
+        "j": "houston-tx",
+        "share": 0.517
+      }
+    ],
+    "77090": [
+      {
+        "j": "houston-tx",
+        "share": 0.309
+      }
+    ],
+    "77091": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77092": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77093": [
+      {
+        "j": "houston-tx",
+        "share": 0.617
+      }
+    ],
+    "77094": [
+      {
+        "j": "houston-tx",
+        "share": 0.323
+      }
+    ],
+    "77095": [
+      {
+        "j": "houston-tx",
+        "share": 0.075
+      }
+    ],
+    "77096": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77098": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77099": [
+      {
+        "j": "houston-tx",
+        "share": 0.97
+      }
+    ],
+    "77204": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77336": [
+      {
+        "j": "houston-tx",
+        "share": 0.163
+      }
+    ],
+    "77338": [
+      {
+        "j": "houston-tx",
+        "share": 0.284
+      }
+    ],
+    "77339": [
+      {
+        "j": "houston-tx",
+        "share": 0.902
+      }
+    ],
+    "77345": [
+      {
+        "j": "houston-tx",
+        "share": 1.0
+      }
+    ],
+    "77346": [
+      {
+        "j": "houston-tx",
+        "share": 0.129
+      }
+    ],
+    "77357": [
+      {
+        "j": "houston-tx",
+        "share": 0.014
+      }
+    ],
+    "77365": [
+      {
+        "j": "houston-tx",
+        "share": 0.044
+      }
+    ],
+    "77373": [
+      {
+        "j": "houston-tx",
+        "share": 0.052
+      }
+    ],
+    "77375": [
+      {
+        "j": "houston-tx",
+        "share": 0.022
+      }
+    ],
+    "77377": [
+      {
+        "j": "houston-tx",
+        "share": 0.014
+      }
+    ],
+    "77379": [
+      {
+        "j": "houston-tx",
+        "share": 0.066
+      }
+    ],
+    "77380": [
+      {
+        "j": "houston-tx",
+        "share": 0.071
+      }
+    ],
+    "77386": [
+      {
+        "j": "houston-tx",
+        "share": 0.063
+      }
+    ],
+    "77388": [
+      {
+        "j": "houston-tx",
+        "share": 0.079
+      }
+    ],
+    "77389": [
+      {
+        "j": "houston-tx",
+        "share": 0.004
+      }
+    ],
+    "77396": [
+      {
+        "j": "houston-tx",
+        "share": 0.292
+      }
+    ],
+    "77401": [
+      {
+        "j": "houston-tx",
+        "share": 0.007
+      }
+    ],
+    "77406": [
+      {
+        "j": "houston-tx",
+        "share": 0.016
+      }
+    ],
+    "77407": [
+      {
+        "j": "houston-tx",
+        "share": 0.143
+      }
+    ],
+    "77429": [
+      {
+        "j": "houston-tx",
+        "share": 0.03
+      }
+    ],
+    "77433": [
+      {
+        "j": "houston-tx",
+        "share": 0.04
+      }
+    ],
+    "77449": [
+      {
+        "j": "houston-tx",
+        "share": 0.154
+      }
+    ],
+    "77450": [
+      {
+        "j": "houston-tx",
+        "share": 0.387
+      }
+    ],
+    "77477": [
+      {
+        "j": "houston-tx",
+        "share": 0.027
+      }
+    ],
+    "77489": [
+      {
+        "j": "houston-tx",
+        "share": 0.405
+      }
+    ],
+    "77493": [
+      {
+        "j": "houston-tx",
+        "share": 0.02
+      }
+    ],
+    "77494": [
+      {
+        "j": "houston-tx",
+        "share": 0.076
+      }
+    ],
+    "77498": [
+      {
+        "j": "houston-tx",
+        "share": 0.036
+      }
+    ],
+    "77504": [
+      {
+        "j": "houston-tx",
+        "share": 0.159
+      }
+    ],
+    "77505": [
+      {
+        "j": "houston-tx",
+        "share": 0.002
+      }
+    ],
+    "77506": [
+      {
+        "j": "houston-tx",
+        "share": 0.17
+      }
+    ],
+    "77520": [
+      {
+        "j": "houston-tx",
+        "share": 0.02
+      }
+    ],
+    "77530": [
+      {
+        "j": "houston-tx",
+        "share": 0.017
+      }
+    ],
+    "77532": [
+      {
+        "j": "houston-tx",
+        "share": 0.035
+      }
+    ],
+    "77545": [
+      {
+        "j": "houston-tx",
+        "share": 0.096
+      }
+    ],
+    "77546": [
+      {
+        "j": "houston-tx",
+        "share": 0.081
+      }
+    ],
+    "77547": [
+      {
+        "j": "houston-tx",
+        "share": 0.13
+      }
+    ],
+    "77571": [
+      {
+        "j": "houston-tx",
+        "share": 0.067
+      }
+    ],
+    "77587": [
+      {
+        "j": "houston-tx",
+        "share": 0.008
+      }
+    ],
+    "77598": [
+      {
+        "j": "houston-tx",
+        "share": 0.343
+      }
+    ],
+    "78610": [
+      {
+        "j": "austin-tx",
+        "share": 0.01
+      }
+    ],
+    "78613": [
+      {
+        "j": "austin-tx",
+        "share": 0.033
+      }
+    ],
+    "78617": [
+      {
+        "j": "austin-tx",
+        "share": 0.193
+      }
+    ],
+    "78652": [
+      {
+        "j": "austin-tx",
+        "share": 0.226
+      }
+    ],
+    "78653": [
+      {
+        "j": "austin-tx",
+        "share": 0.067
+      }
+    ],
+    "78660": [
+      {
+        "j": "austin-tx",
+        "share": 0.053
+      }
+    ],
+    "78681": [
+      {
+        "j": "austin-tx",
+        "share": 0.011
+      }
+    ],
+    "78701": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78702": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78703": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78704": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78705": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78712": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78717": [
+      {
+        "j": "austin-tx",
+        "share": 0.716
+      }
+    ],
+    "78719": [
+      {
+        "j": "austin-tx",
+        "share": 0.376
+      }
+    ],
+    "78721": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78722": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78723": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78724": [
+      {
+        "j": "austin-tx",
+        "share": 0.572
+      }
+    ],
+    "78725": [
+      {
+        "j": "austin-tx",
+        "share": 0.156
+      }
+    ],
+    "78726": [
+      {
+        "j": "austin-tx",
+        "share": 0.762
+      }
+    ],
+    "78727": [
+      {
+        "j": "austin-tx",
+        "share": 0.995
+      }
+    ],
+    "78728": [
+      {
+        "j": "austin-tx",
+        "share": 0.388
+      }
+    ],
+    "78729": [
+      {
+        "j": "austin-tx",
+        "share": 0.726
+      }
+    ],
+    "78730": [
+      {
+        "j": "austin-tx",
+        "share": 0.893
+      }
+    ],
+    "78731": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78732": [
+      {
+        "j": "austin-tx",
+        "share": 0.341
+      }
+    ],
+    "78733": [
+      {
+        "j": "austin-tx",
+        "share": 0.191
+      }
+    ],
+    "78734": [
+      {
+        "j": "austin-tx",
+        "share": 0.029
+      }
+    ],
+    "78735": [
+      {
+        "j": "austin-tx",
+        "share": 0.638
+      }
+    ],
+    "78736": [
+      {
+        "j": "austin-tx",
+        "share": 0.141
+      }
+    ],
+    "78737": [
+      {
+        "j": "austin-tx",
+        "share": 0.006
+      }
+    ],
+    "78738": [
+      {
+        "j": "austin-tx",
+        "share": 0.006
+      }
+    ],
+    "78739": [
+      {
+        "j": "austin-tx",
+        "share": 0.774
+      }
+    ],
+    "78741": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78742": [
+      {
+        "j": "austin-tx",
+        "share": 0.179
+      }
+    ],
+    "78744": [
+      {
+        "j": "austin-tx",
+        "share": 0.773
+      }
+    ],
+    "78745": [
+      {
+        "j": "austin-tx",
+        "share": 0.907
+      }
+    ],
+    "78746": [
+      {
+        "j": "austin-tx",
+        "share": 0.477
+      }
+    ],
+    "78747": [
+      {
+        "j": "austin-tx",
+        "share": 0.282
+      }
+    ],
+    "78748": [
+      {
+        "j": "austin-tx",
+        "share": 0.815
+      }
+    ],
+    "78749": [
+      {
+        "j": "austin-tx",
+        "share": 0.997
+      }
+    ],
+    "78750": [
+      {
+        "j": "austin-tx",
+        "share": 0.959
+      }
+    ],
+    "78751": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78752": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78753": [
+      {
+        "j": "austin-tx",
+        "share": 0.961
+      }
+    ],
+    "78754": [
+      {
+        "j": "austin-tx",
+        "share": 0.61
+      }
+    ],
+    "78756": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78757": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78758": [
+      {
+        "j": "austin-tx",
+        "share": 1.0
+      }
+    ],
+    "78759": [
+      {
+        "j": "austin-tx",
+        "share": 0.889
+      }
+    ],
+    "98101": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98102": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98103": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98104": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98105": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98106": [
+      {
+        "j": "seattle-wa",
+        "share": 0.941
+      }
+    ],
+    "98107": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98108": [
+      {
+        "j": "seattle-wa",
+        "share": 0.825
+      }
+    ],
+    "98109": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98112": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98115": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98116": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98117": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98118": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98119": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98121": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98122": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98125": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98126": [
+      {
+        "j": "seattle-wa",
+        "share": 0.979
+      }
+    ],
+    "98133": [
+      {
+        "j": "seattle-wa",
+        "share": 0.416
+      }
+    ],
+    "98134": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98136": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98144": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98146": [
+      {
+        "j": "seattle-wa",
+        "share": 0.196
+      }
+    ],
+    "98154": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98164": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98174": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98177": [
+      {
+        "j": "seattle-wa",
+        "share": 0.389
+      }
+    ],
+    "98178": [
+      {
+        "j": "seattle-wa",
+        "share": 0.224
+      }
+    ],
+    "98195": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ],
+    "98199": [
+      {
+        "j": "seattle-wa",
+        "share": 1.0
+      }
+    ]
+  }
+}
