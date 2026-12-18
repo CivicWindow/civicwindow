@@ -11,7 +11,8 @@ class RoomLocalStorage(
     private val dao: LocalStorageDao,
     private val filterDao: FilterDao,
     private val fetchEventDao: FetchEventDao
-) : LocalStorage, RetrievalLog {
+) : LocalStorage,
+    RetrievalLog {
 
     override suspend fun storeJurisdiction(jurisdiction: Jurisdiction) {
         dao.storeJurisdictionRow(jurisdiction.name, jurisdiction.kind)

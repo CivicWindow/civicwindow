@@ -105,10 +105,8 @@ interface RecordSearch {
     ): List<SearchResult>
 }
 
-class RoomRecordSearch(
-    private val dao: SearchDao,
-    private val refresh: RefreshLookup
-) : RecordSearch {
+class RoomRecordSearch(private val dao: SearchDao, private val refresh: RefreshLookup) :
+    RecordSearch {
 
     override suspend fun searchText(query: String, limit: Int): List<SearchResult> {
         val match = SearchText.matchExpression(query)

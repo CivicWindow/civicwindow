@@ -85,20 +85,19 @@ class UrlConnectionTransportTest {
         assertEquals(expected, (result as TransportResult.Failed).failure)
 
     /** A stream that gives [first] bytes and then does what [then] does. */
-    private fun streamThatThen(first: Int, then: () -> Int) =
-        object : InputStream() {
-            private var given = 0
+    private fun streamThatThen(first: Int, then: () -> Int) = object : InputStream() {
+        private var given = 0
 
-            override fun read(): Int = if (given++ < first) 1 else then()
+        override fun read(): Int = if (given++ < first) 1 else then()
 
-            override fun read(target: ByteArray, offset: Int, length: Int): Int {
-                if (given >= first) return then()
-                val count = minOf(length, first - given)
-                target.fill(1, offset, offset + count)
-                given += count
-                return count
-            }
+        override fun read(target: ByteArray, offset: Int, length: Int): Int {
+            if (given >= first) return then()
+            val count = minOf(length, first - given)
+            target.fill(1, offset, offset + count)
+            given += count
+            return count
         }
+    }
 
     @Test
     fun anAddressThatIsNotUsableOpensNoConnection() {

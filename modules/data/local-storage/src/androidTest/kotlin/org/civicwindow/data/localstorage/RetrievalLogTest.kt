@@ -55,11 +55,10 @@ class RetrievalLogTest {
         recordCount = records
     )
 
-    private suspend fun succeed(hour: Int, sourceId: String = "1") =
-        storage.storeRetrieval(
-            event(RetrievalOutcome.SUCCESS, hour, records = 1),
-            listOf(record(sourceId))
-        )
+    private suspend fun succeed(hour: Int, sourceId: String = "1") = storage.storeRetrieval(
+        event(RetrievalOutcome.SUCCESS, hour, records = 1),
+        listOf(record(sourceId))
+    )
 
     private suspend fun status(hour: Int = 12, threshold: Long = 86_400) =
         storage.sourceStatus(SOURCE, at(hour), threshold)

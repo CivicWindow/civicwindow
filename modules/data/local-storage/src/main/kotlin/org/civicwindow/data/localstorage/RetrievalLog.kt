@@ -114,13 +114,16 @@ fun validateFetchEvent(event: FetchEvent) {
             refuseIf(hasClass, FetchRule.SUCCESS_WITH_FAILURE_CLASS)
             refuseIf(event.recordCount == 0, FetchRule.SUCCESS_WITHOUT_RECORDS)
         }
+
         RetrievalOutcome.EMPTY_SUCCESS -> {
             refuseIf(hasClass, FetchRule.EMPTY_SUCCESS_WITH_FAILURE_CLASS)
             refuseIf(hasCounts, FetchRule.EMPTY_SUCCESS_WITH_COUNTS)
         }
+
         RetrievalOutcome.FAILED -> {
             refuseIf(event.failureClass.isNullOrBlank(), FetchRule.FAILED_WITHOUT_FAILURE_CLASS)
         }
+
         RetrievalOutcome.MISSING_MODEL -> {
             refuseIf(hasClass, FetchRule.MISSING_MODEL_WITH_FAILURE_CLASS)
             refuseIf(hasCounts, FetchRule.MISSING_MODEL_WITH_COUNTS)
@@ -173,13 +176,16 @@ fun computeSourceStatus(
                 lastSuccessAt = event.finishedAt
                 suspectSince = null
             }
+
             RetrievalOutcome.EMPTY_SUCCESS ->
                 if (hadRecords) {
                     suspectSince = suspectSince ?: event.finishedAt
                 } else {
                     lastSuccessAt = event.finishedAt
                 }
+
             RetrievalOutcome.FAILED -> Unit
+
             RetrievalOutcome.MISSING_MODEL -> missingAt = event.finishedAt
         }
         if (event.outcome != RetrievalOutcome.MISSING_MODEL) {
@@ -193,8 +199,10 @@ fun computeSourceStatus(
     val modelMissingSince = missingAt?.takeIf { attemptAt == null || it >= attemptAt }
     val freshness = when {
         lastSuccessAt == null -> Freshness.NEVER_SUCCEEDED
+
         Duration.between(parseTime(lastSuccessAt), nowInstant) >
             Duration.ofSeconds(staleAfterSeconds) -> Freshness.STALE
+
         else -> Freshness.FRESH
     }
     return SourceStatus(

@@ -14,16 +14,10 @@ package org.civicwindow.data.localstorage
 // module's.
 
 /** A jurisdiction the user selected or a record belongs to. `kind` is a proposal (SDD line 812). */
-data class Jurisdiction(
-    val name: String,
-    val kind: String? = null
-)
+data class Jurisdiction(val name: String, val kind: String? = null)
 
 /** An interest the user entered, stored only on the device (SDD line 823). */
-data class Interest(
-    val kind: String,
-    val text: String
-)
+data class Interest(val kind: String, val text: String)
 
 /**
  * One civic record as stored: an artifact row plus, when any item field is present, one agenda

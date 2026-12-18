@@ -17,11 +17,8 @@ enum class TransportFailure {
 /** What one request gave. */
 sealed interface TransportResult {
     /** A reply. [location] is the redirect target the source sent, if it sent one. */
-    class Reply(
-        val status: Int,
-        val body: ByteArray = ByteArray(0),
-        val location: String? = null
-    ) : TransportResult
+    class Reply(val status: Int, val body: ByteArray = ByteArray(0), val location: String? = null) :
+        TransportResult
 
     /** No complete reply. */
     class Failed(val failure: TransportFailure) : TransportResult

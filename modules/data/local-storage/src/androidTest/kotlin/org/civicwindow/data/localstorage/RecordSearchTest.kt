@@ -63,10 +63,12 @@ class RecordSearchTest {
         database.openHelper.writableDatabase.execSQL(statement)
     }
 
-    private fun embeddingCount(): Long =
-        database.openHelper.writableDatabase
-            .query("SELECT COUNT(*) FROM record_embedding")
-            .use { it.moveToFirst(); it.getLong(0) }
+    private fun embeddingCount(): Long = database.openHelper.writableDatabase
+        .query("SELECT COUNT(*) FROM record_embedding")
+        .use {
+            it.moveToFirst()
+            it.getLong(0)
+        }
 
     private fun checkIndex() {
         sql("INSERT INTO agenda_item_fts(agenda_item_fts) VALUES('integrity-check')")
@@ -305,8 +307,7 @@ class RecordSearchTest {
             )
         }
 
-        override suspend fun dimensionOfPair(modelSha256: String, companionsSha256: String): Int =
-            2
+        override suspend fun dimensionOfPair(modelSha256: String, companionsSha256: String): Int = 2
 
         override suspend fun countSearchableItems(agendaItemId: Long): Int = 1
 

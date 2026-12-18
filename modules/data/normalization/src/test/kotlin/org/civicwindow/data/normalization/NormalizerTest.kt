@@ -24,7 +24,9 @@ import org.junit.Test
 // step against an in-memory stand-in. The stand-in copies the insert-if-absent rule, so these tests
 // say nothing about the Room query or transaction. Every record is made up.
 
-private class FakeStorage : LocalStorage, RetrievalLog {
+private class FakeStorage :
+    LocalStorage,
+    RetrievalLog {
     val events = mutableListOf<FetchEvent>()
     val records = mutableListOf<StoredRecord>()
     var failOnSourceId: String? = null

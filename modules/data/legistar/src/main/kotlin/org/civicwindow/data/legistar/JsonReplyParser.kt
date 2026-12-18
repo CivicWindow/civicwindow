@@ -19,9 +19,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * It is a [JsonPrimitive] and not a Long, so that a quoted number can be told from a number.
  */
 @Serializable
-private data class MatterReply(
-    @SerialName("MatterId") val matterId: JsonPrimitive
-)
+private data class MatterReply(@SerialName("MatterId") val matterId: JsonPrimitive)
 
 /**
  * Parses a reply with kotlinx.serialization.
@@ -49,17 +47,16 @@ class JsonReplyParser : LegistarReplyParser {
         }
     }
 
-    private fun decodeUtf8(body: ByteArray): String? =
-        try {
-            Charsets.UTF_8
-                .newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(body))
-                .toString()
-        } catch (_: CharacterCodingException) {
-            null
-        }
+    private fun decodeUtf8(body: ByteArray): String? = try {
+        Charsets.UTF_8
+            .newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(body))
+            .toString()
+    } catch (_: CharacterCodingException) {
+        null
+    }
 
     /** True when arrays and objects are nested deeper than [MAX_DEPTH]. */
     private fun isTooDeep(text: String): Boolean {
@@ -79,31 +76,32 @@ class JsonReplyParser : LegistarReplyParser {
         return false
     }
 
-    private fun readTree(text: String): JsonElement? =
-        try {
-            json.parseToJsonElement(text)
-        } catch (_: SerializationException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+    private fun readTree(text: String): JsonElement? = try {
+        json.parseToJsonElement(text)
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     /**
      * True when every unquoted value is true, false, null or a JSON number.
      *
      * The tree reader may accept other unquoted words (unverified), so this does not rely on it.
      */
-    private fun hasOnlyJsonLiterals(element: JsonElement): Boolean =
-        when (element) {
-            is JsonArray -> element.all(::hasOnlyJsonLiterals)
-            is JsonObject -> element.values.all(::hasOnlyJsonLiterals)
-            JsonNull -> true
-            is JsonPrimitive ->
-                element.isString ||
-                    element.content == "true" ||
-                    element.content == "false" ||
-                    NUMBER.matches(element.content)
-        }
+    private fun hasOnlyJsonLiterals(element: JsonElement): Boolean = when (element) {
+        is JsonArray -> element.all(::hasOnlyJsonLiterals)
+
+        is JsonObject -> element.values.all(::hasOnlyJsonLiterals)
+
+        JsonNull -> true
+
+        is JsonPrimitive ->
+            element.isString ||
+                element.content == "true" ||
+                element.content == "false" ||
+                NUMBER.matches(element.content)
+    }
 
     private fun itemOf(element: JsonElement): ParsedItem {
         if (element !is JsonObject) return ParsedItem.NotAnObject
@@ -115,17 +113,16 @@ class JsonReplyParser : LegistarReplyParser {
         return if (value == null) ParsedItem.OtherMatterId else ParsedItem.WholeMatterId(value)
     }
 
-    private fun decode(element: JsonObject): MatterReply? =
-        try {
-            json.decodeFromJsonElement(MatterReply.serializer(), element)
-        } catch (_: SerializationException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+    private fun decode(element: JsonObject): MatterReply? = try {
+        json.decodeFromJsonElement(MatterReply.serializer(), element)
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     private companion object {
-        const val BYTE_ORDER_MARK = "﻿"
+        const val BYTE_ORDER_MARK = "\uFEFF"
         const val MAX_DEPTH = 64
         val WHOLE_NUMBER = Regex("-?(0|[1-9][0-9]*)")
         val NUMBER = Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")

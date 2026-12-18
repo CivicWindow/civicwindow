@@ -19,17 +19,14 @@ class RecordFilterTest {
     private lateinit var database: LocalDatabase
     private lateinit var storage: LocalStorage
 
-    private fun record(
-        municipality: String,
-        sourceId: String,
-        title: String? = null
-    ) = StoredRecord(
-        municipality = municipality,
-        sourceId = sourceId,
-        sourceLink = "https://example.invalid/api/matters/$sourceId",
-        retrievedAt = "2026-12-01T10:00:00Z",
-        title = title
-    )
+    private fun record(municipality: String, sourceId: String, title: String? = null) =
+        StoredRecord(
+            municipality = municipality,
+            sourceId = sourceId,
+            sourceLink = "https://example.invalid/api/matters/$sourceId",
+            retrievedAt = "2026-12-01T10:00:00Z",
+            title = title
+        )
 
     @Before
     fun createDatabase() {

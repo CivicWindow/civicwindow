@@ -51,11 +51,7 @@ private val FIELD_RULES = listOf(
 )
 
 /** One refused record: its position, its source ID when that is itself valid, and the reason. */
-data class Rejection(
-    val position: Int,
-    val sourceId: String?,
-    val reason: String
-)
+data class Rejection(val position: Int, val sourceId: String?, val reason: String)
 
 /** What a connector result turns into, before anything is written. */
 data class NormalizationPlan(
@@ -70,10 +66,8 @@ sealed interface NormalizationResult {
     val eventId: Long
 
     /** The planned event and records were written. */
-    data class Stored(
-        override val plan: NormalizationPlan,
-        override val eventId: Long
-    ) : NormalizationResult
+    data class Stored(override val plan: NormalizationPlan, override val eventId: Long) :
+        NormalizationResult
 
     /**
      * The joint write failed and no record was kept. `eventId` is the separate FAILED event of
@@ -192,10 +186,7 @@ fun planNormalization(result: ConnectorResult): NormalizationPlan {
     )
 }
 
-class Normalizer(
-    private val storage: LocalStorage,
-    private val log: RetrievalLog
-) {
+class Normalizer(private val storage: LocalStorage, private val log: RetrievalLog) {
     /**
      * Writes the plan in one transaction. A refused event or record (FetchRefusedException) reaches
      * the caller unchanged. Any other failure of the write records a separate FAILED event of class
