@@ -24,7 +24,7 @@ A job's id and its `name:` are the same string, and each name appears once in th
 | Job | File | Required | What it proves |
 |---|---|---|---|
 | `android-build` | [`android.yml`](android.yml) | yes | the debug build and the device-test build compile |
-| `android-unit-tests` | [`android.yml`](android.yml) | yes | the unit tests pass, including the `build-logic` test, and the coverage report is made |
+| `android-unit-tests` | [`android.yml`](android.yml) | yes | the unit tests pass, including the `contracts` tests and the `build-logic` test, and the coverage report is made |
 | `android-static-analysis` | [`android.yml`](android.yml) | yes | ktlint and Android Lint pass |
 | `python-checks` | [`python.yml`](python.yml) | yes | the lock file is current; Ruff and pytest pass |
 | `commit-messages` | [`repo-checks.yml`](repo-checks.yml) | yes | only the closing-keyword rule: a commit message carries no closing keyword followed by an issue number ([branching policy](../../governance/BRANCHING_POLICY.md), rule 4; [CONTRIBUTING](../../CONTRIBUTING.md)) |
@@ -77,7 +77,7 @@ Windows 10 and 11 with PowerShell 7 ([ADR-0002](../../docs/adr/0002-build-toolch
 | Job | Command |
 |---|---|
 | `android-build` | `./gradlew assembleDebug assembleDebugAndroidTest` |
-| `android-unit-tests` | `./gradlew testDebugUnitTest :build-logic:test createDebugUnitTestCoverageReport` |
+| `android-unit-tests` | `./gradlew testDebugUnitTest :contracts:test :build-logic:test createDebugUnitTestCoverageReport` |
 | `android-static-analysis` | `./gradlew ktlintCheck lintDebug` |
 | `python-checks` | from the `ml` folder: `uv sync --locked`, then `uv run ruff check . ../scripts`, `uv run ruff format --check . ../scripts`, `uv run pytest --cov --cov-branch --cov-report=term-missing` and `uv run pytest ../scripts/validation/tests` |
 | `commit-messages`, `commit-format` | [`scripts/validation/check_commit_messages.py`](../../scripts/validation/check_commit_messages.py), run as `python scripts/validation/check_commit_messages.py --rule closing-keyword <base> <head>` or `python scripts/validation/check_commit_messages.py --rule format <base> <head>`: the rule is `--rule closing-keyword` or `--rule format`, then the commit before the range (`<base>`) and the last commit of the range (`<head>`); the exit code is 0 when every commit passes, 1 when a commit fails, and 2 when the range cannot be read |
