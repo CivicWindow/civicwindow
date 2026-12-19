@@ -1,13 +1,13 @@
 # Enforcement: ml/training/tests/test_training_env.py tests this file and Ruff
 # checks it, both in the python-checks job of CI; review is the check until then.
-"""Synthetic labelled set for the L116a training environment (T-024, W3-15).
+"""Synthetic labelled set for the training environment.
 
 Every text is built from the fixed word lists in this module, so no real record is
 read or quoted. The module reads no file. ``generate`` returns rows in memory, and
 ``write_jsonl`` writes only to the path its caller passes; there is no default path.
 The same seed and size give byte-identical output.
 
-Run (exec_1's WSL form, with --out outside the clone)::
+Run (in WSL, with --out outside the clone)::
 
     python training/synthetic.py --seed 1116 --size 90 --out <path outside the clone>
 """
@@ -20,8 +20,8 @@ import json
 import random
 from pathlib import Path
 
-# The nine topic ids of the taxonomy draft v0 (W3-01, ml/taxonomy/civic-topics-v0.md,
-# change C-001). The ids are fixed; a taxonomy change is a new version of this list.
+# The nine topic ids of the taxonomy draft v0 (ml/taxonomy/civic-topics-v0.md, the
+# first topic set). The ids are fixed; a taxonomy change is a new version of this list.
 LABEL_IDS: tuple[str, ...] = (
     "housing",
     "zoning",

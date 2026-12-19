@@ -1,4 +1,4 @@
-"""Validate the Open States API and bulk data for one state (ticket L325).
+"""Validate the Open States API and bulk data for one state (tickets L325, L365).
 
 This is a validation script, not the runtime connector. One run checks a bulk
 file the owner downloaded, retrieves 50 bills of one session through the API
@@ -9,14 +9,23 @@ It reads one environment variable, the owner's own API key, and sends it only
 in a request header to one host. The key is never printed, logged or written.
 It reads no key file and no settings file.
 
+Each state has one row in STATES. A row whose pinned bulk file or column
+mapping is still empty is refused before the key is read.
+
 Nothing happens on import. A live run makes network requests and is started by
 the owner::
 
     python -I -B connectors/validate_openstates.py
-        --bulk-file <file> --out-dir <folder>
+        --state <state> --bulk-file <file> --out-dir <folder>
 
 Both paths must be outside the repository. The bulk file is third-party data:
 it is read in memory, never unpacked to disk, and nothing in it is run.
+Without --state the state is Wisconsin.
+
+The comparison of two runs reads no variable and makes no request::
+
+    python -I -B connectors/validate_openstates.py
+        --compare <stamp> <stamp> --run-root docs/data/L365_run/<state>
 """
 
 import argparse
@@ -138,6 +147,72 @@ COMPARED_FIELDS = (
 MAPPING = build_mapping(
     MEMBER_SIZES, MEMBER_SUFFIX, IDENTIFIER_COLUMN, SESSION_COLUMN, COMPARED_FIELDS
 )
+
+
+@dataclass(frozen=True)
+class StateRow:
+    """One state's session, run folder, pinned bulk file and column mapping.
+
+    The name is the jurisdiction asked for and the prefix removed from session
+    names. The folder is below docs/data. The parts after it stay empty until
+    that state's own bulk file and zip listing are read.
+    """
+
+    name: str
+    session_name: str
+    folder: str
+    bulk_size: int = 0
+    bulk_sha256: str = ""
+    member_sizes: tuple = ()
+    member_suffix: str = ""
+    identifier_column: str = ""
+    session_column: str = ""
+    compared_fields: tuple = ()
+
+    def pin(self):
+        """Return the pinned bulk file, or None while a part is empty."""
+        if not (self.bulk_size and self.bulk_sha256):
+            return None
+        return BulkPin(self.bulk_size, self.bulk_sha256)
+
+    def mapping(self):
+        """Return the mapping table, or None while a part is empty."""
+        return build_mapping(
+            self.member_sizes,
+            self.member_suffix,
+            self.identifier_column,
+            self.session_column,
+            self.compared_fields,
+        )
+
+
+WISCONSIN = StateRow(
+    JURISDICTION_NAME,
+    SESSION_NAME,
+    "L325_run",
+    BULK_PIN.size,
+    BULK_PIN.sha256,
+    MEMBER_SIZES,
+    MEMBER_SUFFIX,
+    IDENTIFIER_COLUMN,
+    SESSION_COLUMN,
+    COMPARED_FIELDS,
+)
+# The sessions of the five further states are chosen from the owner's saved
+# session listing (docs/data/OPENSTATES_SOURCE_NOTES.md). Their pins, member
+# sizes and columns are not assumed to be Wisconsin's.
+STATES = {
+    "wisconsin": WISCONSIN,
+    "washington": StateRow(
+        "Washington", "2023-2024 Regular Session", "L365_run/washington"
+    ),
+    "georgia": StateRow("Georgia", "2023-2024 Regular Session", "L365_run/georgia"),
+    "north_carolina": StateRow(
+        "North Carolina", "2023-2024 Session", "L365_run/north_carolina"
+    ),
+    "texas": StateRow("Texas", "88th Legislature (2023)", "L365_run/texas"),
+    "florida": StateRow("Florida", "2023 Regular Session", "L365_run/florida"),
+}
 
 
 class StepError(Exception):
@@ -466,11 +541,11 @@ def select_identifiers(identifiers):
     return [ordered[i * count // BILL_COUNT] for i in range(BILL_COUNT)]
 
 
-def batch_url(session, identifiers):
+def batch_url(session, identifiers, jurisdiction=JURISDICTION_NAME):
     """Form the address of one batch: one identifier pair per selected bill."""
     query = urllib.parse.urlencode(
         {
-            "jurisdiction": JURISDICTION_NAME,
+            "jurisdiction": jurisdiction,
             "session": session,
             "identifier": list(identifiers),
             "per_page": str(BATCH_SIZE),
@@ -481,9 +556,9 @@ def batch_url(session, identifiers):
     return f"{API_ROOT}/bills?{query}"
 
 
-def session_matches(name):
+def session_matches(name, state=WISCONSIN):
     """Tell whether a session name is the wanted one, with or without the state."""
-    return name.removeprefix(f"{JURISDICTION_NAME} ") == SESSION_NAME
+    return name.removeprefix(f"{state.name} ") == state.session_name
 
 
 def text_of(value):
@@ -560,10 +635,11 @@ def compare_sample(bills, rows, mapping):
 class Run:
     """One retrieval pass and the files it writes."""
 
-    def __init__(self, bulk_file, out_dir, clone_root, stamp, clock):
+    def __init__(self, bulk_file, out_dir, clone_root, stamp, clock, state=WISCONSIN):
         """Set the folders of this run and an empty report."""
         self.bulk_file = bulk_file
-        self.run_dir = clone_root / "docs" / "data" / "L325_run" / stamp
+        self.state = state
+        self.run_dir = clone_root / "docs" / "data" / state.folder / stamp
         self.held_dir = out_dir / stamp
         self.clock = clock
         self.output = Output()
@@ -575,8 +651,8 @@ class Run:
             "started_at": iso_time(clock()),
             "ended_at": None,
             "outcome": "failure",
-            "jurisdiction": JURISDICTION_NAME,
-            "session_name": SESSION_NAME,
+            "jurisdiction": state.name,
+            "session_name": state.session_name,
             "session_identifier": None,
             "selection": "bulk_identifiers",
             "batch_size": BATCH_SIZE,
@@ -618,10 +694,12 @@ class Run:
         self.report["steps"][name] = "success"
         return value
 
-    def check_mapping(self, mapping):
-        """Stop while the mapping table is empty."""
+    def check_mapping(self, mapping, pin):
+        """Stop while the mapping table or the pinned bulk file is empty."""
         if mapping is None or not mapping.fields:
             raise StepError("mapping_not_fixed")
+        if pin is None or not (pin.size and pin.sha256):
+            raise StepError("pin_not_fixed")
 
     def check_bulk(self, mapping, pin):
         """Read the bulk rows, and record the file's size and sha256 only."""
@@ -649,7 +727,7 @@ class Run:
             response = self.fetcher.fetch(jurisdictions_url(page))
             self.keep(f"jurisdictions_{page}", response)
             results, max_page, _ = parse_page(response.body)
-            found = [r for r in results if r.get("name") == JURISDICTION_NAME]
+            found = [r for r in results if r.get("name") == self.state.name]
             names += [r.get("name") for r in results]
             if found or page >= max_page:
                 break
@@ -665,7 +743,7 @@ class Run:
             for item in sessions
         ):
             raise StepError("bad_data", 200)
-        matches = [item for item in sessions if session_matches(item["name"])]
+        matches = [s for s in sessions if session_matches(s["name"], self.state)]
         if len(matches) != 1:
             self.report["lookup_miss"] = {
                 "sessions": [
@@ -678,7 +756,7 @@ class Run:
         identifier = match["identifier"]
         self.report["session_identifier"] = identifier
         if bulk_session not in (identifier, match["name"]) and not session_matches(
-            bulk_session
+            bulk_session, self.state
         ):
             raise StepError("bulk_session_differs")
         return identifier
@@ -695,7 +773,8 @@ class Run:
         seen_identifiers = set()
         for batch in range(BATCHES):
             requested = selected[batch * BATCH_SIZE : (batch + 1) * BATCH_SIZE]
-            response = self.fetcher.fetch(batch_url(session, requested))
+            url = batch_url(session, requested, self.state.name)
+            response = self.fetcher.fetch(url)
             self.keep(f"bills_{batch + 1}", response)
             results, max_page, total_items = parse_page(response.body)
             for bill in results:
@@ -750,7 +829,7 @@ class Run:
 
     def execute(self, mapping, pin, environ, transport, sleep):
         """Do the steps in order. The key is read only after the checks."""
-        self.step("mapping", self.check_mapping, mapping)
+        self.step("mapping", self.check_mapping, mapping, pin)
         rows, bulk_session = self.step("bulk_file", self.check_bulk, mapping, pin)
         selected = self.step("selection", self.select, rows)
         key = self.step("key", read_key, environ)
@@ -781,7 +860,18 @@ class Run:
             self.output.write_json(self.run_dir / "run_report.json", self.report)
 
 
-def run(bulk_file, out_dir, clone_root, mapping, pin, environ, transport, sleep, clock):
+def run(
+    bulk_file,
+    out_dir,
+    clone_root,
+    mapping,
+    pin,
+    environ,
+    transport,
+    sleep,
+    clock,
+    state=WISCONSIN,
+):
     """Do one retrieval pass and return its exit code: 0 only if all passed."""
     if is_inside(bulk_file, clone_root):
         print("FAILED step=arguments class=bulk_file_inside_clone", file=sys.stderr)
@@ -790,7 +880,7 @@ def run(bulk_file, out_dir, clone_root, mapping, pin, environ, transport, sleep,
         print("FAILED step=arguments class=out_dir_inside_clone", file=sys.stderr)
         return 1
     stamp = clock().strftime("%Y%m%dT%H%M%SZ")
-    current = Run(bulk_file, out_dir, clone_root, stamp, clock)
+    current = Run(bulk_file, out_dir, clone_root, stamp, clock, state)
     if current.run_dir.exists() or current.held_dir.exists():
         print("FAILED step=arguments class=stamp_folder_exists", file=sys.stderr)
         return 1
@@ -816,18 +906,23 @@ def run(bulk_file, out_dir, clone_root, mapping, pin, environ, transport, sleep,
     return 0 if current.report["outcome"] == "success" else 1
 
 
-def compare_runs(clone_root, first, second):
+def compare_runs(clone_root, first, second, run_root=None):
     """Record whether two runs hold the same identifiers.
 
     This reads two committed files of each run. It reads no variable and makes
     no request. Return 0 only if both runs succeeded and the identifiers are
-    the same.
+    the same. The run root is the folder that holds both runs; it must be
+    below the clone's docs/data, and without one it is Wisconsin's.
     """
     for stamp in (first, second):
         if not STAMP_PATTERN.fullmatch(stamp):
             print("FAILED step=compare class=bad_stamp", file=sys.stderr)
             return 1
-    folder = clone_root / "docs" / "data" / "L325_run"
+    data = clone_root / "docs" / "data"
+    folder = data / WISCONSIN.folder if run_root is None else clone_root / run_root
+    if not is_inside(folder, data):
+        print("FAILED step=compare class=bad_run_root", file=sys.stderr)
+        return 1
     target = folder / f"compare_{first}_{second}.json"
     if first == second or target.exists():
         print("FAILED step=compare class=compare_refused", file=sys.stderr)
@@ -864,23 +959,39 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Validate the Open States source for one state."
     )
-    parser.add_argument("--bulk-file", required=True, type=Path)
-    parser.add_argument("--out-dir", required=True, type=Path)
+    parser.add_argument(
+        "--state", choices=list(STATES), help="with a run; without it, wisconsin"
+    )
+    parser.add_argument("--bulk-file", type=Path)
+    parser.add_argument("--out-dir", type=Path)
     parser.add_argument("--compare", nargs=2, metavar=("STAMP_A", "STAMP_B"))
+    parser.add_argument(
+        "--run-root",
+        type=Path,
+        help="with --compare: the folder of the two runs, below docs/data",
+    )
     arguments = parser.parse_args(argv)
     clone_root = Path(__file__).resolve().parent.parent
     if arguments.compare:
-        return compare_runs(clone_root, *arguments.compare)
+        if arguments.state:
+            parser.error("--state is for a run; a comparison takes --run-root")
+        return compare_runs(clone_root, *arguments.compare, arguments.run_root)
+    if arguments.run_root:
+        parser.error("--run-root is used with --compare only")
+    if arguments.bulk_file is None or arguments.out_dir is None:
+        parser.error("a run needs --bulk-file and --out-dir")
+    row = STATES[arguments.state or "wisconsin"]
     return run(
         arguments.bulk_file,
         arguments.out_dir,
         clone_root,
-        MAPPING,
-        BULK_PIN,
+        row.mapping(),
+        row.pin(),
         os.environ,
         urllib_transport,
         time.sleep,
         utc_now,
+        row,
     )
 
 

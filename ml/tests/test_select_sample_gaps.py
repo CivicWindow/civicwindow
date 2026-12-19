@@ -1,4 +1,4 @@
-"""Gap tests of L115b for select_sample.py, on synthetic data only.
+"""Gap tests for select_sample.py, on synthetic data only.
 
 The first tests pin the module note: every sort and tie uses Python code-point order.
 The next check that a manifest not in UTF-8 exits 1. The last check that a manifest

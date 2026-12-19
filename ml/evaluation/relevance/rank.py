@@ -3,15 +3,15 @@
     python -m ml.evaluation.relevance.rank --judgments PRIMARY --second SECOND
         [--review FILE] --seed 1 --out report.json [--allow-truncated]
 
-The baseline is the unadapted embedding model, loaded by L110's own ``load_gemma``, from
-L110's local source folder. Nothing is downloaded. This module needs ``ml/conversion``
-(L110) to be merged: ``load_baseline`` imports ``ml.conversion.convert_models``, so the
+The baseline is the unadapted embedding model, loaded by ``ml/conversion``'s own
+``load_gemma`` from its local source folder. Nothing is downloaded. This module
+needs it merged: ``load_baseline`` imports ``ml.conversion.convert_models``, so the
 command cannot run, and the part of the tests that loads a model cannot be written
 against a real model, until that merge. The judgment checks and the metrics do not
 need it.
 
-The second judge (on the baseline, the model named in the PM ruling
-PM_RULINGS_AI_L118_judges.md) is required wherever the G-T4 route runs. It flags
+The second judge is required in every run: without that judge's file the command stops
+before it loads the model, and it writes no report. The second judge only flags
 disagreements and is never a label source; its agreement with the primary judge is
 always in the report. The judge is a value in each file's ``judge_id``, not a name in
 this code. The embedding model's default prompt is put on both the interest and the
@@ -19,8 +19,8 @@ record, so the command measures each text with that prompt on it and refuses a r
 where any text is longer than the model's limit, unless ``--allow-truncated`` is given;
 the over-length texts are then listed in the report.
 
-The shares and the pairing plan are run parameters, PROPOSED until the PM sets them
-(T-022 R-3). They are command options, printed and written into the report, and no
+The shares and the pairing plan are run parameters, PROPOSED until their final values
+are set. They are command options, printed and written into the report, and no
 pass or fail rides on them.
 """
 
@@ -38,7 +38,7 @@ Embed = Callable[[str], Sequence[float]]
 # What identifies the length limit: tokens of a text with the default prompt on it, the
 # tokens of the prompt alone, and the model's limit.
 Fit = tuple[Callable[[str], int], int, int]
-# T-022 R-3's proposals: option name, type and default. The PM sets the final values.
+# The proposed values: option name, type and default. The final values are not set.
 PROPOSED = (
     ("overlap_share", float, 0.2),
     ("review_share", float, 0.2),
@@ -95,7 +95,7 @@ def run(
 ) -> dict:
     """Embed each text once, score every pair and compute the figures."""
     if not second:
-        raise ValueError("the second judge's file is required (G-T4)")
+        raise ValueError("the second judge's file is required")
     errors = judgments.overlap_errors(primary, review)
     errors += judgments.second_errors(primary, second)
     if errors:
@@ -112,7 +112,7 @@ def run(
     for pair in primary:
         query, record = vector(pair["interest_text"]), vector(pair["record_text"])
         scores[pair["pair_id"]] = ranking.cosine(query, record)
-    # The label path reads the primary file and the owner's review only (J-2).
+    # The label path reads the primary file and the owner's review only.
     labels = ranking.final_labels(primary, review)
     report = ranking.evaluate(primary, labels, scores, seed)
     report["seed"] = seed

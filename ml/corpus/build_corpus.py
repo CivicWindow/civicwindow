@@ -1,4 +1,4 @@
-"""Sample corpus from a local records copy, with no live pull (L112b).
+"""Sample corpus from a local records copy, with no live pull.
 
 Command:
   build --copy DIR --sums SHA256SUMS --out DIR
@@ -7,18 +7,27 @@ The command checks every file named in the sums file first. On a mismatch it
 exits 3 and writes nothing. It reads <client>/matters.jsonl for each client and
 keeps the nine matter fields of ml/sources/legistar.py (MATTER_FIELDS, :62-72 at
 commit 760093c7). The title is MatterName, or MatterTitle when MatterName is
-null; a record with neither is kept and counted as null-title. Records are
+missing or blank, with each run of whitespace (TITLE_SPACE_CODES) made one space and
+none left at either end. The nine fields stay as the source has them. A record
+with neither is kept and counted as null-title. Records are
 ordered by client, then MatterId. Before any write, a privacy scan refuses a
 key-like value.
 
 Outputs:
   corpus.jsonl         the records, with text; it stays local, never staged
   corpus_manifest.csv  id, client, title_sha256; no text
-  corpus_counts.json   counts per client, the null-title count and the total
+  corpus_counts.json   counts per client, the null-title count, the count of
+                       titles that the cleaning changed, and the total
   corpus_header.json   the input hashes, this file's sha256, the id-list hash
 
-Exit codes: 0 done; 2 a refused input (records, privacy scan, out folder);
-3 a file that does not match the sums file.
+The four are written through ml/labelling/_atomic_write.py: all or none. A
+failed write leaves none of them behind, and the out folder goes too if this
+run made it.
+
+Exit codes: 0 done; 1 the out folder's file system cannot make hard links, and
+nothing is left behind; 2 a refused input (records, privacy scan, out folder) or
+a failed read or write; 3 a sums file or a listed file that cannot be read, or a
+file that does not match the sums file.
 """
 
 from __future__ import annotations
@@ -26,6 +35,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import importlib.util
 import io
 import json
 import re
@@ -60,6 +70,27 @@ SUMS_LINE = re.compile(r"^([0-9a-fA-F]{64}) [ *](.+)$")
 # governance/SECURITY_POLICY.md :5: keep tokens and keys out of generated files.
 KEY_SHAPE = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{40,}(?![A-Za-z0-9_-])")
 TOKEN_PARAM = re.compile(r"token=[^\s<'\"{]")
+# Half of a character pair: a JSON escape such as \ud800 with no partner. UTF-8
+# cannot hold it, so a title with one cannot be hashed.
+HALF_PAIR = re.compile(r"[\ud800-\udfff]")
+# The 29 characters that count as whitespace in a title. The app's titles are to be
+# cleaned with the same list. It is written out because Python's and Kotlin's own
+# whitespace tests differ, so don't replace it with \s, split() or strip().
+TITLE_SPACE_CODES = (
+    *range(0x0009, 0x000E),
+    *range(0x001C, 0x0020),
+    0x0020,
+    0x0085,
+    0x00A0,
+    0x1680,
+    *range(0x2000, 0x200B),
+    0x2028,
+    0x2029,
+    0x202F,
+    0x205F,
+    0x3000,
+)
+TITLE_SPACES = re.compile("[" + "".join(map(chr, TITLE_SPACE_CODES)) + "]+")
 
 
 class CorpusError(Exception):
@@ -72,6 +103,28 @@ class SumsError(CorpusError):
     """A file does not match the sums file, or is not listed in it."""
 
     exit_code = 3
+
+
+class NoHardLinkError(CorpusError):
+    """The out folder's file system cannot make hard links; nothing was written."""
+
+    exit_code = 1
+
+
+def _load_atomic_write():
+    """Load ml/labelling/_atomic_write.py once, from its path, under one name."""
+    name = "ml.labelling._atomic_write"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parents[1] / "labelling" / "_atomic_write.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+atomic_write = _load_atomic_write()
 
 
 # ----------------------------------------------------------------- helpers
@@ -96,17 +149,24 @@ def dumps(obj):
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
-def is_null(value):
-    """Return True for a value that holds no text."""
-    return not isinstance(value, str) or not value.strip()
+def clean_title(text):
+    """Return `text` with each TITLE_SPACES run as one space, and none at the ends."""
+    return TITLE_SPACES.sub(" ", text).strip(" ")
+
+
+def source_title(row):
+    """Return the first title field that is not blank, as the source has it, or None."""
+    for key in ("MatterName", "MatterTitle"):
+        value = row.get(key)
+        if isinstance(value, str) and clean_title(value):
+            return value
+    return None
 
 
 def title_of(row):
-    """Return MatterName, or MatterTitle when MatterName is null, or None."""
-    for key in ("MatterName", "MatterTitle"):
-        if not is_null(row.get(key)):
-            return row[key]
-    return None
+    """Return the cleaned MatterName, or MatterTitle when that is blank, or None."""
+    text = source_title(row)
+    return None if text is None else clean_title(text)
 
 
 # -------------------------------------------------------------------- copy
@@ -118,6 +178,8 @@ def read_sums(sums):
         text = Path(sums).read_text(encoding="utf-8")
     except OSError as err:
         raise SumsError(f"cannot read the sums file: {type(err).__name__}") from None
+    except UnicodeDecodeError:
+        raise SumsError("the sums file is not UTF-8") from None
     listed = {}
     for number, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
@@ -136,17 +198,29 @@ def read_sums(sums):
     return listed
 
 
+def matters_files(copy):
+    """Return the sorted */matters.jsonl files of the copy."""
+    try:
+        return sorted(Path(copy).glob(f"*/{MATTERS_FILE}"))
+    except OSError as err:
+        raise CorpusError(f"cannot list the copy: {type(err).__name__}") from None
+
+
 def verify_copy(copy, sums):
     """Check every listed file, and that every matters file is listed."""
     copy = Path(copy)
     listed = read_sums(sums)
     for rel, digest in sorted(listed.items()):
         path = copy / rel
-        if not path.is_file():
+        try:
+            found = sha256_file(path) if path.is_file() else None
+        except OSError as err:
+            raise SumsError(f"{rel}: cannot read ({type(err).__name__})") from None
+        if found is None:
             raise SumsError(f"{rel}: listed in the sums file but missing")
-        if sha256_file(path) != digest:
+        if found != digest:
             raise SumsError(f"{rel}: sha256 does not match the sums file")
-    for path in sorted(copy.glob(f"*/{MATTERS_FILE}")):
+    for path in matters_files(copy):
         rel = path.relative_to(copy).as_posix()
         if rel not in listed:
             raise SumsError(f"{rel}: not listed in the sums file")
@@ -159,6 +233,8 @@ def read_rows(path, where):
         text = Path(path).read_text(encoding="utf-8")
     except OSError as err:
         raise CorpusError(f"cannot read {where}: {type(err).__name__}") from None
+    except UnicodeDecodeError:
+        raise CorpusError(f"{where} is not UTF-8") from None
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
             continue
@@ -174,10 +250,11 @@ def read_rows(path, where):
 def read_records(copy):
     """Return the corpus records, ordered by client, then MatterId.
 
-    A record's id is "<client>-<MatterId>". A missing or non-integer MatterId
-    and a duplicate id are refused; the message names the line or the id only.
+    A record's id is "<client>-<MatterId>". A missing or non-integer MatterId, a
+    title with half of a character pair and a duplicate id are refused; the message
+    names the line or the id only.
     """
-    files = sorted(Path(copy).glob(f"*/{MATTERS_FILE}"))
+    files = matters_files(copy)
     if not files:
         raise CorpusError(f"the copy holds no */{MATTERS_FILE}")
     records = []
@@ -193,11 +270,16 @@ def read_records(copy):
             if matter_id in rows:
                 raise CorpusError(f"{where}: duplicate id {record_id}")
             kept = {key: row.get(key) for key in MATTER_FIELDS}
+            title = title_of(kept)
+            if title is not None and HALF_PAIR.search(title):
+                raise CorpusError(
+                    f"{where} line {number}: the title holds half of a character pair"
+                )
             rows[matter_id] = {
                 **kept,
                 "id": record_id,
                 "client": client,
-                "title": title_of(kept),
+                "title": title,
             }
         records += [rows[key] for key in sorted(rows)]
     return records
@@ -231,23 +313,32 @@ def render_outputs(copy, sums, records):
     writer.writerow(["id", "client", "title_sha256"])
     per_client = {}
     null_titles = 0
+    titles_changed = 0
     for record in records:
         title = record["title"]
         null_titles += title is None
+        titles_changed += title != source_title(record)
         per_client[record["client"]] = per_client.get(record["client"], 0) + 1
         digest = "" if title is None else sha256_text(title)
         writer.writerow([record["id"], record["client"], digest])
     counts = {
         "per_client": per_client,
         "null_title": null_titles,
+        "titles_changed": titles_changed,
         "total": len(records),
     }
     report = Path(copy) / RUN_REPORT
+    try:
+        hashes = {
+            "sums_sha256": sha256_file(sums),
+            "run_report_sha256": sha256_file(report) if report.is_file() else None,
+            "code_sha256": sha256_file(__file__),
+        }
+    except OSError as err:
+        raise CorpusError(f"cannot read a file to hash: {type(err).__name__}") from None
     header = {
         "copy_folder": Path(copy).resolve().name,
-        "sums_sha256": sha256_file(sums),
-        "run_report_sha256": sha256_file(report) if report.is_file() else None,
-        "code_sha256": sha256_file(__file__),
+        **hashes,
         "corpus_ids_sha256": ids_sha256(records),
         "record_count": len(records),
     }
@@ -260,17 +351,33 @@ def render_outputs(copy, sums, records):
 
 
 def build(copy, sums, out):
-    """Build the corpus from the copy and write the four outputs to `out`."""
+    """Build the corpus from the copy and write the four outputs to `out`.
+
+    The four outputs are written through ml/labelling/_atomic_write.py: all or
+    none. A failed write leaves none of them in `out`, and removes `out` if this
+    call made it. If the cleanup cannot remove a file (a scanner may hold it
+    open), the leftover file makes the next run into that folder refused, so
+    delete it by hand first. A file system without hard links is refused with
+    NoHardLinkError, and nothing is written.
+    """
     out = Path(out)
-    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+    try:
+        in_use = out.exists() and (not out.is_dir() or any(out.iterdir()))
+    except OSError as err:
+        raise CorpusError(f"cannot read the out folder: {type(err).__name__}") from None
+    if in_use:
         raise CorpusError("the out folder must be empty or absent")
     verify_copy(copy, sums)
     records = read_records(copy)
     privacy_scan(records)
     files = render_outputs(copy, sums, records)
-    out.mkdir(parents=True, exist_ok=True)
-    for name in OUTPUT_FILES:
-        (out / name).write_bytes(files[name].encode("utf-8"))
+    data = {name: files[name].encode("utf-8") for name in OUTPUT_FILES}
+    try:
+        atomic_write.write_all(out, data)
+    except atomic_write.LinkUnsupportedError as err:
+        raise NoHardLinkError(f"cannot write the outputs: {err}") from None
+    except OSError as err:
+        raise CorpusError(f"cannot write the outputs: {type(err).__name__}") from None
     return json.loads(files["corpus_counts.json"])
 
 
@@ -280,7 +387,7 @@ def build(copy, sums, out):
 def make_parser():
     """Return the command-line parser."""
     parser = argparse.ArgumentParser(
-        prog="build_corpus", description="Sample corpus from a records copy (L112b)."
+        prog="build_corpus", description="Sample corpus from a records copy."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     build_parser = commands.add_parser("build", help="build the corpus from a copy")

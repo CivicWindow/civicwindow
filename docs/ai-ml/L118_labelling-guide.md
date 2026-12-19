@@ -52,7 +52,7 @@ Labels come only from judging, never from how a pair was found. If fewer than 30
 
 ## Files and commands
 
-One JSON object per line; one judge per file (primary, second, owner review). Fields: `pair_id`, `interest_id`, `interest_text`, `municipality`, `source_id`, `source_link`, `record_text`, `label`, `near_match_reason` (null unless `near_match`), `judge_id`, `prompt_sha256` (the sha256 of the frozen judging prompt, 64 lowercase hex digits, one value per file). Any other field, such as a score or another judge's label, is refused. A text field holding a lone surrogate (U+D800 to U+DFFF, written as a `\u` escape) is refused as `text_not_scalar`.
+One JSON object per line; one judge per file (primary, second, owner review). Fields: `pair_id`, `interest_id`, `interest_text`, `municipality`, `source_id`, `source_link`, `record_text`, `label`, `near_match_reason` (null unless `near_match`), `judge_id`, `prompt_sha256` (the sha256 of the frozen judging prompt, 64 lowercase hex digits, one value per file). Any other field, such as a score or another judge's label, is refused. A text field holding a lone surrogate (U+D800 to U+DFFF, written as a `\u` escape) is refused as `text_not_scalar`. An `interest_text` or `record_text` with a space at either end, two spaces together, or any whitespace other than single spaces is refused.
 
 ```
 python -m ml.evaluation.relevance.judgments primary.jsonl --second second.jsonl --min-pairs 150 --min-near-match 30

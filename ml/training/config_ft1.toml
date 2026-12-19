@@ -1,5 +1,5 @@
-# L116 scored first fine-tune on the synthetic set.
-# config_dryrun.toml stays as it is. No output directory here: the run takes --out,
+# Scored first fine-tune on the synthetic set.
+# No output directory here: the run takes --out,
 # with no default inside the clone. ModernBERT-base is the loop's
 # test vehicle, not the model choice.
 
@@ -24,6 +24,10 @@ batch_size = 8
 lr = 5.0e-5
 max_length = 64
 threads = 4
+# "auto" takes CUDA when it is available, else the CPU. "cuda" with no CUDA is refused.
+device = "auto"
+# Mixed precision, used on CUDA only.
+fp16 = false
 
 [score]
 threshold = 0.5

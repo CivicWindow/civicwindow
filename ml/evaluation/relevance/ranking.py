@@ -29,7 +29,7 @@ def cosine(a: Sequence[float], b: Sequence[float]) -> float:
 def final_labels(primary: list[dict], review: list[dict]) -> dict[str, str]:
     """Return the primary labels, replaced where the owner reviewed the pair.
 
-    The second judge's file is not an argument: it is never a label source (J-2).
+    The second judge's file is not an argument: it is never a label source.
     """
     labels = {pair["pair_id"]: pair["label"] for pair in primary}
     for pair in review:
@@ -113,8 +113,8 @@ def agreement(primary: list[dict], second: list[dict]) -> dict:
 def disagreement_flags(primary: list[dict], second: list[dict]) -> list[dict]:
     """List each pair the two judges labelled differently, in primary file order.
 
-    The flags are computed from the two blind labels (T-022 R-2, J-5); no label is
-    changed.
+    The flags are computed from the two blind labels, the primary judge's and the
+    second judge's; no label is changed.
     """
     seconds = {pair["pair_id"]: pair["label"] for pair in second}
     return [
@@ -143,7 +143,7 @@ def owner_review(primary: list[dict], review: list[dict]) -> dict | None:
     """Compare the primary labels with the owner's, with a 95% Wilson interval.
 
     The error rate is the primary judge's labels against the owner's, not judge
-    against judge (T-022 J-4). Return None when nothing was reviewed.
+    against judge. Return None when nothing was reviewed.
     """
     if not review:
         return None

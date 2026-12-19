@@ -1,4 +1,4 @@
-"""Tests for ml/labelling/join_items.py (L115a).
+"""Tests for ml/labelling/join_items.py.
 
 Synthetic fixtures only: every title here is written for this file. No test
 connects a socket.
@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import importlib.util
 import json
 import socket
-import sys
 from pathlib import Path
 
 import pytest
+
+from ml.labelling import join_items, weak_labels
 
 TESTS_DIR = Path(__file__).resolve().parent
 ML_DIR = TESTS_DIR.parent
@@ -27,18 +27,6 @@ NETWORK_MODULES = {"socket", "http", "urllib", "requests", "httpx"}
 # (:278-285); "class" is optional, a string with no "|" (:276, :286-287).
 ITEM_REQUIRED = ("id", "text", "source")
 ITEM_OPTIONAL = ("class",)
-
-
-def _load(name, path):
-    # ml/ has no package setting for pytest, so modules are loaded from their path.
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-join_items = _load("civicwindow_ml_labelling_join_items", SOURCE_FILE)
 
 
 # ---------------------------------------------------------------- fixtures
@@ -91,6 +79,16 @@ def inputs(tmp_path):
     weak = write_jsonl(tmp_path / "in" / "weak_labels.jsonl", WEAK)
     corpus = write_jsonl(tmp_path / "in" / "corpus.jsonl", CORPUS)
     return tmp_path, weak, corpus
+
+
+@pytest.fixture(autouse=True)
+def local_root(tmp_path, monkeypatch):
+    """Point join_items.LOCAL_ROOT at this test's handoff/local/."""
+    root = tmp_path / "handoff" / "local"
+    # raising=False so this fixture also loads on a join_items without LOCAL_ROOT;
+    # there the attribute is set but never read.
+    monkeypatch.setattr(join_items, "LOCAL_ROOT", root, raising=False)
+    return root
 
 
 def local_out(root, name="out"):
@@ -176,7 +174,7 @@ def assert_fits_check_item_row(items):
     assert len({bool(item.get("class", "").strip()) for item in items}) == 1
 
 
-# J-5: a static check that runs in every phase, with no skip.
+# A static check that always runs, with no skip.
 @pytest.mark.parametrize("extra", [(), ("--class-by-queue",)], ids=["plain", "class"])
 def test_the_items_fit_check_item_row(extra, inputs):
     """Check the joined items against the copied check_item_row rules."""
@@ -310,6 +308,54 @@ def test_a_client_mismatch_is_refused(tmp_path, capsys):
     assert "synthalpha-4" in capsys.readouterr().err
 
 
+# The queue reason.
+
+
+def queue_inputs(tmp_path, reason):
+    """Return (weak, corpus) files for one joinable id with this queue_reason."""
+    weak = write_jsonl(
+        tmp_path / "w.jsonl", [weak_row("synthalpha-4", "synthalpha", reason)]
+    )
+    corpus = write_jsonl(
+        tmp_path / "c.jsonl",
+        [corpus_row("synthalpha-4", "synthalpha", "Synthetic queue title")],
+    )
+    return weak, corpus
+
+
+# Fails before the change: the bad reason becomes the item's class (exit 0).
+@pytest.mark.parametrize(
+    "reason",
+    [None, "", "not_a_reason", 3, ["agree"]],
+    ids=["null", "empty", "unknown", "number", "list"],
+)
+def test_an_unknown_queue_reason_is_refused_under_class_by_queue(
+    reason, tmp_path, capsys
+):
+    """Check that --class-by-queue refuses a queue_reason outside QUEUE_REASONS."""
+    weak, corpus = queue_inputs(tmp_path, reason)
+    out = local_out(tmp_path)
+    assert run_join(weak, corpus, out, "--class-by-queue") == 2
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert "synthalpha-4: queue_reason is not a known reason" in err
+    assert "Synthetic" not in err
+
+
+def test_the_queue_reason_is_not_checked_without_class_by_queue(tmp_path):
+    """Check that a plain join ignores queue_reason, which it does not write."""
+    weak, corpus = queue_inputs(tmp_path, "not_a_reason")
+    out = local_out(tmp_path)
+    assert run_join(weak, corpus, out) == 0
+    assert "class" not in read_items(out)[0]
+
+
+# Fails before the change: join_items has no QUEUE_REASONS (AttributeError).
+def test_the_queue_reasons_match_weak_labels():
+    """Check that join_items accepts exactly the reasons weak_labels writes."""
+    assert join_items.QUEUE_REASONS == weak_labels.QUEUE_REASONS
+
+
 # No text in the header.
 
 
@@ -331,6 +377,56 @@ def test_the_header_holds_no_title(inputs):
 # The out folder.
 
 
+# Fails before the change: any folder named handoff/local passes the check (exit 0).
+def test_a_foreign_handoff_local_folder_is_refused(inputs, capsys):
+    """Check that a handoff/local/ folder that is not the project's exits 2."""
+    root, weak, corpus = inputs
+    out = root / "foreign" / "handoff" / "local" / "out"
+    assert run_join(weak, corpus, out) == 2
+    assert not out.exists()
+    assert "handoff/local" in capsys.readouterr().err
+
+
+def test_a_new_folder_beside_an_earlier_join_is_accepted(inputs):
+    """Check that a join writes to items/v0_r2 and leaves items/ as it was."""
+    root, weak, corpus = inputs
+    items = local_out(root, "items")
+    items.mkdir(parents=True)
+    (items / "items.jsonl").write_bytes(b"earlier\n")
+    out = items / "v0_r2"
+    assert run_join(weak, corpus, out) == 0
+    assert sorted(p.name for p in out.iterdir()) == sorted(join_items.OUTPUT_FILES)
+    assert (items / "items.jsonl").read_bytes() == b"earlier\n"
+
+
+# The next three fail before the change: join_items has no find_local_root.
+def test_the_local_root_is_the_repos_own_when_it_has_one(tmp_path):
+    """Check that the repo's handoff/local/ wins over one above the repo."""
+    repo = tmp_path / "project" / "seat" / "repo"
+    own = repo / "handoff" / "local"
+    own.mkdir(parents=True)
+    (tmp_path / "project" / "handoff" / "local").mkdir(parents=True)
+    assert join_items.find_local_root(repo) == own
+
+
+def test_the_local_root_is_the_nearest_one_above_the_repo(tmp_path):
+    """Check that a clone inside a project uses the project's handoff/local/."""
+    repo = tmp_path / "project" / "seat" / "repo"
+    repo.mkdir(parents=True)
+    above = tmp_path / "project" / "handoff" / "local"
+    above.mkdir(parents=True)
+    (tmp_path / "handoff" / "local").mkdir(parents=True)
+    (tmp_path / "project" / "other" / "handoff" / "local").mkdir(parents=True)
+    assert join_items.find_local_root(repo) == above
+
+
+def test_the_local_root_falls_back_to_the_repo(tmp_path, monkeypatch):
+    """Check that with no handoff/local/ folder the repo's own path is used."""
+    monkeypatch.setattr(join_items.Path, "is_dir", lambda self: False)
+    repo = tmp_path / "repo"
+    assert join_items.find_local_root(repo) == repo / "handoff" / "local"
+
+
 def test_an_out_folder_outside_handoff_local_is_refused(inputs, capsys):
     """Check that an out folder outside handoff/local/ exits 2."""
     root, weak, corpus = inputs
@@ -348,6 +444,25 @@ def test_a_non_empty_out_folder_is_refused(inputs):
     (out / "keep.txt").write_bytes(b"x")
     assert run_join(weak, corpus, out) == 2
     assert [p.name for p in out.iterdir()] == ["keep.txt"]
+
+
+# Fails before the change: the PermissionError is not caught.
+def test_an_out_folder_that_cannot_be_listed_is_refused(inputs, monkeypatch, capsys):
+    """Check that an out folder the system will not list exits 2 with one line."""
+    root, weak, corpus = inputs
+    out = local_out(root)
+    out.mkdir(parents=True)
+
+    def refuse(self):
+        """Refuse to list a folder, as the system does without read access."""
+        raise PermissionError(f"synthetic: no access to {self}")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "iterdir", refuse)
+        assert run_join(weak, corpus, out) == 2
+    err = capsys.readouterr().err
+    assert err == "join_items: cannot read the out folder: PermissionError\n"
+    assert list(out.iterdir()) == []
 
 
 # No network module.
@@ -373,7 +488,7 @@ def _refuse(*args, **kwargs):
     raise NetworkBlockedError("a test tried to connect a socket")
 
 
-# J-8: as test_weak_labels.py :392-397.
+# The same check as test_weak_labels.py :392-397.
 def test_the_join_never_connects_a_socket(inputs, monkeypatch):
     """Check that a join passes with every socket connect refused."""
     monkeypatch.setattr(socket.socket, "connect", _refuse)
