@@ -12,6 +12,15 @@ android {
     namespace = "org.civicwindow.data.statelegislative"
 }
 
+// No device tests: the module has no src/androidTest, and its tests run on the JVM. Without this
+// block, assembleDebugAndroidTest packages a test app with no tests in it. Remove the block when a
+// device test is added.
+androidComponents {
+    beforeVariants { variant ->
+        variant.androidTest.enable = false
+    }
+}
+
 dependencies {
     // ConnectorRecord is in this module's public types (OpenStatesResult, OpenStatesMapper.map,
     // BulkReader.read), so whoever uses this module needs it too: `api`.
