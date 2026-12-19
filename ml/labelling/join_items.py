@@ -1,8 +1,8 @@
-"""Join weak labels to the corpus into label_batch.py's items file (L115a).
+"""Join weak labels to the corpus into label_batch.py's items file.
 
-weak_labels.jsonl (L115a) holds no text, and label_batch.py's items reader needs
+weak_labels.jsonl holds no text, and label_batch.py's items reader needs
 `id`, `text` and `source` (check_item_row, :271-289). This step joins the weak
-labels to corpus.jsonl (L112b) on `id` and writes that items file. label_batch.py
+labels to corpus.jsonl on `id` and writes that items file. label_batch.py
 is not edited.
 
 Command:
@@ -19,8 +19,12 @@ A weak-label id that cannot become an item is a counted refusal, not a stop:
 The header also counts corpus ids with no weak label (missing_in_weak).
 
 Stops (exit 2, nothing written): a duplicate id in either file; a client that
-differs between the two files for one id; a bad line; no item to write; an out
-folder that is not empty, or not under handoff/local/ (the items hold text).
+differs between the two files for one id; a bad line; an unknown queue_reason
+under --class-by-queue; no item to write; an out folder that is not empty, that
+cannot be read, or that is not under the project's handoff/local/ (the items hold
+text; find_local_root says which folder that is); an output name that exists
+before its write; a failed write. An out folder whose file system cannot make
+hard links exits 1, also with nothing written.
 
 Outputs:
   items.jsonl       the reader's items, with text; it stays under handoff/local/
@@ -31,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -39,12 +44,55 @@ OUTPUT_FILES = ("items.jsonl", "join_header.json")
 REFUSAL_REASONS = ("missing_in_corpus", "null_title")
 WEAK_FIELDS = ("id", "client", "labels", "queue_reason")
 CORPUS_FIELDS = ("id", "client", "title")
+# The reasons weak_labels.py writes (its QUEUE_REASONS), repeated here so that this
+# file does not load weak_labels.py. A test pins the two equal.
+QUEUE_REASONS = ("no_rule", "category_only", "keyword_only", "agree", "conflict")
 
 
 class JoinError(Exception):
     """A refused input. The command exits with `exit_code`."""
 
     exit_code = 2
+
+
+class NoHardLinkError(JoinError):
+    """The out folder's file system cannot make hard links."""
+
+    exit_code = 1
+
+
+def _load_atomic_write():
+    """Load ml/labelling/_atomic_write.py once, from its path, under one name."""
+    name = "ml.labelling._atomic_write"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parents[1] / "labelling" / "_atomic_write.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+atomic_write = _load_atomic_write()
+
+
+def find_local_root(repo):
+    """Return the project's handoff/local/: in `repo`, or the nearest one above it.
+
+    The clone may sit inside a project folder that holds handoff/local/, so the
+    folders above `repo` are searched too. If none has one, the path in `repo` is
+    returned. A handoff/local/ anywhere else is never the project's.
+    """
+    for folder in (repo, *repo.parents):
+        root = folder / "handoff" / "local"
+        if root.is_dir():
+            return root
+    return repo / "handoff" / "local"
+
+
+# This file is ml/labelling/join_items.py, so the repo root is two folders up.
+LOCAL_ROOT = find_local_root(Path(__file__).resolve().parents[2])
 
 
 def sha256_file(path):
@@ -67,14 +115,20 @@ def is_id(value):
 
 
 def read_rows(path, what, fields):
-    """Return {id: row} from a JSONL file; refuse a bad line or duplicate id.
+    """Return ({id: row}, sha256) from one read; refuse a bad line or duplicate id.
 
-    A message names the file, the line and the id only, never a text value.
+    The rows are parsed from the bytes that are hashed. A message names the file,
+    the line and the id only, never a text value.
     """
     try:
-        text = Path(path).read_text(encoding="utf-8")
+        data = Path(path).read_bytes()
     except OSError as err:
         raise JoinError(f"cannot read the {what}: {type(err).__name__}") from None
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise JoinError(f"the {what} file is not UTF-8") from None
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     rows = {}
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
@@ -90,19 +144,19 @@ def read_rows(path, what, fields):
         if row["id"] in rows:
             raise JoinError(f"{what}: duplicate id {row['id']}")
         rows[row["id"]] = row
-    return rows
+    return rows, hashlib.sha256(data).hexdigest()
 
 
 def check_out(out):
-    """Refuse an out folder that is not empty or not under handoff/local/."""
+    """Refuse an out folder that is not empty, not readable or not under LOCAL_ROOT."""
     out = Path(out)
-    parts = [part.casefold() for part in out.resolve().parts]
-    inside = any(
-        parts[i : i + 2] == ["handoff", "local"] for i in range(len(parts) - 1)
-    )
-    if not inside:
+    if not out.resolve().is_relative_to(LOCAL_ROOT.resolve()):
         raise JoinError("the out folder must be under handoff/local/")
-    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+    try:
+        in_use = out.exists() and (not out.is_dir() or any(out.iterdir()))
+    except OSError as err:
+        raise JoinError(f"cannot read the out folder: {type(err).__name__}") from None
+    if in_use:
         raise JoinError("the out folder must be empty or absent")
     return out
 
@@ -113,6 +167,8 @@ def join(weak, corpus, class_by_queue=False):
     items = []
     for record_id in sorted(weak):
         row = weak[record_id]
+        if class_by_queue and row["queue_reason"] not in QUEUE_REASONS:
+            raise JoinError(f"{record_id}: queue_reason is not a known reason")
         match = corpus.get(record_id)
         if match is None:
             refused["missing_in_corpus"].append(record_id)
@@ -130,12 +186,12 @@ def join(weak, corpus, class_by_queue=False):
     return items, refused
 
 
-def build_header(weak_path, corpus_path, weak, corpus, items, refused):
+def build_header(weak_sha256, corpus_sha256, weak, corpus, items, refused):
     """Return the text-free header: hashes, counts and refused ids."""
     joined_ids = [item["id"] for item in items]
     return {
-        "weak_labels_sha256": sha256_file(weak_path),
-        "corpus_sha256": sha256_file(corpus_path),
+        "weak_labels_sha256": weak_sha256,
+        "corpus_sha256": corpus_sha256,
         "code_sha256": sha256_file(__file__),
         "items_ids_sha256": hashlib.sha256(
             "".join(i + "\n" for i in joined_ids).encode("utf-8")
@@ -151,29 +207,48 @@ def build_header(weak_path, corpus_path, weak, corpus, items, refused):
     }
 
 
+def write_outputs(out, files):
+    """Write the outputs through ml/labelling/_atomic_write.py: all or none.
+
+    A final name that exists, or appears before its link, is refused, never
+    overwritten. On any failure the files this call made are removed, and the
+    folder too if this call created it. A file system without hard links exits 1.
+    If the cleanup cannot remove a file (a scanner may hold it open), the leftover
+    file (a ``.<name>.tmp`` or a final) makes the command refuse its next run into
+    that folder (the out folder must be empty or absent), and makes a direct call
+    to this function raise a JoinError that names FileExistsError but no path:
+    delete it by hand.
+    """
+    data = {name: files[name].encode("utf-8") for name in OUTPUT_FILES}
+    try:
+        atomic_write.write_all(out, data)
+    except atomic_write.LinkUnsupportedError as err:
+        raise NoHardLinkError(f"cannot write the outputs: {err}") from None
+    except OSError as err:
+        raise JoinError(f"cannot write the outputs: {type(err).__name__}") from None
+
+
 def run(weak_path, corpus_path, out, class_by_queue=False):
     """Join the two files and write the two outputs; return the header."""
     out = check_out(out)
-    weak = read_rows(weak_path, "weak labels", WEAK_FIELDS)
-    corpus = read_rows(corpus_path, "corpus", CORPUS_FIELDS)
+    weak, weak_sha256 = read_rows(weak_path, "weak labels", WEAK_FIELDS)
+    corpus, corpus_sha256 = read_rows(corpus_path, "corpus", CORPUS_FIELDS)
     items, refused = join(weak, corpus, class_by_queue)
     if not items:
         raise JoinError("no item to write: the items reader refuses an empty file")
-    header = build_header(weak_path, corpus_path, weak, corpus, items, refused)
+    header = build_header(weak_sha256, corpus_sha256, weak, corpus, items, refused)
     files = {
         "items.jsonl": "".join(dumps(item) + "\n" for item in items),
         "join_header.json": json.dumps(header, indent=2, sort_keys=True) + "\n",
     }
-    out.mkdir(parents=True, exist_ok=True)
-    for name in OUTPUT_FILES:
-        (out / name).write_bytes(files[name].encode("utf-8"))
+    write_outputs(out, files)
     return header
 
 
 def make_parser():
     """Return the command-line parser."""
     parser = argparse.ArgumentParser(
-        prog="join_items", description="Join weak labels to the corpus (L115a)."
+        prog="join_items", description="Join weak labels to the corpus."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     join_parser = commands.add_parser("join", help="write label_batch.py items")

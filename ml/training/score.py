@@ -1,10 +1,10 @@
 # Enforcement: ml/training/tests/test_train.py tests this file (T-4, T-8b) under
 # form F-T3; Ruff checks it in the python-checks job of CI.
-"""Pure-Python multi-label scores for the L116 scored fine-tune (AC 1, AC 2).
+"""Pure-Python multi-label scores for the scored fine-tune.
 
-No scikit-learn, so the lock stays as L116a pinned it. ``score`` gives per-topic
+No scikit-learn, so the lock stays as it was pinned. ``score`` gives per-topic
 precision, recall and F1, micro F1 and macro F1 on a held-out split. ``compare``
-checks two metrics blocks against the repeat tolerance (AC 2).
+checks two metrics blocks against the repeat tolerance.
 """
 
 from __future__ import annotations

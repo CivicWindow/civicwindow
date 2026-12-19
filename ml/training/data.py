@@ -1,10 +1,10 @@
 # Enforcement: ml/training/tests/test_train.py tests this file (T-2, T-3, T-11) under
 # form F-T3; Ruff checks it in the python-checks job of CI.
-"""Rows, targets and the eval split for the L116 scored fine-tune.
+"""Rows, targets and the eval split for the scored fine-tune.
 
 Pure Python, no torch. ``multi_hot`` turns a row's label ids into the float targets
-of a multi-label model (P-2). ``split`` holds out a seeded eval set that keeps every
-label (P-3). ``load_rows`` reads a ``--data`` JSONL file and checks each row (T-11).
+of a multi-label model. ``split`` holds out a seeded eval set that keeps every
+label. ``load_rows`` reads a ``--data`` JSONL file and checks each row (T-11).
 """
 
 from __future__ import annotations

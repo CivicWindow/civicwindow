@@ -1,4 +1,4 @@
-"""Tests for ml/labelling/weak_labels.py (L115a, tests 1 to 9).
+"""Tests for ml/labelling/weak_labels.py (tests 1 to 9; rules r2, 10 to 13).
 
 Synthetic text only: every title here is written for this file, and no fixture
 holds copy data. No test opens a socket.
@@ -8,18 +8,19 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import importlib.util
 import json
 import socket
-import sys
 from pathlib import Path
 
 import pytest
 
+from ml.labelling import weak_labels
+
 TESTS_DIR = Path(__file__).resolve().parent
 ML_DIR = TESTS_DIR.parent
 SOURCE_FILE = ML_DIR / "labelling" / "weak_labels.py"
-RULES_FILE = ML_DIR / "labelling" / "weak_label_rules_v0.json"
+RULES_FILE = ML_DIR / "labelling" / "weak_label_rules_v0_r2.json"
+FIRST_RULES_FILE = ML_DIR / "labelling" / "weak_label_rules_v0.json"
 MATTER_FIELDS = (
     "MatterId",
     "MatterGuid",
@@ -34,20 +35,6 @@ MATTER_FIELDS = (
 NEGATIVE_TEXT = "Synthetic item on nothing listed"
 OTHER_BODY = "Synthetic Other Body"
 HOUSING_BODY = "Synthetic Housing Committee"
-
-
-def _load_module():
-    # ml/ has no package setting for pytest, so the module is loaded from its path.
-    spec = importlib.util.spec_from_file_location(
-        "civicwindow_ml_labelling_weak_labels", SOURCE_FILE
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-weak_labels = _load_module()
 SHIPPED_RULES = weak_labels.load_rules(RULES_FILE)
 
 
@@ -203,7 +190,10 @@ def test_1_each_rule_fires_on_a_synthetic_positive(rule_id, term):
     """Check that each shipped term fires its rule and gives its labels."""
     (shipped,) = [r for r in SHIPPED_RULES if r.rule_id == rule_id]
     item = record(NEGATIVE_TEXT)
-    item[shipped.field] = f"Synthetic item on {term.upper()} today"
+    if shipped.kind == "keyword":
+        item[shipped.field] = f"Synthetic item on {term.upper()} today"
+    else:
+        item[shipped.field] = term
     result = weak_labels.label_record(item, SHIPPED_RULES)
     assert rule_id in result["fired"]
     assert set(shipped.labels) <= set(result["labels"])
@@ -443,6 +433,79 @@ def test_9_no_http_or_sdk_module_is_imported():
     assert not {name.split(".")[0] for name in names} & NETWORK_MODULES
 
 
+# Tests 10 and 11: a category rule needs the whole value; case and spaces do not count.
+
+CATEGORY_CASES = [
+    (r.rule_id, r.field, value)
+    for r in SHIPPED_RULES
+    if r.kind == "source_category"
+    for value in r.match
+]
+
+
+@pytest.mark.parametrize("rule_id, field, value", CATEGORY_CASES)
+def test_10_a_category_value_fires_in_any_case_and_spacing(rule_id, field, value):
+    """Check that a lower-case value and a trailing space still fire the rule."""
+    for text in (value.lower(), f"{value} "):
+        item = {**record(NEGATIVE_TEXT), field: text}
+        assert rule_id in weak_labels.label_record(item, SHIPPED_RULES)["fired"]
+
+
+@pytest.mark.parametrize("rule_id, field, value", CATEGORY_CASES)
+def test_11_a_category_value_with_a_word_added_is_silent(rule_id, field, value):
+    """Check that a longer value does not fire the rule."""
+    item = {**record(NEGATIVE_TEXT), field: f"{value} Synthetic"}
+    assert rule_id not in weak_labels.label_record(item, SHIPPED_RULES)["fired"]
+
+
+# Test 12: the second revision keeps the first revision's keyword rules.
+
+
+def test_12_the_keyword_rules_equal_the_first_revision():
+    """Check that the nine keyword rules are unchanged."""
+    first = weak_labels.load_rules(FIRST_RULES_FILE)
+    assert len(first) == 9
+    assert [r for r in SHIPPED_RULES if r.kind == "keyword"] == first
+
+
+# Test 13: the category rules are exactly these three.
+
+EXPECTED_CATEGORY_RULES = [
+    (
+        "cat_zoning_type_01",
+        "MatterTypeName",
+        (
+            "Zoning Ordinance",
+            "Zoning and Neighborhood Plan Amendments",
+            "Conditional Use",
+        ),
+        ("zoning",),
+    ),
+    (
+        "cat_development_type_01",
+        "MatterTypeName",
+        ("Demolition Permit",),
+        ("development",),
+    ),
+    (
+        "cat_local_services_type_01",
+        "MatterTypeName",
+        ("License",),
+        ("local_services",),
+    ),
+]
+
+
+def test_13_the_category_rules_are_the_expected_three():
+    """Check each category rule's id, field, match and labels."""
+    shipped = [
+        (r.rule_id, r.field, r.match, r.labels)
+        for r in SHIPPED_RULES
+        if r.kind == "source_category"
+    ]
+    assert shipped == EXPECTED_CATEGORY_RULES
+
+
 # Other refusals.
 
 
@@ -465,3 +528,70 @@ def test_a_non_empty_out_folder_is_refused(synthetic_copy):
     (out / "keep.txt").write_bytes(b"x")
     assert weak_labels.main(run_args(copy, sums, out, rules, taxonomy)) == 2
     assert [p.name for p in out.iterdir()] == ["keep.txt"]
+
+
+# Fails before the change: the PermissionError is not caught.
+def test_an_out_folder_that_cannot_be_listed_is_refused(
+    synthetic_copy, monkeypatch, capsys
+):
+    """Check that an out folder the system will not list exits 2 with one line."""
+    root, copy, sums, rules, taxonomy = synthetic_copy
+    out = root / "out"
+    out.mkdir()
+
+    def refuse(self):
+        """Refuse to list a folder, as the system does without read access."""
+        raise PermissionError(f"synthetic: no access to {self}")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "iterdir", refuse)
+        assert weak_labels.main(run_args(copy, sums, out, rules, taxonomy)) == 2
+    err = capsys.readouterr().err
+    assert err == "weak_labels: cannot read the out folder: PermissionError\n"
+    assert list(out.iterdir()) == []
+
+
+def refuse_one(real, name):
+    """Return `real`, changed to refuse the file or folder called `name`."""
+
+    def call(path, *args, **kwargs):
+        """Refuse one path, as the system does without access."""
+        if Path(path).name == name:
+            raise PermissionError(f"synthetic: no access to {path}")
+        return real(path, *args, **kwargs)
+
+    return call
+
+
+# Each refused call: Path method, refused name, exit code, line.
+REFUSALS = {
+    "listed-file-check": (
+        "is_file",
+        "run_report.json",
+        3,
+        "run_report.json: cannot read (PermissionError)",
+    ),
+    "copy-listing": (
+        "glob",
+        "copy_synthetic",
+        2,
+        "cannot list the copy: PermissionError",
+    ),
+}
+
+
+# Fails before the change: the PermissionError is not caught.
+@pytest.mark.parametrize(
+    "method, name, code, line", REFUSALS.values(), ids=list(REFUSALS)
+)
+def test_a_refused_file_call_exits_with_one_line(
+    method, name, code, line, synthetic_copy, monkeypatch, capsys
+):
+    """Check the exit code and the one line, and that nothing is written."""
+    root, copy, sums, rules, taxonomy = synthetic_copy
+    out = root / "out"
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, method, refuse_one(getattr(Path, method), name))
+        assert weak_labels.main(run_args(copy, sums, out, rules, taxonomy)) == code
+    assert capsys.readouterr().err == f"weak_labels: {line}\n"
+    assert not out.exists()

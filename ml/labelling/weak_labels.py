@@ -1,4 +1,4 @@
-"""Weak labels: provisional taxonomy v0 topic labels from rules (L115a).
+"""Weak labels: provisional taxonomy v0 topic labels from rules.
 
 The labels come from the rules file only, never from a model. Each record gets
 the sorted union of the labels its rules give, the ids of the rules that fired,
@@ -18,8 +18,10 @@ On a mismatch it exits 3 and writes nothing. Its three outputs hold ids, labels,
 rule ids and counts only, never record text. It makes no network call and
 imports no HTTP or SDK module.
 
-Exit codes: 0 done; 2 a refused input (rules, taxonomy, records, out folder);
-3 a file that does not match the sums file.
+Exit codes: 0 done; 1 the out folder's file system cannot make hard links; 2 a
+refused input (rules, taxonomy, records, out folder), a failed listing of the
+copy or a failed write; 3 a sums file or a listed file that cannot be read, or a
+file that does not match the sums file.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import importlib.util
 import io
 import json
 import re
@@ -59,7 +62,7 @@ RULE_FIELDS = (
 )
 QUEUE_REASONS = ("no_rule", "category_only", "keyword_only", "agree", "conflict")
 ML_DIR = Path(__file__).resolve().parents[1]
-DEFAULT_RULES = ML_DIR / "labelling" / "weak_label_rules_v0.json"
+DEFAULT_RULES = ML_DIR / "labelling" / "weak_label_rules_v0_r2.json"
 DEFAULT_TAXONOMY = ML_DIR / "taxonomy" / "civic-topics-v0.md"
 MATTERS_FILE = "matters.jsonl"
 OUTPUT_FILES = ("weak_labels.jsonl", "review_queue.csv", "weak_labels_header.json")
@@ -77,6 +80,28 @@ class SumsError(WeakLabelError):
     """A file does not match the sums file, or is not listed in it."""
 
     exit_code = 3
+
+
+class NoHardLinkError(WeakLabelError):
+    """The out folder's file system cannot make hard links."""
+
+    exit_code = 1
+
+
+def _load_atomic_write():
+    """Load ml/labelling/_atomic_write.py once, from its path, under one name."""
+    name = "ml.labelling._atomic_write"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parents[1] / "labelling" / "_atomic_write.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+atomic_write = _load_atomic_write()
 
 
 @dataclass(frozen=True)
@@ -115,12 +140,29 @@ def is_null(value):
     return not isinstance(value, str) or not value.strip()
 
 
-def read_json(path, what):
-    """Read a JSON file; a failure names the file kind, not its content."""
+def decode_text(data, name, error=WeakLabelError):
+    """Return UTF-8 `data` as text, line ends translated as read_text does."""
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise error(f"{name} is not UTF-8") from None
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def read_input(path, name, error=WeakLabelError):
+    """Return (text, sha256) from one read: parse and hash the same bytes."""
+    try:
+        data = Path(path).read_bytes()
     except OSError as err:
-        raise WeakLabelError(f"cannot read the {what}: {type(err).__name__}") from None
+        raise error(f"cannot read {name}: {type(err).__name__}") from None
+    return decode_text(data, name, error), hashlib.sha256(data).hexdigest()
+
+
+def read_json(path, what):
+    """Return (data, sha256) of a JSON file; a failure names the kind, not content."""
+    text, digest = read_input(path, f"the {what}")
+    try:
+        return json.loads(text), digest
     except json.JSONDecodeError as err:
         raise WeakLabelError(
             f"the {what} is not valid JSON (line {err.lineno})"
@@ -184,6 +226,17 @@ def is_text(value):
     return isinstance(value, str) and bool(value.strip())
 
 
+def read_rules(path, taxonomy_ids=TAXONOMY_V0_IDS):
+    """Return (rules, sha256 of the bytes they were parsed from); see load_rules."""
+    data, digest = read_json(path, "rules file")
+    rows = data.get("rules") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or not rows:
+        raise WeakLabelError("the rules file: 'rules' must be a non-empty list")
+    known, seen = set(taxonomy_ids), set()
+    rules = [check_rule(n, row, known, seen) for n, row in enumerate(rows, start=1)]
+    return rules, digest
+
+
 def load_rules(path, taxonomy_ids=TAXONOMY_V0_IDS):
     """Load and check the rules file.
 
@@ -191,26 +244,16 @@ def load_rules(path, taxonomy_ids=TAXONOMY_V0_IDS):
     an unknown field and a malformed row. Each refusal names the rule and makes
     the command exit 2.
     """
-    data = read_json(path, "rules file")
-    rows = data.get("rules") if isinstance(data, dict) else None
-    if not isinstance(rows, list) or not rows:
-        raise WeakLabelError("the rules file: 'rules' must be a non-empty list")
-    known, seen = set(taxonomy_ids), set()
-    return [check_rule(n, row, known, seen) for n, row in enumerate(rows, start=1)]
+    return read_rules(path, taxonomy_ids)[0]
 
 
 def check_taxonomy(path):
     """Check that the taxonomy file lists exactly the v0 ids; return its sha256."""
-    try:
-        text = Path(path).read_text(encoding="utf-8")
-    except OSError as err:
-        raise WeakLabelError(
-            f"cannot read the taxonomy file: {type(err).__name__}"
-        ) from None
+    text, digest = read_input(path, "the taxonomy file")
     ids = [m.group(1) for m in map(TAXONOMY_ROW.match, text.splitlines()) if m]
     if sorted(ids) != sorted(TAXONOMY_V0_IDS):
         raise WeakLabelError("the taxonomy file does not list exactly the v0 ids")
-    return sha256_file(path)
+    return digest
 
 
 # ---------------------------------------------------------------- labelling
@@ -266,11 +309,8 @@ def label_record(record, rules):
 
 
 def read_sums(sums):
-    """Return {relative path: sha256} from a sha256sum-style file."""
-    try:
-        text = Path(sums).read_text(encoding="utf-8")
-    except OSError as err:
-        raise SumsError(f"cannot read the sums file: {type(err).__name__}") from None
+    """Return ({relative path: sha256}, sha256 of the sums file's bytes)."""
+    text, digest = read_input(sums, "the sums file", SumsError)
     listed = {}
     for number, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
@@ -286,32 +326,45 @@ def read_sums(sums):
         listed[rel] = match.group(1).lower()
     if not listed:
         raise SumsError("the sums file lists no file")
-    return listed
+    return listed, digest
 
 
 def verify_copy(copy, sums):
-    """Check every listed file, and that every matters file is listed."""
+    """Check every listed file and that every matters file is listed.
+
+    Return ({rel: verified bytes} for each */matters.jsonl, the sums file's sha256).
+    Each file is read once; the bytes hashed here are the bytes later parsed.
+    """
     copy = Path(copy)
-    listed = read_sums(sums)
+    listed, sums_sha256 = read_sums(sums)
+    read = {}
     for rel, digest in sorted(listed.items()):
         path = copy / rel
-        if not path.is_file():
+        try:
+            data = path.read_bytes() if path.is_file() else None
+        except OSError as err:
+            raise SumsError(f"{rel}: cannot read ({type(err).__name__})") from None
+        if data is None:
             raise SumsError(f"{rel}: listed in the sums file but missing")
-        if sha256_file(path) != digest:
+        if hashlib.sha256(data).hexdigest() != digest:
             raise SumsError(f"{rel}: sha256 does not match the sums file")
-    for path in sorted(copy.glob(f"*/{MATTERS_FILE}")):
+        read[rel] = data
+    verified = {}
+    try:
+        matters = sorted(copy.glob(f"*/{MATTERS_FILE}"))
+    except OSError as err:
+        raise WeakLabelError(f"cannot list the copy: {type(err).__name__}") from None
+    for path in matters:
         rel = path.relative_to(copy).as_posix()
         if rel not in listed:
             raise SumsError(f"{rel}: not listed in the sums file")
-    return listed
+        verified[rel] = read[rel]
+    return verified, sums_sha256
 
 
-def read_rows(path, where):
-    """Yield (line number, object) for each non-blank line of a JSONL file."""
-    try:
-        text = Path(path).read_text(encoding="utf-8")
-    except OSError as err:
-        raise WeakLabelError(f"cannot read {where}: {type(err).__name__}") from None
+def read_rows(data, where):
+    """Yield (line number, object) for each non-blank line of verified JSONL bytes."""
+    text = decode_text(data, where)
     for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
             continue
@@ -324,21 +377,21 @@ def read_rows(path, where):
         yield number, row
 
 
-def read_records(copy):
+def read_records(verified):
     """Return the records of every client, ordered by client, then MatterId.
 
     A record's id is "<client>-<MatterId>". A missing or non-integer MatterId
     and a duplicate id are refused; the message names the line or the id only.
+    Each file is parsed from the bytes verify_copy checked (`verified`); the copy
+    is not listed again, so a file removed or added after the check changes nothing.
     """
-    files = sorted(Path(copy).glob(f"*/{MATTERS_FILE}"))
-    if not files:
+    if not verified:
         raise WeakLabelError(f"the copy holds no */{MATTERS_FILE}")
     records = []
-    for path in files:
-        client = path.parent.name
+    for client, rel in sorted((rel.split("/")[0], rel) for rel in verified):
         where = f"{client}/{MATTERS_FILE}"
         rows = {}
-        for number, row in read_rows(path, where):
+        for number, row in read_rows(verified[rel], where):
             matter_id = row.get("MatterId")
             if not isinstance(matter_id, int) or isinstance(matter_id, bool):
                 raise WeakLabelError(f"{where} line {number}: MatterId not an int")
@@ -353,7 +406,7 @@ def read_records(copy):
 # ----------------------------------------------------------------- outputs
 
 
-def build_header(copy, sums, rules_path, taxonomy_sha256, rows):
+def build_header(copy, sums_sha256, rules_sha256, taxonomy_sha256, rows):
     """Return the header: input hashes and counts, no record text."""
     per_label = {label: 0 for label in TAXONOMY_V0_IDS}
     per_reason = {reason: 0 for reason in QUEUE_REASONS}
@@ -365,8 +418,8 @@ def build_header(copy, sums, rules_path, taxonomy_sha256, rows):
         per_client[row["client"]] = per_client.get(row["client"], 0) + 1
     return {
         "copy_folder": Path(copy).resolve().name,
-        "sums_sha256": sha256_file(sums),
-        "rules_sha256": sha256_file(rules_path),
+        "sums_sha256": sums_sha256,
+        "rules_sha256": rules_sha256,
         "taxonomy_sha256": taxonomy_sha256,
         "taxonomy_version": TAXONOMY_VERSION,
         "record_count": len(rows),
@@ -391,20 +444,47 @@ def render_outputs(rows, header):
     }
 
 
+def write_outputs(out, files):
+    """Write the outputs through ml/labelling/_atomic_write.py: all or none.
+
+    A final name that exists, or appears before its link, is refused, never
+    overwritten. On any failure the files this call made are removed, and the
+    folder too if this call created it. A file system without hard links exits 1.
+    If the cleanup cannot remove a file (a scanner may hold it open), the leftover
+    file (a ``.<name>.tmp`` or a final) makes the command refuse its next run into
+    that folder (the out folder must be empty or absent), and makes a direct call
+    to this function raise a WeakLabelError that names FileExistsError but no path:
+    delete it by hand.
+    """
+    data = {name: files[name].encode("utf-8") for name in OUTPUT_FILES}
+    try:
+        atomic_write.write_all(out, data)
+    except atomic_write.LinkUnsupportedError as err:
+        raise NoHardLinkError(f"cannot write the outputs: {err}") from None
+    except OSError as err:
+        raise WeakLabelError(
+            f"cannot write the outputs: {type(err).__name__}"
+        ) from None
+
+
 def run(copy, sums, out, rules_path=DEFAULT_RULES, taxonomy_path=DEFAULT_TAXONOMY):
     """Label every record of the copy and write the three outputs to `out`."""
     out = Path(out)
-    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+    try:
+        in_use = out.exists() and (not out.is_dir() or any(out.iterdir()))
+    except OSError as err:
+        raise WeakLabelError(
+            f"cannot read the out folder: {type(err).__name__}"
+        ) from None
+    if in_use:
         raise WeakLabelError("the out folder must be empty or absent")
-    rules = load_rules(rules_path)
+    rules, rules_sha256 = read_rules(rules_path)
     taxonomy_sha256 = check_taxonomy(taxonomy_path)
-    verify_copy(copy, sums)
-    rows = [label_record(record, rules) for record in read_records(copy)]
-    header = build_header(copy, sums, rules_path, taxonomy_sha256, rows)
+    verified, sums_sha256 = verify_copy(copy, sums)
+    rows = [label_record(r, rules) for r in read_records(verified)]
+    header = build_header(copy, sums_sha256, rules_sha256, taxonomy_sha256, rows)
     files = render_outputs(rows, header)
-    out.mkdir(parents=True, exist_ok=True)
-    for name in OUTPUT_FILES:
-        (out / name).write_bytes(files[name].encode("utf-8"))
+    write_outputs(out, files)
     return header
 
 
@@ -414,7 +494,7 @@ def run(copy, sums, out, rules_path=DEFAULT_RULES, taxonomy_path=DEFAULT_TAXONOM
 def make_parser():
     """Return the command-line parser."""
     parser = argparse.ArgumentParser(
-        prog="weak_labels", description="Weak topic labels from rules (L115a)."
+        prog="weak_labels", description="Weak topic labels from rules."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     run_parser = commands.add_parser("run", help="label every record of a copy")
