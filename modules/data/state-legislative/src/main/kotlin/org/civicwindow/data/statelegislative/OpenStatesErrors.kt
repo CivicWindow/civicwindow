@@ -1,6 +1,5 @@
 package org.civicwindow.data.statelegislative
 
-// Not compiled by any role build until BLD-1 and this module's build file are both merged.
 // No network import.
 //
 // The failure classes, the same names as open_states_model.py. An error's message is its class
