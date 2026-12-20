@@ -51,6 +51,7 @@ ktlintGradle = "14.2.0"
 lifecycleRuntimeKtx = "2.11.0"
 minSdk = "26"
 mockk = "1.14.12"
+navigationCompose = "2.9.6"
 targetSdk = "36"
 turbine = "1.2.1"
 
@@ -77,6 +78,8 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 # libs.androidx.lifecycle.runtime.ktx
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+# libs.androidx.navigation.compose
+androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 # libs.androidx.test.core
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
 # libs.androidx.test.ext.junit

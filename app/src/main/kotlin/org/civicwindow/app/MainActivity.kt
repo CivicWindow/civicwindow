@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.res.stringResource
 import org.civicwindow.discovery.DiscoveryHome
+import org.civicwindow.app.navigation.CivicWindowNavHost
 
 /**
  * The launcher activity of the app.
@@ -18,7 +19,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            DiscoveryHome(appName = stringResource(R.string.app_name))
+            CivicWindowNavHost(appName = stringResource(R.string.app_name))
         }
     }
 }
