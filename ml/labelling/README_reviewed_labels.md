@@ -7,7 +7,7 @@ A reviewer reads each selected record beside its weak labels and the [taxonomy v
 - `labels_300.jsonl`: one row per record.
 - `labels_300_header.json`: the hashes that tie the labels to their inputs.
 
-`check_labels.py` checks the rows. `build_rows.py` reads both files to build training rows.
+`check_labels.py` checks the rows. `build_rows.py` reads both files and a split file (columns `client,id,split,second_review`) to build training rows. It leaves out every record that the split holds out, and it stops without a split.
 
 Neither file holds record text, and neither is committed.
 

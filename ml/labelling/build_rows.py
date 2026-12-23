@@ -1,4 +1,4 @@
-# Enforcement: ml/tests/test_build_rows.py tests this file (B-1 to B-24); Ruff
+# Enforcement: ml/tests/test_build_rows.py tests this file (B-1 to B-29); Ruff
 # checks it in the python-checks job of CI.
 """Build training rows from the reviewed labels and the corpus.
 
@@ -7,12 +7,21 @@ The corpus holds each item's title, which is the item text. This step joins the
 two on ``id`` and writes the ``{"id", "text", "labels"}`` rows that
 ml/training/data.py ``load_rows`` reads and ``multi_hot`` accepts.
 
+The split file says which records are held out for scoring. Their rows never
+reach the output, so training on this output does not use them. It is a CSV
+file with the columns client, id, split and second_review, where split is
+held_out or train.
+
 Command (from ml/, with --out under handoff/local/)::
 
     python labelling/build_rows.py --labels LABELS.jsonl --header HEADER.json
-        --corpus CORPUS.jsonl --out handoff/local/<name>.jsonl
+        --corpus CORPUS.jsonl --split SPLIT.csv --out handoff/local/<name>.jsonl
 
 Stops (exit 2, nothing written):
+  - no --split, or a split file that is not UTF-8 CSV with those columns, has a
+    bad line or repeats an id;
+  - a split that holds other ids than the labels file, gives an id another
+    client, or holds out no record;
   - a labels header whose taxonomy sha256 is not that of taxonomy v0;
   - an id repeated in the labels file or in the corpus;
   - a label id outside the nine taxonomy v0 ids, in any row: the file is not a
@@ -31,6 +40,7 @@ Skipped and counted as ``untitled_corpus_rows``: an untitled corpus row whose id
 has no labels row. It is not a drop, because the drops count label rows.
 
 Dropped and counted (each label row counts once, in this order):
+  held_out           the split holds the record out
   none_fits          the decision is none_fits
   missing_in_corpus  the id is not in the corpus
   repeated_label     a label id appears twice in the row
@@ -42,15 +52,17 @@ Output: one JSON line per kept row (sorted keys, ASCII). It holds text, so it
 stays under handoff/local/. It is opened as a new file (mode ``xb``) only after
 every check has passed; there is no temporary file.
 
-Printed: one JSON line of counts and the output's sha256. No id, title, text or
-path is printed, on success or on a stop.
+Printed: one JSON line of counts and the sha256 of the split and of the output.
+No id, title, text or path is printed, on success or on a stop.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import importlib.util
+import io
 import json
 import sys
 from collections import Counter
@@ -70,9 +82,15 @@ HEADER_TAXONOMY_KEY = "taxonomy_sha256"
 TAXONOMY_V0_SHA256 = "99e278cb064aec7b5c26b81ea85d1d823c22fe52e90745c08bce44b8732c7d17"
 
 ID_KEY = "id"
+CLIENT_KEY = "client"
 TITLE_KEY = "title"
 DECISIONS = ("confirm", "correct", "none_fits")
+# The split file's columns, and the two values of its third column.
+SPLIT_COLUMNS = ["client", "id", "split", "second_review"]
+HELD_OUT = "held_out"
+SPLIT_SIDES = (HELD_OUT, "train")
 DROP_REASONS = (
+    HELD_OUT,
     "none_fits",
     "missing_in_corpus",
     "repeated_label",
@@ -197,16 +215,73 @@ def check_labels(label_rows: list[tuple[int, dict[str, Any]]]) -> None:
         check_label_row(number, row)
 
 
+def read_split(path: Path) -> tuple[dict[str, tuple[str, str]], str]:
+    """Return ``({id: (client, side)}, sha256 of the file)``; stop on a bad line.
+
+    A message about one line names its number. No message names an id.
+    """
+    try:
+        raw = Path(path).read_bytes()
+    except OSError as err:
+        raise BuildError(f"cannot read the split file: {type(err).__name__}") from None
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise BuildError("the split file is not UTF-8") from None
+    reader = csv.reader(io.StringIO(text, newline=""))
+    sides: dict[str, tuple[str, str]] = {}
+    try:
+        if next(reader, None) != SPLIT_COLUMNS:
+            raise BuildError(f"split: the columns must be {','.join(SPLIT_COLUMNS)}")
+        for row in reader:
+            where = f"split line {reader.line_num}"
+            if len(row) != len(SPLIT_COLUMNS) or not all(map(_is_id, row)):
+                raise BuildError(f"{where}: needs {len(SPLIT_COLUMNS)} values")
+            client, item_id, side, _ = row
+            if side not in SPLIT_SIDES:
+                raise BuildError(f"{where}: split must be held_out or train")
+            if item_id in sides:
+                raise BuildError(f"{where}: a repeated id")
+            sides[item_id] = (client, side)
+    except csv.Error:
+        raise BuildError(f"split line {reader.line_num}: not valid CSV") from None
+    return sides, hashlib.sha256(raw).hexdigest()
+
+
+def check_split(
+    label_rows: list[tuple[int, dict[str, Any]]], sides: dict[str, tuple[str, str]]
+) -> set[str]:
+    """Return the held-out ids; stop unless the split fits the labels file.
+
+    Both files must hold the same ids, each with the same client, and at least
+    one record must be held out.
+    """
+    clients = {row[ID_KEY]: row.get(CLIENT_KEY) for _, row in label_rows}
+    if clients.keys() != sides.keys():
+        raise BuildError("stop: the split and the labels file hold different ids")
+    if any(clients[item_id] != client for item_id, (client, _) in sides.items()):
+        raise BuildError("stop: the split gives an id another client")
+    held_out = {item_id for item_id, (_, side) in sides.items() if side == HELD_OUT}
+    if not held_out:
+        raise BuildError("stop: the split holds out no record")
+    return held_out
+
+
 def build(
     label_rows: list[tuple[int, dict[str, Any]]],
     corpus_rows: list[tuple[int, dict[str, Any]]],
+    sides: dict[str, tuple[str, str]],
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Return ``(kept rows, dropped counts by reason)``; stop on a bad row first."""
     check_labels(label_rows)
+    held_out = check_split(label_rows, sides)
     corpus = {row[ID_KEY]: row for _, row in corpus_rows}
     dropped = dict.fromkeys(DROP_REASONS, 0)
     kept: list[dict[str, Any]] = []
     for _, row in label_rows:
+        if row[ID_KEY] in held_out:
+            dropped[HELD_OUT] += 1
+            continue
         if row[DECISION_KEY] == "none_fits":
             dropped["none_fits"] += 1
             continue
@@ -276,7 +351,7 @@ def write_rows(rows: list[dict[str, Any]], out: Path) -> str:
 
 
 def run(
-    labels_path: Path, header_path: Path, corpus_path: Path, out: Path
+    labels_path: Path, header_path: Path, corpus_path: Path, split_path: Path, out: Path
 ) -> dict[str, Any]:
     """Run every check, then open and write the output; return the counts."""
     check_header(header_path)
@@ -286,7 +361,8 @@ def run(
     check_unique(label_rows, "labels")
     check_unique(corpus_rows, "corpus")
     untitled = check_corpus(corpus_rows, {row[ID_KEY] for _, row in label_rows})
-    kept, dropped = build(label_rows, corpus_rows)
+    sides, split_sha = read_split(split_path)
+    kept, dropped = build(label_rows, corpus_rows, sides)
     if not kept:
         raise BuildError("stop: no row kept; load_rows refuses an empty file")
     sha = write_rows(kept, out)
@@ -295,6 +371,7 @@ def run(
         "kept": len(kept),
         "dropped": dropped,
         "untitled_corpus_rows": untitled,
+        "split_sha256": split_sha,
         "out_sha256": sha,
     }
 
@@ -307,6 +384,7 @@ def make_parser() -> argparse.ArgumentParser:
     parser.add_argument("--labels", type=Path, required=True, help="labels JSONL")
     parser.add_argument("--header", type=Path, required=True, help="labels header")
     parser.add_argument("--corpus", type=Path, required=True, help="corpus JSONL")
+    parser.add_argument("--split", type=Path, required=True, help="the split CSV")
     parser.add_argument(
         "--out", type=Path, required=True, help="a new file under handoff/local/"
     )
@@ -317,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
     """Run the command; print counts only; return the exit code."""
     args = make_parser().parse_args(argv)
     try:
-        counts = run(args.labels, args.header, args.corpus, args.out)
+        counts = run(args.labels, args.header, args.corpus, args.split, args.out)
     except BuildError as err:
         print(f"build_rows: {err}", file=sys.stderr)
         return err.exit_code
