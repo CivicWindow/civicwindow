@@ -28,6 +28,8 @@ sealed interface TransportResult {
  * Sends one GET request.
  *
  * An implementation must:
+ * - send the request once and never repeat it by itself, so that the connector's pause and
+ *   retry limit cover every request;
  * - follow no redirect itself, and return the status and the Location header, so that the
  *   connector applies the HTTPS rule and the pause to every request;
  * - give up after [timeoutMillis] and report [TransportFailure.TIMEOUT];

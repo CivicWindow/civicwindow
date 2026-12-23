@@ -98,7 +98,7 @@ internal class RunSetup(
     /** Makes the connection for an address. A test points it at its own server. */
     val connect: (URL) -> HttpsURLConnection = ::connectDirect,
     /** The transport of the network mode: the connector's own, sending each request once. */
-    val network: LegistarTransport = UrlConnectionTransport(open = { sendOnce(connect(it)) }),
+    val network: LegistarTransport = UrlConnectionTransport(open = connect),
     val now: () -> Instant = { Instant.now() },
     val millis: () -> Long = { System.nanoTime() / 1_000_000 },
     val pause: (Double) -> Unit = { seconds -> Thread.sleep((seconds * 1000).toLong()) },

@@ -20,10 +20,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Offline tests of [UrlConnectionTransport] over a fake connection and a fake time source.
+ * Offline tests of [UrlConnectionTransport], most over a fake connection and a fake time source.
  *
- * No socket is opened. They show what the class asks of a connection, not what the platform's
- * connection does with it.
+ * Those show what the class asks of a connection, not what the platform's connection does with
+ * it. Two tests use [LocalServer], which opens a socket on 127.0.0.1; nothing is sent outside
+ * the machine.
  */
 class UrlConnectionTransportTest {
     private var nanos = 0L
@@ -289,5 +290,44 @@ class UrlConnectionTransportTest {
             TransportFailure.NETWORK_ERROR,
             broken.get("https://example.invalid/", 1000, 10)
         )
+    }
+
+    @Test
+    fun aServerThatClosesWithoutAnAnswerIsAskedOnce() {
+        val url = "https://example.invalid/x"
+        // Java's own connection sends the GET a second time, so this test can fail.
+        LocalServer { null }.use { server ->
+            val plain = server.connect(URL(url))
+            plain.readTimeout = 5_000
+
+            runCatching { plain.responseCode }
+
+            assertEquals(2, server.requests.size)
+        }
+        LocalServer { null }.use { server ->
+            val result = UrlConnectionTransport(open = server::connect).get(url, 5_000, 100)
+
+            assertFailed(TransportFailure.NETWORK_ERROR, result)
+            assertEquals(listOf("GET /x HTTP/1.1"), server.requests)
+        }
+    }
+
+    @Test
+    fun theOneSocketConnectionStillChecksTheCertificateAndTheName() {
+        LocalServer { http("200 OK", "[]") }.use { server ->
+            // The certificate is not in the platform's own list.
+            val untrusted = UrlConnectionTransport(open = { server.open(it) })
+            // The certificate is for 127.0.0.1 and not for this name.
+            val wrongName = UrlConnectionTransport(open = { server.connect(it, "localhost") })
+
+            for (transport in listOf(untrusted, wrongName)) {
+                val result = transport.get("https://example.invalid/v1/x", 5_000, 100)
+
+                assertTrue(result is TransportResult.Failed)
+            }
+
+            assertEquals(0, server.requests.size)
+            assertEquals(2, server.connections)
+        }
     }
 }

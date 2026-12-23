@@ -1,21 +1,7 @@
 package org.civicwindow.data.legistar.countcheck
 
 import java.io.File
-import java.io.IOException
-import java.net.InetAddress
-import java.net.Proxy
-import java.net.ServerSocket
-import java.net.URI
-import java.net.URL
-import java.nio.file.Files
-import java.security.KeyStore
 import java.time.Instant
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
-import javax.net.ssl.HttpsURLConnection
-import javax.net.ssl.KeyManagerFactory
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManagerFactory
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -24,10 +10,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.civicwindow.data.legistar.JsonReplyParser
 import org.civicwindow.data.legistar.LegistarConnector
 import org.civicwindow.data.legistar.LegistarTransport
+import org.civicwindow.data.legistar.LocalServer
 import org.civicwindow.data.legistar.RegistryEntry
 import org.civicwindow.data.legistar.TransportFailure
 import org.civicwindow.data.legistar.TransportResult
 import org.civicwindow.data.legistar.UrlConnectionTransport
+import org.civicwindow.data.legistar.http
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -360,12 +348,6 @@ class CountCheckTest {
 
     @Test
     fun aDroppedConnectionIsAskedOnce() {
-        // Java's own connection sends the GET a second time, so this test can fail.
-        LocalServer { null }.use { server ->
-            UrlConnectionTransport(open = server::connect).get("$ROOT/x", 5_000, 100)
-
-            assertEquals(2, server.requests.size)
-        }
         val out = outDir()
         LocalServer { null }.use { server ->
             val code = runCountCheck(networkArgs(list(entry("alpha")), out, 1), over(server))
@@ -388,27 +370,6 @@ class CountCheckTest {
             assertEquals(1, server.requests.size)
         }
         assertEquals("50", city(out, 0).text("returned"))
-    }
-
-    @Test
-    fun theOneSocketConnectionStillChecksTheCertificateAndTheName() {
-        LocalServer { http("200 OK", matters(1)) }.use { server ->
-            // The certificate is not in the platform's own list.
-            val untrusted = UrlConnectionTransport(open = { sendOnce(server.open(it)) })
-            // The certificate is for 127.0.0.1 and not for this name.
-            val wrongName = UrlConnectionTransport(
-                open = { sendOnce(server.connect(it, "localhost")) }
-            )
-
-            for (transport in listOf(untrusted, wrongName)) {
-                val result = transport.get("$ROOT/x", 5_000, 100)
-
-                assertTrue(result is TransportResult.Failed)
-            }
-
-            assertEquals(0, server.requests.size)
-            assertEquals(2, server.connections)
-        }
     }
 
     @Test
@@ -533,12 +494,6 @@ private fun page(count: Int, extra: String = ""): TransportResult =
 
 private fun failed(): TransportResult = TransportResult.Failed(TransportFailure.NETWORK_ERROR)
 
-private fun http(status: String, body: String = "", header: String = ""): ByteArray {
-    val length = body.toByteArray().size
-    val head = "HTTP/1.1 $status\r\n${header}Content-Length: $length\r\nConnection: close\r\n\r\n"
-    return (head + body).toByteArray()
-}
-
 /** Answers the first request with a redirect and every later one with 50 matters. */
 private fun redirectingServer(): LocalServer {
     var asked = 0
@@ -559,99 +514,5 @@ private class Fake(private val answer: (Int) -> TransportResult) : LegistarTrans
     override fun get(url: String, timeoutMillis: Long, readLimit: Int): TransportResult {
         urls.add(url)
         return answer(urls.size)
-    }
-}
-
-/** A certificate for 127.0.0.1, made for this test run and kept in no file afterwards. */
-private object TestTls {
-    private const val WORD = "changeit"
-
-    val context: SSLContext by lazy(::build)
-
-    private fun build(): SSLContext {
-        val folder = Files.createTempDirectory("count-check-tls").toFile()
-        val store = File(folder, "server.p12")
-        val windows = System.getProperty("os.name").startsWith("Windows")
-        val name = if (windows) "bin/keytool.exe" else "bin/keytool"
-        val command = listOf(
-            File(System.getProperty("java.home"), name).path,
-            "-genkeypair", "-alias", "server", "-keyalg", "RSA", "-keysize", "2048",
-            "-validity", "2", "-dname", "CN=127.0.0.1", "-ext", "SAN=ip:127.0.0.1",
-            "-storetype", "PKCS12", "-keystore", store.path, "-storepass", WORD
-        )
-        val process = ProcessBuilder(command).redirectErrorStream(true).start()
-        val said = process.inputStream.bufferedReader().readText()
-        check(process.waitFor() == 0) { said }
-        val keys = KeyStore.getInstance("PKCS12")
-        store.inputStream().use { keys.load(it, WORD.toCharArray()) }
-        folder.deleteRecursively()
-        val own = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
-        own.init(keys, WORD.toCharArray())
-        val trusted = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-        trusted.init(keys)
-        val context = SSLContext.getInstance("TLS")
-        context.init(own.keyManagers, trusted.trustManagers, null)
-        return context
-    }
-}
-
-/** A TLS server on 127.0.0.1. [answer] gets a request line and gives the reply, or null. */
-private class LocalServer(private val answer: (String) -> ByteArray?) : AutoCloseable {
-    private val socket: ServerSocket = TestTls.context.serverSocketFactory
-        .createServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
-    private val received = CopyOnWriteArrayList<String>()
-    private val opened = AtomicInteger()
-    private val thread = Thread(::serve)
-
-    val requests: List<String>
-        get() = received.toList()
-
-    /** The connections the server accepted, whether or not a request came over them. */
-    val connections: Int
-        get() = opened.get()
-
-    init {
-        thread.isDaemon = true
-        thread.start()
-    }
-
-    /** A connection to this server for the path of [url], with the platform's own trust. */
-    fun open(url: URL, host: String = "127.0.0.1"): HttpsURLConnection {
-        val local = URI("https://$host:${socket.localPort}${url.file}").toURL()
-        return local.openConnection(Proxy.NO_PROXY) as HttpsURLConnection
-    }
-
-    /** The same, trusting this server's certificate. */
-    fun connect(url: URL, host: String = "127.0.0.1"): HttpsURLConnection {
-        val connection = open(url, host)
-        connection.sslSocketFactory = TestTls.context.socketFactory
-        return connection
-    }
-
-    private fun serve() {
-        while (!socket.isClosed) {
-            try {
-                socket.accept().use { client ->
-                    opened.incrementAndGet()
-                    client.soTimeout = 5_000
-                    val reader = client.getInputStream().bufferedReader(Charsets.ISO_8859_1)
-                    val first = reader.readLine() ?: return@use
-                    var header = reader.readLine()
-                    while (!header.isNullOrEmpty()) header = reader.readLine()
-                    received.add(first)
-                    answer(first)?.let { reply ->
-                        client.getOutputStream().write(reply)
-                        client.getOutputStream().flush()
-                    }
-                }
-            } catch (_: IOException) {
-                // The server was closed, or the client gave up.
-            }
-        }
-    }
-
-    override fun close() {
-        socket.close()
-        thread.join(1_000)
     }
 }
