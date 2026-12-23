@@ -41,7 +41,8 @@ new file:
              --decisions FILE --taxonomy civic-topics-v1.md
              --new-topic ID [--new-topic ID ...] --out FILE
 --first and --second are the two reviews of that pass, which give new topics
-only. --decisions has a row for each record where they differ, and for each
+only. As in compare, each row of --second with no labels carries a none_code.
+--decisions has a row for each record where they differ, and for each
 record with local_services that gets a new topic: final is the new topics that
 stand, and removed is [] or ["local_services"]. Where the two reviews agree,
 final has to be what they give. A record with a new topic becomes "correct",
@@ -53,7 +54,8 @@ changed, and exits as compare does.
 Two more commands read the labels of the 300 records and write one new file each:
   compare --labels FILE --second FILE --taxonomy civic-topics-v1.md --out FILE
   publish --labels FILE --split split_300.csv --taxonomy civic-topics-v1.md
-          --model NAME [--model NAME ...] --person ai_ml_lead --out FILE
+          --model NAME [--model NAME ...] --second-reviewer ai-review-data-lead
+          --out FILE
 
 compare reads id, client and labels from both files, and none_code from the
 second, and from the first in a row that has the key. It writes one row per
@@ -62,8 +64,8 @@ list of topic ids) and same. It prints how
 many rows are the same, how many differ, and for each topic how often only one
 side gave it. publish writes the five fields id, client, labels, split and
 reviewed_by of each record, sorted by client and id. reviewed_by lists the models
-in the order given, and for the 30 second-review rows it ends with the person.
-Neither command writes a decision, a reason code or a title.
+in the order given, and for the 30 second-review rows it ends with the second
+reviewer. Neither command writes a decision, a reason code or a title.
 
 Both exit with 2 and write nothing on a refused input: an id that is missing,
 extra or repeated, a client that differs between the files, a label that is not a
@@ -71,8 +73,8 @@ topic of taxonomy v1, and, for compare, a none_code on a row with labels or none
 on a row without. publish also refuses a labels file in which no row has one of
 the four topics that v1 adds, or in which no row has one of the other nine, a
 split without exactly 100 held_out rows and 30 second_review rows, a
-second_review row that is not held_out, a person
-other than ai_ml_lead, a repeated name, and a call without a model. The out path
+second_review row that is not held_out, a second reviewer other than
+ai-review-data-lead, a repeated name, and a call without a model. The out path
 must be a new file. A file system without hard links exits 1. No message holds a
 record's id; a fault in a row names its file and line.
 """
@@ -409,7 +411,7 @@ def check(selection, labels, weak_labels, taxonomy, join_header, stale_clients, 
 # ------------------------------------------------------- compare and publish
 
 NONE_CODES = REASON_CODES["none_fits"]
-PERSON = "ai_ml_lead"
+SECOND_REVIEWER = "ai-review-data-lead"
 HELD_OUT = "held_out"
 SPLIT_SIDES = (HELD_OUT, "train")
 SPLIT_COLUMNS = ["client", "id", "split", "second_review"]
@@ -587,22 +589,22 @@ def check_split(sides):
             raise InputError(f"{where}: a second_review row that is not held_out")
 
 
-def check_reviewers(models, person):
-    """Refuse a call without a model, a person other than PERSON, or a repeat."""
+def check_reviewers(models, second_reviewer):
+    """Refuse no model, a second reviewer that is not SECOND_REVIEWER, or a repeat."""
     if not models:
         raise InputError("publish needs at least one --model")
-    if person != PERSON:
-        raise InputError(f"--person must be {PERSON}")
-    names = [*models, person]
+    if second_reviewer != SECOND_REVIEWER:
+        raise InputError(f"--second-reviewer must be {SECOND_REVIEWER}")
+    names = [*models, second_reviewer]
     if not all(map(is_text, names)):
         raise InputError("a model name is blank")
     if len(set(names)) != len(names):
-        raise InputError("a model or person name is repeated")
+        raise InputError("a model or second reviewer name is repeated")
 
 
-def publish(labels, split, taxonomy, models, person, out):
+def publish(labels, split, taxonomy, models, second_reviewer, out):
     """Write the published labels file and return the counts."""
-    check_reviewers(models, person)
+    check_reviewers(models, second_reviewer)
     topics, taxonomy_sha256 = read_taxonomy(taxonomy)
     marks, labels_sha256 = read_label_rows(labels, "the labels", topics)
     sides, split_sha256 = read_split(split)
@@ -622,7 +624,7 @@ def publish(labels, split, taxonomy, models, person, out):
             "client": client,
             "labels": sorted(label_set),
             "split": side,
-            "reviewed_by": [*models, person] if asked else list(models),
+            "reviewed_by": [*models, second_reviewer] if asked else list(models),
         }
         lines.append(json_line(row))
         for topic in label_set:
@@ -636,7 +638,7 @@ def publish(labels, split, taxonomy, models, person, out):
         "train": len(lines) - held,
         "second_review": SECOND_REVIEW_COUNT,
         "models": list(models),
-        "person": person,
+        "second_reviewer": second_reviewer,
         "topics": per_topic,
         "inputs": {
             "labels_sha256": labels_sha256,
@@ -843,7 +845,7 @@ def make_parser():
         help="a model that labelled every row; repeat for each model, in order",
     )
     publish_parser.add_argument(
-        "--person", required=True, help="who reviewed the second-review rows"
+        "--second-reviewer", required=True, help="who reviewed the second-review rows"
     )
     publish_parser.add_argument("--out", required=True, help="a new labels file")
     join_parser = commands.add_parser("add-topics", help="add a later pass's topics")
@@ -889,7 +891,7 @@ def run_command(args):
                 args.split,
                 args.taxonomy,
                 args.model,
-                args.person,
+                args.second_reviewer,
                 args.out,
             )
     except NoHardLinkError as err:

@@ -549,5 +549,5 @@ def test_publish_takes_the_split_file_that_split_writes(tmp_path, monkeypatch):
     labels = [publishing.label_set(index) for index in range(len(pairs))]
     assert [row["labels"] for row in rows] == labels
     for row, asked in zip(rows, drawn, strict=True):
-        person = [publishing.PERSON] if asked["second_review"] == "yes" else []
-        assert row["reviewed_by"] == [*publishing.MODELS, *person]
+        again = [publishing.SECOND_REVIEWER] if asked["second_review"] == "yes" else []
+        assert row["reviewed_by"] == [*publishing.MODELS, *again]

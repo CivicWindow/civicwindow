@@ -28,7 +28,7 @@ from ml.labelling import check_labels
 TOPICS = ("housing", "zoning", "transportation", "health")
 NONE_CODES = ("no_v0_topic", "title_unclear")
 MODELS = ("ai-review-1", "ai-review-2")
-PERSON = "ai_ml_lead"
+SECOND_REVIEWER = "ai-review-data-lead"
 MARK = "zzmark"
 PLANTED = "zzmark planted title"
 TAXONOMY = (
@@ -189,14 +189,14 @@ def run_compare(out=COMPARE_OUT, second=SECOND, taxonomy=TAXONOMY_FILE):
     return check_labels.main([*argv, "--taxonomy", taxonomy, "--out", out])
 
 
-def publish_argv(models=MODELS, person=PERSON, out=PUBLISH_OUT):
+def publish_argv(models=MODELS, second_reviewer=SECOND_REVIEWER, out=PUBLISH_OUT):
     """Return the publish arguments: --model once for each model."""
     argv = ["publish", "--labels", full_labels(), "--split", SPLIT]
     argv += ["--taxonomy", TAXONOMY_FILE]
     for model in models:
         argv += ["--model", model]
-    if person is not None:
-        argv += ["--person", person]
+    if second_reviewer is not None:
+        argv += ["--second-reviewer", second_reviewer]
     return [*argv, "--out", out]
 
 
@@ -505,9 +505,9 @@ def test_publish_writes_the_five_keys_in_order_and_the_right_marks(capsys):
         client, record_id, side, asked = split[row["id"]]
         assert row["split"] == side
         assert row["labels"] == labels[record_id]
-        marks = list(MODELS) + ([PERSON] if asked == "yes" else [])
+        marks = list(MODELS) + ([SECOND_REVIEWER] if asked == "yes" else [])
         assert row["reviewed_by"] == marks
-    assert sum(1 for row in rows if PERSON in row["reviewed_by"]) == 30
+    assert sum(1 for row in rows if SECOND_REVIEWER in row["reviewed_by"]) == 30
     assert sum(1 for row in rows if row["split"] == "held_out") == 100
     assert MARK not in text.lower()
     shown = capsys.readouterr()
@@ -519,7 +519,7 @@ def test_publish_writes_the_five_keys_in_order_and_the_right_marks(capsys):
     sides = (summary["held_out"], summary["train"], summary["second_review"])
     assert sides == (100, 200, 30)
     assert summary["models"] == list(MODELS)
-    assert summary["person"] == PERSON
+    assert summary["second_reviewer"] == SECOND_REVIEWER
     counted = Counter(topic for row in rows for topic in row["labels"])
     assert summary["topics"] == {topic: counted[topic] for topic in TOPICS}
     assert summary["inputs"] == {
@@ -544,7 +544,7 @@ def test_publish_accepts_one_model(capsys):
     make_inputs()
     assert run_publish(models=["ai-review-1"]) == 0
     marks = {tuple(row["reviewed_by"]) for row in read_jsonl(PUBLISH_OUT)}
-    assert marks == {("ai-review-1",), ("ai-review-1", PERSON)}
+    assert marks == {("ai-review-1",), ("ai-review-1", SECOND_REVIEWER)}
 
 
 def drop_label(labels, split):
@@ -687,27 +687,50 @@ def test_publish_refuses_a_taxonomy_that_is_not_v1(capsys):
 @pytest.mark.parametrize(
     ("kwargs", "fragment"),
     [
-        ({"person": "someone_else"}, "--person must be ai_ml_lead"),
-        ({"person": "Ai_ml_lead"}, "--person must be ai_ml_lead"),
-        ({"models": [MODELS[0], MODELS[0]]}, "a model or person name is repeated"),
-        ({"models": [MODELS[0], PERSON]}, "a model or person name is repeated"),
+        (
+            {"second_reviewer": "someone_else"},
+            "--second-reviewer must be ai-review-data-lead",
+        ),
+        (
+            {"second_reviewer": "AI-review-data-lead"},
+            "--second-reviewer must be ai-review-data-lead",
+        ),
+        (
+            {"second_reviewer": "ai_ml_lead"},
+            "--second-reviewer must be ai-review-data-lead",
+        ),
+        (
+            {"models": [MODELS[0], MODELS[0]]},
+            "a model or second reviewer name is repeated",
+        ),
+        (
+            {"models": [MODELS[0], SECOND_REVIEWER]},
+            "a model or second reviewer name is repeated",
+        ),
         ({"models": [MODELS[0], "  "]}, "a model name is blank"),
     ],
-    ids=["other-person", "other-case", "repeated-model", "model-is-person", "blank"],
+    ids=[
+        "other-reviewer",
+        "other-case",
+        "old-mark",
+        "repeated-model",
+        "model-is-reviewer",
+        "blank",
+    ],
 )
-def test_publish_refuses_a_bad_person_or_name_and_writes_nothing(
+def test_publish_refuses_a_bad_reviewer_or_name_and_writes_nothing(
     capsys, kwargs, fragment
 ):
-    """Check that a wrong person, a repeated name or a blank name exits 2."""
+    """Check that a wrong second reviewer, a repeated or a blank name exits 2."""
     make_inputs()
     message = refused(capsys, run_publish(**kwargs))
     assert fragment in message
 
 
-def test_publish_without_a_model_or_a_person_is_refused_by_the_parser(capsys):
-    """Check that a call without --model or --person exits 2 and writes nothing."""
+def test_publish_without_a_model_or_a_reviewer_is_refused_by_the_parser(capsys):
+    """Check that no --model, or no --second-reviewer, exits 2 and writes nothing."""
     make_inputs()
-    for argv in (publish_argv(models=[]), publish_argv(person=None)):
+    for argv in (publish_argv(models=[]), publish_argv(second_reviewer=None)):
         with pytest.raises(SystemExit) as stopped:
             check_labels.main(argv)
         assert stopped.value.code == 2
@@ -798,7 +821,7 @@ def test_the_check_options_are_the_same_and_the_new_commands_have_their_own():
     published = parser.parse_args(publish_argv(out="o"))
     assert published.command == "publish"
     assert published.model == list(MODELS)
-    assert published.person == PERSON
+    assert published.second_reviewer == SECOND_REVIEWER
     assert published.split == SPLIT
     assert published.out == "o"
 
