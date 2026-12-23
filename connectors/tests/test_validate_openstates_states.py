@@ -1,8 +1,9 @@
-"""Offline tests of the per-state rows (ticket L365), T-1 to T-6a.
+"""Offline tests of the per-state rows, T-1 to T-7 and TX-1 to TX-4.
 
 The made-up parts are those of test_validate_openstates.py. A real connection
 fails here too. The one committed input is a list of 50 bill identifiers from
-a Wisconsin run; every bill, bulk row, pin and member size is made up.
+a Wisconsin run. Every zip, bill and bulk row is made up; the pins, sizes and
+member names of the five further states are those of their real files.
 """
 
 import dataclasses
@@ -162,19 +163,92 @@ def test_the_wisconsin_row_holds_the_pinned_parts():
     )
 
 
-@pytest.mark.parametrize("state", FURTHER)
-def test_a_further_state_row_is_empty_until_it_is_pinned(state):
-    """A further state has a session and a folder, and no pin or mapping."""
+# State, session, file bytes, sha256, members, unpacked bytes and member ending.
+PINNED = [
+    (
+        "washington",
+        "2023-2024 Regular Session",
+        47536140,
+        "7957bb5d614246d7f5236a75aff605faa7abec7d1eb4713e9f9183199e158f3b",
+        14,
+        47533938,
+        "_bills.csv",
+    ),
+    (
+        "georgia",
+        "2023-2024 Regular Session",
+        57060028,
+        "da2dc819ae05a0af7b1f7b97445b6e205fa574b7339d6773ce542cec95e45b8a",
+        13,
+        57058096,
+        "_bills.csv",
+    ),
+    (
+        "north_carolina",
+        "2023-2024 Session",
+        20691722,
+        "22a26e28ad410e6075f1be3c5a59f57f26245e12ef3ded076922427c8c028002",
+        12,
+        20690078,
+        "_bills.csv",
+    ),
+    (
+        "texas",
+        "88th Legislature (2023)",
+        56768783,
+        "9712b355665973d9415e2da190029f0cfd2792154ef2d7dac5902aecdd704698",
+        11,
+        56767311,
+        "_88_bills.csv",
+    ),
+    (
+        "florida",
+        "2023 Regular Session",
+        30013509,
+        "29e7079937a2c4919e66652bbe9d1d3521c989d822152b779861b3d286dea2a8",
+        15,
+        30011423,
+        "_bills.csv",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("state", "session", "size", "digest", "count", "unpacked", "ending"), PINNED
+)
+def test_a_further_state_row_loads(
+    state, session, size, digest, count, unpacked, ending
+):
+    """T-7. The row gives its session, its pinned file and its mapping table."""
     row = script.STATES[state]
-    assert row.pin() is None
-    assert row.mapping() is None
-    assert row.folder == f"L365_run/{state}"
-    assert (row.bulk_size, row.bulk_sha256, row.member_sizes) == (0, "", ())
+    assert (row.session_name, row.folder) == (session, f"L365_run/{state}")
+    assert row.pin() == script.BulkPin(size, digest)
+    mapping = row.mapping()
+    assert (mapping.member_suffix, mapping.max_members) == (ending, count)
+    assert mapping.max_unpacked_bytes == unpacked
+    assert mapping.identifier_column == "identifier"
+    assert mapping.session_column == "session_identifier"
+    assert mapping.fields == script.COMPARED_FIELDS
+
+
+def emptied(row):
+    """Return the row with no pinned file and no mapping."""
+    return dataclasses.replace(
+        row,
+        bulk_size=0,
+        bulk_sha256="",
+        member_sizes=(),
+        member_suffix="",
+        identifier_column="",
+        session_column="",
+        compared_fields=(),
+    )
 
 
 @pytest.mark.parametrize("state", FURTHER)
 def test_an_empty_row_is_refused_before_the_key(tmp_path, monkeypatch, state):
     """T-2. From the command line, an empty row stops with no key read."""
+    monkeypatch.setitem(script.STATES, state, emptied(script.STATES[state]))
     watched = environment()
     api = FakeApi()
     clone = tmp_path / "clone"
@@ -220,6 +294,89 @@ def test_a_zip_is_bounded_by_its_rows_sizes(tmp_path, sizes, extra, expected):
     _, _, report = run_row(tmp_path, row, bulk, api_for(row), env)
     assert classes(report) == expected
     assert (env.asked == []) == bool(expected)
+
+
+TEXAS_BILLS = "TX/88/TX_88_bills.csv"
+TEXAS_RELATED = "TX/88/TX_88_bill_related_bills.csv"
+# A made-up related-bills member: it has no session column, so reading it fails.
+RELATED = b"id,identifier\r\nmade-up-1,AB 1\r\n"
+
+
+def texas_zip(tmp_path, with_bills=True):
+    """Pin a made-up zip with the related-bills member and maybe the bills one."""
+    members = {TEXAS_RELATED: RELATED}
+    if with_bills:
+        members[TEXAS_BILLS] = csv_bytes(bulk_rows())
+    return pinned(tmp_path, script.STATES["texas"], members)
+
+
+def refusal(bulk, mapping, pin):
+    """Return the failure class that reading the bulk file raises."""
+    with pytest.raises(script.StepError) as caught:
+        script.read_bulk(bulk, mapping, pin)
+    return caught.value.failure_class
+
+
+def test_the_shared_ending_is_refused_for_the_texas_names(tmp_path):
+    """TX-1. With the other states' ending, two names match and none is read."""
+    bulk, row = texas_zip(tmp_path)
+    mapping = dataclasses.replace(row.mapping(), member_suffix=script.MEMBER_SUFFIX)
+    assert refusal(bulk, mapping, row.pin()) == "bad_bulk_file"
+
+
+def test_the_texas_ending_reads_the_bills_member(tmp_path):
+    """TX-2. The row's own ending reads the bills, not the related bills."""
+    bulk, row = texas_zip(tmp_path)
+    rows, _ = script.read_bulk(bulk, row.mapping(), row.pin())
+    assert list(rows) == [item["identifier"] for item in bulk_rows()]
+
+
+def test_the_related_bills_member_alone_is_refused(tmp_path):
+    """TX-3. With no bills member, no name has the Texas ending."""
+    bulk, row = texas_zip(tmp_path, with_bills=False)
+    assert refusal(bulk, row.mapping(), row.pin()) == "bad_bulk_file"
+
+
+# Each further state's member names: its folder and prefix, then the member kind.
+FOLDERS = {
+    "washington": "WA/2023-2024/WA_2023-2024_",
+    "georgia": "GA/2023_24/GA_2023_24_",
+    "north_carolina": "NC/2023/NC_2023_",
+    "texas": "TX/88/TX_88_",
+    "florida": "FL/2023/FL_2023_",
+}
+COMMON_KINDS = (
+    "bills",
+    "bill_actions",
+    "bill_sources",
+    "bill_sponsorships",
+    "bill_versions",
+    "bill_version_links",
+    "organizations",
+)
+VOTE_KINDS = ("votes", "vote_people", "vote_counts", "vote_sources")
+DOCUMENT_KINDS = ("bill_documents", "bill_document_links")
+OTHER_KINDS = {
+    "washington": (*DOCUMENT_KINDS, *VOTE_KINDS),
+    "georgia": ("bill_abstracts", *VOTE_KINDS),
+    "north_carolina": VOTE_KINDS,
+    "texas": ("bill_related_bills", *DOCUMENT_KINDS),
+    "florida": ("bill_abstracts", *DOCUMENT_KINDS, *VOTE_KINDS),
+}
+
+
+@pytest.mark.parametrize("state", FURTHER)
+def test_one_name_of_a_states_members_has_the_rows_ending(tmp_path, state):
+    """TX-4. Of each row's own member names, only the bills name is picked."""
+    kinds = COMMON_KINDS + OTHER_KINDS[state]
+    names = [f"{FOLDERS[state]}{kind}.csv" for kind in kinds] + ["README"]
+    members = {name: b"made up" for name in names}
+    members[names[0]] = csv_bytes(bulk_rows())
+    bulk, row = pinned(tmp_path, script.STATES[state], members)
+    assert len(names) == row.mapping().max_members
+    assert [name for name in names if name.endswith(row.member_suffix)] == names[:1]
+    rows, _ = script.read_bulk(bulk, row.mapping(), row.pin())
+    assert list(rows) == [item["identifier"] for item in bulk_rows()]
 
 
 @pytest.mark.parametrize("state", FURTHER)
