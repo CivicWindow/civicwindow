@@ -559,6 +559,7 @@ class LegistarConnectorTest {
                 good.copy(client = "Example City"),
                 good.copy(client = ""),
                 good.copy(apiRoot = "http://example.invalid/v1"),
+                good.copy(apiRoot = "https://example.invalid/v1/"),
                 good.copy(municipality = " "),
                 good.copy(authority = " "),
                 good.copy(accessMethod = ""),
