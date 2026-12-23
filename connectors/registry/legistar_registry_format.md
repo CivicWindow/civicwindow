@@ -30,7 +30,7 @@ Exactly these keys. The values are L323's limits as defaults (`validate_legistar
 | Key | Default | Bound the model checks |
 |---|---|---|
 | `pause_seconds` | 1.0 | a number of at least 1.0 [P]: one request at a time with a pause before each request but the first, as L323 did |
-| `max_retries` | 2 | a whole number of at least 0 |
+| `max_retries` | 2 | a whole number from 0 to 10 |
 | `timeout_seconds` | 30.0 | a number above 0 |
 | `max_body_bytes` | 20000000 | a whole number of at least 1. **Not modeled:** the model is given bodies, so the size cap is a rule of the real connector only |
 | `page_size` | 50 [P] | a whole number from 1 to 1000. 1000 is the most one reply may hold (`LEGISTAR_SOURCE_TERMS.md`, "Usage notes": "queries replies are limited to 1000 responses"). 50 is the size of L323's one request. **The synthetic example sets 3** to keep the fixtures short |

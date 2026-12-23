@@ -23,6 +23,8 @@ SELECTION_ORDER = "MatterId asc"
 # One reply is limited to 1000 responses (LEGISTAR_SOURCE_TERMS.md, Usage notes).
 REPLY_LIMIT = 1000
 MIN_PAUSE_SECONDS = 1.0
+# The registry format allows at most 10 retries (legistar_registry_format.md).
+RETRY_LIMIT = 10
 ENTRY_KEYS = (
     "client",
     "api_root",
@@ -115,7 +117,8 @@ def check_health(health):
         raise ModelError("bad_entry")
     if not is_positive_number(health["timeout_seconds"]):
         raise ModelError("bad_entry")
-    if not is_whole_number(health["max_retries"], 0):
+    retries = health["max_retries"]
+    if not is_whole_number(retries, 0) or retries > RETRY_LIMIT:
         raise ModelError("bad_entry")
     if not is_whole_number(health["max_body_bytes"], 1):
         raise ModelError("bad_entry")
