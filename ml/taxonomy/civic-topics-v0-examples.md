@@ -51,7 +51,7 @@ Three example records for each of the nine topics of [civic topic taxonomy v0](c
 
 ## Source categories
 
-These are the values of a record's category field (`MatterTypeName`) that the label rules in `ml/labelling/weak_label_rules_v0_r2.json` tie to each topic; a category is a hint and doesn't decide a label.
+These are the values of a record's category field (`MatterTypeName`) that the label rules in `ml/labelling/weak_label_rules_v0_r2.json` tie to each topic; a category match gives only a provisional label, which a review can change.
 
 | topic | source categories |
 |---|---|
