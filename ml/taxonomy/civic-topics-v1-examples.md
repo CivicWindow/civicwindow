@@ -1,12 +1,12 @@
-# Examples and source categories for civic topic taxonomy v0
+# Examples and source categories for civic topic taxonomy v1
 
-Three example records for each of the nine topics of [civic topic taxonomy v0](civic-topics-v0.md). The topic ids and their definitions are in that file. This page shows what kind of record each topic covers and which source categories the label rules tie to it.
+Three example records for each of the thirteen topics of [civic topic taxonomy v1](civic-topics-v1.md). The topic ids and their definitions are in that file. This page shows what kind of record each topic covers and which source categories the label rules tie to it.
 
 | field | value |
 |---|---|
-| Taxonomy version | v0 |
+| Taxonomy version | v1 |
 | Related ticket | L111, issue #28 |
-| Record source | The 27 examples come from public legislative records of eleven local governments, read through the Legistar web API. The records themselves are not part of this repository. |
+| Record source | The 39 examples come from public legislative records of eleven local governments, read through the Legistar web API. The records themselves are not part of this repository. |
 | Retrieval date | 2026-12-11 |
 
 ## How to read the examples
@@ -48,10 +48,22 @@ Three example records for each of the nine topics of [civic topic taxonomy v0](c
 | `local_services` | Agreement for the city's animal services office to handle county animal cruelty cases outside city limits. | Austin, TX | 26578 | 2025-09-02 | https://webapi.legistar.com/v1/austintexas/matters/26578 |
 | `local_services` | Board work session on the county's animal services ordinance. | Seminole County, FL | 7318 | 2026-10-28 | https://webapi.legistar.com/v1/seminolecountyfl/matters/7318 |
 | `local_services` | Council item on a live-fire training building for the city's fire department. | Charlotte, NC | 30325 | 2026-11-09 | https://webapi.legistar.com/v1/charlottenc/matters/30325 |
+| `government_elections` | Ordinance changing civil service rules so that city employees finish probation before they may stand for the commission seats that employees elect. | Seattle, WA | 17508 | 2026-09-01 | https://webapi.legistar.com/v1/seattle/matters/17508 |
+| `government_elections` | County board updates its own procedures because its membership grows from seven to nine. | Orange County, FL | 19831 | 2026-11-23 | https://webapi.legistar.com/v1/occompt/matters/19831 |
+| `government_elections` | Commissioners are asked to endorse the conduct rules that apply to their own members. | Seminole County, FL | 7359 | 2026-11-12 | https://webapi.legistar.com/v1/seminolecountyfl/matters/7359 |
+| `courts_justice` | Resolution to approve a settlement in which the county pays an elevator company. | Miami-Dade County, FL | 1132 | 2016-06-01 | https://webapi.legistar.com/v1/miamidade/matters/1132 |
+| `courts_justice` | A council committee receives the inspector general's report on the city's live crime-monitoring center and video cameras. | Seattle, WA | 17777 | 2026-12-03 | https://webapi.legistar.com/v1/seattle/matters/17777 |
+| `courts_justice` | Request to reduce the short-term borrowing set aside for a probate court's office project, now being closed out. | Harris County, TX | 49896 | 2026-11-16 | https://webapi.legistar.com/v1/harriscountytx/matters/49896 |
+| `health` | Agreement to help pay for rides to mental health services for county residents without insurance. | Seminole County, FL | 7298 | 2026-10-26 | https://webapi.legistar.com/v1/seminolecountyfl/matters/7298 |
+| `health` | Request to renew agreements with several health organizations for HIV services under the Ryan White program. | Harris County, TX | 49443 | 2026-10-29 | https://webapi.legistar.com/v1/harriscountytx/matters/49443 |
+| `health` | A company applies for county certificates to carry wheelchair and stretcher patients on medical trips that are not emergencies. | Miami-Dade County, FL | 1200 | 2018-04-10 | https://webapi.legistar.com/v1/miamidade/matters/1200 |
+| `business_work` | Ordinance on paying a living wage to some hourly workers of businesses that lease county property. | Miami-Dade County, FL | 1255 | 2018-06-15 | https://webapi.legistar.com/v1/miamidade/matters/1255 |
+| `business_work` | Agreement between the county and the city of Orlando on certifying small businesses. | Orange County, FL | 19779 | 2026-11-10 | https://webapi.legistar.com/v1/occompt/matters/19779 |
+| `business_work` | Proposed ordinance making operators of data centers get a license and follow rules on how they run. | Austin, TX | 29594 | 2026-11-17 | https://webapi.legistar.com/v1/austintexas/matters/29594 |
 
 ## Source categories
 
-These are the values of a record's category field (`MatterTypeName`) that the label rules in `ml/labelling/weak_label_rules_v0_r2.json` tie to each topic; a category match gives only a provisional label, which a review can change.
+These are the values of a record's category field (`MatterTypeName`) that the label rules in `ml/labelling/weak_label_rules_v0_r2.json` tie to each topic; a category match gives only a provisional label, which a review can change. Those rules were written for v0, so they tie none to the four topics that v1 adds.
 
 | topic | source categories |
 |---|---|
@@ -64,3 +76,7 @@ These are the values of a record's category field (`MatterTypeName`) that the la
 | `public_space` | none in the rules |
 | `development` | `Demolition Permit` |
 | `local_services` | `License` |
+| `government_elections` | none in the rules |
+| `courts_justice` | none in the rules |
+| `health` | none in the rules |
+| `business_work` | none in the rules |
