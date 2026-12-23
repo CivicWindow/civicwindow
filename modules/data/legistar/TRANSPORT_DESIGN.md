@@ -1,6 +1,6 @@
 # Legistar transport and reply parser (ticket L362, Phase A)
 
-**Status:** Draft, written by LEAD_EXEC_1 under `DISPATCH_L362_PHASEA.md` and ticket T-020r2 (sha256 `cedaba1acca766c6cf0689be0eb5e6d1791b59e4d2e555934d04eaa36424a10f`). Nothing was compiled or run. Library and platform behavior marked **unverified** comes from general knowledge and is settled by the first build and run.
+**Status:** Draft, written by LEAD_EXEC_1 under `DISPATCH_L362_PHASEA.md` and ticket T-020r2 (sha256 `cedaba1acca766c6cf0689be0eb5e6d1791b59e4d2e555934d04eaa36424a10f`). The code compiles, and its unit tests ran in job `android-unit-tests` of workflow run 51423178435. They use a fake connection and made-up replies, so library and platform behavior marked **unverified** still comes from general knowledge, unless its line names a test.
 
 ## 1. Requirements and constraints
 
