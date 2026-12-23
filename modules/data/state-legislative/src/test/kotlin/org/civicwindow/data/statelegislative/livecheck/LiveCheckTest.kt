@@ -395,8 +395,8 @@ class LiveCheckTest {
             Reply(200, pageBody((index + 1)..(index + 1), 100, index + 1))
         }
         val finished = runCheck(bulkZip(), api)
-        assertStopped(finished, "request_limit", LiveTransport.REQUEST_LIMIT)
-        assertEquals(LiveTransport.REQUEST_LIMIT, number(finished.report, "bills_collected"))
+        assertStopped(finished, "request_limit", 10)
+        assertEquals(10, number(finished.report, "bills_collected"))
     }
 
     @Test

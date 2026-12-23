@@ -171,12 +171,12 @@ class LiveTransportTest {
     @Test
     fun theRequestAfterTheLimitIsRefusedAndTheReasonIsRemembered() = runTest {
         val transport = transport()
-        repeat(LiveTransport.REQUEST_LIMIT) { transport.send(aRequest()) }
+        repeat(10) { transport.send(aRequest()) }
         assertNull(transport.stopReason)
         assertTrue(failsToSend(transport, aRequest()))
         assertEquals("request_limit", transport.stopReason)
-        assertEquals(LiveTransport.REQUEST_LIMIT, transport.requestsSent)
-        assertEquals(LiveTransport.REQUEST_LIMIT, opened.size)
+        assertEquals(10, transport.requestsSent)
+        assertEquals(10, opened.size)
     }
 
     @Test
