@@ -5,10 +5,9 @@ which includes DuplicatePairError) is counted by its reason and skipped.
 A SourceLinkError is not caught: a pending pattern, or any other SourceLinkError,
 stops the build, and nothing is returned or written.
 
-The choices still open come in as parameters with no defaults:
-the pairs per interest, the pair_id form and the output path. The near-match
-minimum and the per-client share are not drafted; the caller gives the records
-in the order to try them.
+The pairs per interest, the pair_id form and the output path come in as parameters
+with no defaults, and the caller gives the records in the order to try them.
+make_pairs.py sets all of these for the pairs file.
 """
 
 from __future__ import annotations

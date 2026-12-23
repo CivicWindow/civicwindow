@@ -201,9 +201,16 @@ def tiny_config(tmp_path: Path) -> Path:
     return path
 
 
-def _tiny_run(config: Path, out: Path, data_path: Path | None = None) -> dict:
+def _tiny_run(
+    config: Path,
+    out: Path,
+    data_path: Path | None = None,
+    train_seed: int | None = None,
+) -> dict:
     """Run train.run with the tiny model and return score.json."""
-    score_path = train.run(config, out, data_path, model_factory=tiny_factory)
+    score_path = train.run(
+        config, out, data_path, model_factory=tiny_factory, train_seed=train_seed
+    )
     return json.loads(score_path.read_text(encoding="ascii"))
 
 
@@ -329,6 +336,23 @@ def test_t4_a_zero_denominator_gives_zero() -> None:
     assert result["per_topic"]["c"] == {"precision": 0.0, "recall": 0.0, "f1": 0.0}
 
 
+def test_t4_threshold_table_has_exact_values() -> None:
+    """Check two thresholds; a probability equal to the threshold counts as shown."""
+    y_true = [[1, 1, 0], [1, 0, 0]]
+    y_prob = [[0.9, 0.8, 0.1], [0.2, 0.7, 0.3]]
+    half, high = score.threshold_table(y_true, y_prob, (0.5, 0.8), THREE)
+    # At 0.5 three results are shown and two of them are right; three are true.
+    assert half["metrics"] == score.score(y_true, y_prob, 0.5, THREE)
+    assert half["micro_precision"] == pytest.approx(2 / 3)
+    assert half["micro_recall"] == pytest.approx(2 / 3)
+    assert (half["share_below"], half["rows_without_topic"]) == (0.5, 0)
+    # At 0.8 the first row keeps both topics and the second row has none left.
+    assert (high["threshold"], high["micro_precision"]) == (0.8, 1.0)
+    assert high["micro_recall"] == pytest.approx(2 / 3)
+    assert high["share_below"] == pytest.approx(4 / 6)
+    assert high["rows_without_topic"] == 1
+
+
 @pytest.mark.parametrize(
     ("y_true", "y_prob", "threshold"),
     [
@@ -450,21 +474,33 @@ def test_t7_bad_configs_are_refused(
 # T-8 and T-8b: the tiny-model smoke run.
 
 SCORE_FIELDS = {
+    "baseline",
     "checkpoint_bytes",
+    "checkpoint_files",
     "config_sha256",
     "data_digest",
     "data_source",
     "elapsed_s",
     "eval_ids",
+    "eval_rows_per_topic",
     "metrics",
     "model_identity",
     "repeat_tolerance",
+    "score_kind",
     "seeds",
     "step_losses",
     "threshold",
+    "threshold_table",
     "train_rows",
     "versions",
 }
+
+
+def test_t8_the_most_frequent_topic_and_a_tie() -> None:
+    """Check the simple rule's topic; on a tie the first label is taken."""
+    rows = [{"labels": [LABELS[2]]}, {"labels": [LABELS[1], LABELS[2]]}]
+    assert train.most_frequent_topic(rows) == LABELS[2]
+    assert train.most_frequent_topic(rows[1:]) == LABELS[1]
 
 
 def test_t8_tiny_run_writes_every_field(tiny_config: Path, tmp_path: Path) -> None:
@@ -476,6 +512,14 @@ def test_t8_tiny_run_writes_every_field(tiny_config: Path, tmp_path: Path) -> No
     assert set(metrics) == {"per_topic", "micro_f1", "macro_f1", "eval_rows"}
     assert set(metrics["per_topic"]) == set(LABELS)
     assert metrics["eval_rows"] == len(record["eval_ids"]) == 9
+    assert record["score_kind"] == "validation"
+    assert set(record["eval_rows_per_topic"]) == set(LABELS)
+    assert all(0 <= n <= 9 for n in record["eval_rows_per_topic"].values())
+    table = record["threshold_table"]
+    assert [entry["threshold"] for entry in table] == list(train.TABLE_THRESHOLDS)
+    assert record["baseline"]["always"] in LABELS
+    assert set(record["baseline"]["metrics"]) == set(metrics)
+    assert len(record["checkpoint_files"]["model.safetensors"]) == 64
     identity = record["model_identity"]
     assert identity["weights_loaded"] is False
     assert set(identity["source_files"]) == set(SOURCE_FILES)
@@ -494,6 +538,9 @@ def test_t8b_same_seed_gives_metrics_within_the_tolerance(
     second = _tiny_run(tiny_config, tmp_path / "b")
     tolerance = train.REPEAT_TOLERANCE
     assert score.compare(first["metrics"], second["metrics"], tolerance) == []
+    # The trained weights are the proof of a repeat: scores can agree by being zero.
+    name = "model.safetensors"
+    assert first["checkpoint_files"][name] == second["checkpoint_files"][name]
 
 
 def test_t8b_compare_reports_a_value_past_the_tolerance() -> None:
@@ -1039,7 +1086,12 @@ def test_t26_resources_json_fields(tiny_config: Path, tmp_path: Path) -> None:
 
 # T-27: the shipped configs carry the device key.
 
-SHIPPED_CONFIGS = (SHIPPED_CONFIG, TRAINING_DIR / "config_dryrun.toml")
+LABEL_CONFIGS = tuple(TRAINING_DIR / f"config_labels_{n}.toml" for n in (1, 2, 3))
+SHIPPED_CONFIGS = (
+    SHIPPED_CONFIG,
+    TRAINING_DIR / "config_dryrun.toml",
+    *LABEL_CONFIGS,
+)
 
 
 @pytest.mark.parametrize("path", SHIPPED_CONFIGS, ids=lambda p: p.name)
@@ -1068,5 +1120,68 @@ def test_t28_config_key_sets_match_schema_exactly(path: Path) -> None:
     found = {(section, key) for section in config for key in config[section]}
     schema = train.SCHEMA
     wanted = {(section, key) for section in schema for key in schema[section]}
-    assert found - wanted == UNREAD_KEYS
+    assert found - wanted <= UNREAD_KEYS
     assert wanted <= found
+
+
+# T-29: the settings for the reviewed labels.
+
+
+def test_t29_label_configs_differ_only_in_epochs_and_lr() -> None:
+    """Check the three files are alike but for epochs and lr, and pin those."""
+    configs = [train.load_config(path)[0] for path in LABEL_CONFIGS]
+    changed = [(c["train"].pop("epochs"), c["train"].pop("lr")) for c in configs]
+    assert changed == [(10, 5.0e-5), (5, 5.0e-5), (10, 2.0e-5)]
+    assert configs[0] == configs[1] == configs[2]
+    assert configs[0]["data"]["eval_size"] == 40
+    assert configs[0]["train"]["device"] == "cpu"
+
+
+# T-30: --train-seed.
+
+
+def test_t30_the_argument_equals_a_file_with_that_seed(
+    tiny_config: Path, tmp_path: Path
+) -> None:
+    """Check the model is that of a config with the seed, on an unchanged split."""
+    other = tmp_path / "other.toml"
+    old = "[train]\nseed = 7\n"
+    assert old in TINY_CONFIG
+    other.write_text(TINY_CONFIG.replace(old, "[train]\nseed = 8\n"), encoding="ascii")
+    plain = _tiny_run(tiny_config, tmp_path / "plain")
+    given = _tiny_run(tiny_config, tmp_path / "given", train_seed=8)
+    in_file = _tiny_run(other, tmp_path / "in_file")
+    assert [r["seeds"]["seed"] for r in (plain, given, in_file)] == [7, 8, 8]
+    assert given["step_losses"] == in_file["step_losses"]
+    name = "model.safetensors"
+    assert given["checkpoint_files"][name] == in_file["checkpoint_files"][name]
+    assert given["checkpoint_files"][name] != plain["checkpoint_files"][name]
+    for field in ("config_sha256", "data_digest", "eval_ids"):
+        assert given[field] == plain[field]
+    assert given["seeds"]["data_seed"] == plain["seeds"]["data_seed"] == 7
+
+
+def test_t30_a_seed_out_of_range_is_refused(tiny_config: Path, tmp_path: Path) -> None:
+    """Check that a negative seed is refused before anything is written."""
+    out = tmp_path / "run"
+    with pytest.raises(ValueError, match="[Ss]eed"):
+        _tiny_run(tiny_config, out, train_seed=-1)
+    assert not out.exists()
+
+
+def test_t30_main_hands_the_seed_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check main gives run the seed, and None without the argument."""
+    seen: list[int | None] = []
+
+    def fake_run(
+        config: Path, out: Path, data_path: Path | None, train_seed: int | None
+    ) -> Path:
+        """Record the seed in place of a run."""
+        seen.append(train_seed)
+        return out
+
+    monkeypatch.setattr(train, "run", fake_run)
+    argv = ["--config", "x.toml", "--out", "x"]
+    assert train.main(argv) == 0
+    assert train.main([*argv, "--train-seed", "1117"]) == 0
+    assert seen == [None, 1117]

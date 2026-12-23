@@ -154,31 +154,32 @@ def owner_review(primary: list[dict], review: list[dict]) -> dict | None:
 
 
 def length_check(
-    pairs: list[dict],
+    texts: list[str],
     tokens_with_prompt: Callable[[str], int],
     prompt_tokens: int,
     max_tokens: int,
 ) -> dict:
-    """List the texts that do not fit the model's limit with its default prompt.
+    """Return the limit, the prompt's tokens and the longest text's, or refuse.
 
-    The same prompt is put on the interest and on the record, so both sides are
-    measured with it. A text over the limit is cut by the model, and its vector then
-    stands for part of the text. A prompt that alone fills the limit is an error.
+    The same prompt is put on the interest and on the record, so every text is
+    measured with it. No text is cut: one that is over the limit is an error, and so is
+    a prompt that alone fills the limit. The errors give counts, never a text.
     """
     if prompt_tokens >= max_tokens:
         raise ValueError(
             f"the prompt alone is {prompt_tokens} tokens, limit {max_tokens}"
         )
-    over = []
-    for pair in pairs:
-        for side in ("interest_text", "record_text"):
-            tokens = tokens_with_prompt(pair[side])
-            if tokens > max_tokens:
-                over.append(
-                    {"pair_id": pair["pair_id"], "side": side, "tokens": tokens}
-                )
+    counts = [tokens_with_prompt(text) for text in texts]
+    longest = max(counts, default=0)
+    over = sum(count > max_tokens for count in counts)
+    if over:
+        raise ValueError(
+            f"{over} of {len(counts)} texts are longer than {max_tokens} tokens with "
+            f"the default prompt ({prompt_tokens} tokens) on them; "
+            f"the longest has {longest}"
+        )
     return {
         "max_tokens": max_tokens,
         "prompt_tokens": prompt_tokens,
-        "over_length": over,
+        "longest_tokens": longest,
     }
