@@ -1,8 +1,10 @@
 package org.civicwindow.data.legistar
 
-import java.io.IOException
 import java.net.URI
 import java.security.KeyPairGenerator
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -44,7 +46,15 @@ class LocalTlsServerTest {
                 connection.connectTimeout = WAIT
                 connection.readTimeout = WAIT
 
-                assertThrows(IOException::class.java) { connection.responseCode }
+                // Any other failure, such as a handshake that stalls, is not a refusal. On a
+                // PC the certificate is the cause. Android reports a wrong name by its type.
+                val failure = assertThrows(SSLException::class.java) { connection.responseCode }
+                val causes = generateSequence<Throwable>(failure) { it.cause }
+                assertTrue(
+                    "not refused for the certificate or the name: $failure",
+                    failure is SSLPeerUnverifiedException ||
+                        causes.any { it is CertificateException }
+                )
                 assertTrue("the server was not reached", server.connections > before)
             }
             assertEquals(0, server.requests.size)
