@@ -41,6 +41,7 @@ val allProjects = listOf(
     ":modules:data:legistar",
     ":modules:data:local-storage",
     ":modules:data:normalization",
+    ":modules:data:refresh",
     ":modules:data:state-legislative",
 )
 
