@@ -1,0 +1,75 @@
+# Shared cases for the ZIP lookup match rule (ticket L376, tests Z-1 to Z-10 and Z-16).
+# One file, read by the Python test and by the Kotlin test, so the two cannot drift apart.
+#
+# Every place, ZIP code and name below is made up. No row is copied from any source.
+# Plain ASCII. A field is separated from the next by one TAB character.
+# Lines that start with a hash sign, and empty lines, are skipped.
+#
+# J: key, name, kind, state     one supported place (kind is city or state)
+# Z: zip, key, share            one pair of the lookup: the share of the ZIP's land in that place
+# T: case, input, expected      one run of the match rule
+#
+# In the input field, a backslash, a lowercase u and four hex digits stand for one character.
+# This keeps the file ASCII while it still holds inputs that are not ASCII.
+# The expected field is one of:
+#   input_invalid       the fixed error code, and nothing else
+#   -                   the empty list
+#   key:share:partial   one match, in order; several matches are joined by a comma
+J	synthetic-city-a	Synthetic City A	city	SA
+J	synthetic-city-b	Synthetic City B	city	SA
+J	synthetic-city-c	Synthetic City C	city	SB
+J	synthetic-city-d	Synthetic City D	city	SA
+J	synthetic-state-sa	Synthetic State SA	state	SA
+Z	00001	synthetic-city-a	1.0
+Z	00001	synthetic-state-sa	1.0
+Z	00002	synthetic-city-c	1.0
+Z	00003	synthetic-state-sa	1.0
+Z	00003	synthetic-city-b	0.4
+Z	00003	synthetic-city-a	0.6
+Z	00004	synthetic-city-a	0.5
+Z	00004	synthetic-state-sa	0.9
+Z	00005	synthetic-city-b	0.005
+Z	00006	synthetic-city-b	0.005
+Z	00006	synthetic-city-a	0.7
+Z	00007	synthetic-city-a	0.009
+Z	00008	synthetic-city-a	0.01
+Z	00009	synthetic-city-a	0.989
+Z	00010	synthetic-city-a	0.99
+Z	00011	synthetic-city-d	0.5
+Z	00011	synthetic-city-b	0.5
+Z	00011	synthetic-city-a	0.5
+Z	00012	synthetic-state-sa	1.0
+T	z1_whole_city_state_not_supported	00002	synthetic-city-c:1.0:false
+T	z2_split_between_two_cities	00003	synthetic-city-a:0.6:true,synthetic-city-b:0.4:true,synthetic-state-sa:1.0:false
+T	z3_partly_in_a_city	00004	synthetic-city-a:0.5:true,synthetic-state-sa:0.9:true
+T	z4_city_then_state	00001	synthetic-city-a:1.0:false,synthetic-state-sa:1.0:false
+T	z6_zip_not_in_the_file	00099	-
+T	z7_sliver_is_the_only_item	00005	-
+T	z7_sliver_dropped_beside_a_city	00006	synthetic-city-a:0.7:true
+T	cut_just_below_0_01_is_dropped	00007	-
+T	cut_at_0_01_is_kept	00008	synthetic-city-a:0.01:true
+T	partial_just_below_0_99	00009	synthetic-city-a:0.989:true
+T	partial_at_0_99_is_whole	00010	synthetic-city-a:0.99:false
+T	z9_zip_plus_four	00001-1234	synthetic-city-a:1.0:false,synthetic-state-sa:1.0:false
+T	z9_zip_plus_four_not_in_the_file	00099-1234	-
+T	z10_equal_shares_ordered_by_name	00011	synthetic-city-a:0.5:true,synthetic-city-b:0.5:true,synthetic-city-d:0.5:true
+T	state_only_zip	00012	synthetic-state-sa:1.0:false
+T	z8_four_digits	1234	input_invalid
+T	z8_six_digits	123456	input_invalid
+T	z8_a_letter	12a45	input_invalid
+T	z8_leading_space	\u002012345	input_invalid
+T	z8_trailing_space	12345\u0020	input_invalid
+T	z8_trailing_newline	00001\u000a	input_invalid
+T	z8_trailing_tab	00001\u0009	input_invalid
+T	z8_single_space	\u0020	input_invalid
+T	z8_empty		input_invalid
+T	z8_arabic_indic_digits	\u0660\u0660\u0660\u0660\u0661	input_invalid
+T	z8_fullwidth_digits	\uff10\uff10\uff10\uff10\uff11	input_invalid
+T	z8_zip_plus_four_short	00001-123	input_invalid
+T	z8_zip_plus_four_long	00001-12345	input_invalid
+T	z8_zip_plus_four_no_digits	00001-	input_invalid
+T	z8_zip_plus_four_no_zip	-12345	input_invalid
+T	z8_two_hyphens	00001--1234	input_invalid
+T	z8_underscore_for_hyphen	00001_1234	input_invalid
+T	z8_zip_plus_four_non_ascii	00001-\u0660\u0661\u0662\u0663	input_invalid
+T	z8_zip_plus_four_twice	00001-1234-5678	input_invalid

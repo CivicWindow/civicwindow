@@ -1,4 +1,4 @@
-# State source: Open States API and bulk data (Wisconsin)
+# State source: Open States API and bulk data (Wisconsin, Washington, Georgia, North Carolina, Texas, Florida)
 
 **Status: two runs succeeded on 2026-12-09 with the same 50 identifiers (ticket L325, Phase C).** The results, and the secret scan, are under "Results". This is not a legal review and it grants no permission to reuse anything.
 
@@ -130,9 +130,13 @@ They hold identifiers, field names, results, counts and hashes. No bill title or
 
 ## Further states (ticket L365)
 
-**Status: sessions chosen; no bulk file is pinned, no run exists and there is no result.**
+**Status: on 2026-12-23 each of the five states had two successful runs with the same 50 identifiers (ticket L365).** Each state has its own section below. Each run retrieves 50 bills by identifier and compares five fields of ten of them with the bulk file. The runs do not map bills to civic records, and they grant no permission to reuse anything.
 
-The script holds one row per state (`STATES` in `connectors/validate_openstates.py`). For these five, the bulk file's size and sha256, the member sizes, the member ending and the columns are empty until that state's own zip is read, and a run of an empty row is refused before the key is read. Their runs go under `docs/data/L365_run/<state>/`. The script has changed since the L325 runs, so the script sha256 under "Results" is the earlier script's.
+The script holds one row per state (`STATES` in `connectors/validate_openstates.py`). Each of these five rows holds its own bulk file's size, sha256 and member sizes. The member read ends `_bills.csv`, except for Texas, where it ends `_88_bills.csv` because two Texas member names end `_bills.csv`. The columns are those under "Field mapping". Selection, retrieval and sample are as under "Retrieval", with each state's own name and session. A run passes the session step only where the bulk rows hold one `session_identifier` value and it equals the API session's identifier or name, with or without the state's name in front. The script has changed since the L325 runs, so the script sha256 under "Results" is the earlier script's.
+
+Each run was followed by a search for the API key, made by a program outside this repository, and in each of the ten runs that search could not read 1078 files.
+
+The `differs` counts below are given by field. The values are not kept here, so no cause is established.
 
 The sessions are read from `openstates_session_csv_listing.html`. A settled session is preferred, as for Wisconsin above. No page read says that any of these sessions is finished, and the listing gives no end date and no bill count.
 
@@ -145,6 +149,85 @@ The sessions are read from `openstates_session_csv_listing.html`. A settled sess
 | Florida (`florida`) | "Florida 2023 Regular Session", 1542 | 2024-03-07 | same years as the other four; its update in 2024, the year after the session, points to a settled session, while the 2024 and 2025 regular sessions (1569, 1578) were each last updated within their own year (2024-08-16, 2025-08-22); no page read says when a Florida session ended |
 
 Licence per listing entry: the bulk page says "public domain dedication unless otherwise noted". For each of the five entries, an "otherwise noted" text: none seen in the lines read. The Terms of Use above are not per state.
+
+## Washington (ticket L365)
+
+| Item | Value |
+|---|---|
+| Session in the API | "2023-2024 Regular Session", identifier `2023-2024` |
+| Bulk file: listing entry | "Washington 2023-2024 Regular Session", updated 2025-06-11 as saved, not re-read live |
+| Bulk file: size, sha256 | 47536140 bytes, `7957bb5d614246d7f5236a75aff605faa7abec7d1eb4713e9f9183199e158f3b` |
+| Script sha256 | `fbe9c0c68b860354ef77dc3bde8695d1da08983a97e212cff06a33eb1ccb16fb`, in both run reports |
+| Run 1: stamp, result, bills | `20261223T190314Z`: success, all steps successful, 50 bills from the API, 3093 bulk identifiers, 7 requests |
+| Run 2: stamp, result, bills | `20261223T190459Z`: success, all steps successful, 50 bills from the API, 3093 bulk identifiers, 7 requests |
+| Same identifiers in both runs | yes: `compare_20261223T190314Z_20261223T190459Z.json` holds `"same_identifiers": true` and `"differing_identifiers": []`. Both `ids.txt` have sha256 `8dcfa8e35b2a5032bc22dcadcb0e3266242ec76cd049248b13729f80e7811da8` |
+| Sample comparison summary | ten sample bills, five fields each: 30 `same`, 20 `differs`, none missing. `id`, `title` and `subject` are the same for all ten. `classification` and `jurisdiction` differ for all ten. Both runs' `sample_comparison.json` are byte-identical |
+| Failures | none in the two runs |
+
+## Georgia (ticket L365)
+
+| Item | Value |
+|---|---|
+| Session in the API | "2023-2024 Regular Session", identifier `2023_24` |
+| Bulk file: listing entry | "Georgia 2023-2024 Regular Session", updated 2024-12-11 as saved, not re-read live |
+| Bulk file: size, sha256 | 57060028 bytes, `da2dc819ae05a0af7b1f7b97445b6e205fa574b7339d6773ce542cec95e45b8a` |
+| Script sha256 | `fbe9c0c68b860354ef77dc3bde8695d1da08983a97e212cff06a33eb1ccb16fb`, in both run reports |
+| Run 1: stamp, result, bills | `20261223T190647Z`: success, all steps successful, 50 bills from the API, 4723 bulk identifiers, 6 requests |
+| Run 2: stamp, result, bills | `20261223T190826Z`: success, all steps successful, 50 bills from the API, 4723 bulk identifiers, 6 requests |
+| Same identifiers in both runs | yes: `compare_20261223T190647Z_20261223T190826Z.json` holds `"same_identifiers": true` and `"differing_identifiers": []`. Both `ids.txt` have sha256 `4f9dda90ceebd759c7c1f9849e2e8ae1670c1c58d607462c044654bd5e313037` |
+| Sample comparison summary | ten sample bills, five fields each: 30 `same`, 20 `differs`, none missing. `id`, `title` and `subject` are the same for all ten. `classification` and `jurisdiction` differ for all ten. Both runs' `sample_comparison.json` are byte-identical |
+| Failures | none in the two runs |
+
+## North Carolina (ticket L365)
+
+| Item | Value |
+|---|---|
+| Session in the API | "2023-2024 Session", identifier `2023` |
+| Bulk file: listing entry | "North Carolina 2023-2024 Session", updated 2025-01-14 as saved, not re-read live |
+| Bulk file: size, sha256 | 20691722 bytes, `22a26e28ad410e6075f1be3c5a59f57f26245e12ef3ded076922427c8c028002` |
+| Script sha256 | `fbe9c0c68b860354ef77dc3bde8695d1da08983a97e212cff06a33eb1ccb16fb`, in both run reports |
+| Run 1: stamp, result, bills | `20261223T191005Z`: success, all steps successful, 50 bills from the API, 2005 bulk identifiers, 6 requests |
+| Run 2: stamp, result, bills | `20261223T191143Z`: success, all steps successful, 50 bills from the API, 2005 bulk identifiers, 6 requests |
+| Same identifiers in both runs | yes: `compare_20261223T191005Z_20261223T191143Z.json` holds `"same_identifiers": true` and `"differing_identifiers": []`. Both `ids.txt` have sha256 `9029d41519641dc28c9c45fe19b55522b163c01c49e277f480a0fc16010e6156` |
+| Sample comparison summary | ten sample bills, five fields each: 20 `same`, 30 `differs`, none missing. `id` and `title` are the same for all ten. `classification`, `subject` and `jurisdiction` differ for all ten. Both runs' `sample_comparison.json` are byte-identical |
+| Failures | none in the two runs |
+
+## Texas (ticket L365)
+
+| Item | Value |
+|---|---|
+| Session in the API | "88th Legislature (2023)", identifier `88` |
+| Bulk file: listing entry | "Texas 88th Legislature (2023)", updated 2023-06-27 as saved, not re-read live |
+| Bulk file: size, sha256 | 56768783 bytes, `9712b355665973d9415e2da190029f0cfd2792154ef2d7dac5902aecdd704698` |
+| Script sha256 | `fbe9c0c68b860354ef77dc3bde8695d1da08983a97e212cff06a33eb1ccb16fb`, in both run reports |
+| Run 1: stamp, result, bills | `20261223T191323Z`: success, all steps successful, 50 bills from the API, 11809 bulk identifiers, 6 requests |
+| Run 2: stamp, result, bills | `20261223T191502Z`: success, all steps successful, 50 bills from the API, 11809 bulk identifiers, 6 requests |
+| Same identifiers in both runs | yes: `compare_20261223T191323Z_20261223T191502Z.json` holds `"same_identifiers": true` and `"differing_identifiers": []`. Both `ids.txt` have sha256 `f294ff7e2b59eff5f006ef0690bbb64a367c58ce91a5ee4446633d0323cbbd09` |
+| Sample comparison summary | ten sample bills, five fields each: 20 `same`, 30 `differs`, none missing. `id` and `title` are the same for all ten. `classification`, `subject` and `jurisdiction` differ for all ten. Both runs' `sample_comparison.json` are byte-identical |
+| Failures | none in the two runs |
+
+## Florida (ticket L365)
+
+| Item | Value |
+|---|---|
+| Session in the API | "2023 Regular Session", identifier `2023` |
+| Bulk file: listing entry | "Florida 2023 Regular Session", updated 2024-03-07 as saved, not re-read live |
+| Bulk file: size, sha256 | 30013509 bytes, `29e7079937a2c4919e66652bbe9d1d3521c989d822152b779861b3d286dea2a8` |
+| Script sha256 | `fbe9c0c68b860354ef77dc3bde8695d1da08983a97e212cff06a33eb1ccb16fb`, in both run reports |
+| Run 1: stamp, result, bills | `20261223T191642Z`: success, all steps successful, 50 bills from the API, 1867 bulk identifiers, 6 requests |
+| Run 2: stamp, result, bills | `20261223T191822Z`: success, all steps successful, 50 bills from the API, 1867 bulk identifiers, 6 requests |
+| Same identifiers in both runs | yes: `compare_20261223T191642Z_20261223T191822Z.json` holds `"same_identifiers": true` and `"differing_identifiers": []`. Both `ids.txt` have sha256 `e22ee0cba9031ae77b61e7944ba2e2c6e1da7756ea4646d89860fcb585cc9a07` |
+| Sample comparison summary | ten sample bills, five fields each: 20 `same`, 30 `differs`, none missing. `id` and `title` are the same for all ten. `classification`, `subject` and `jurisdiction` differ for all ten. Both runs' `sample_comparison.json` are byte-identical |
+| Failures | none in the two runs |
+
+## What is committed for the further states
+
+Under `docs/data/L365_run/<state>/`:
+
+- each of the two runs' report, summary, identifiers and sample comparison;
+- the comparison of the two runs.
+
+They hold bill identifiers, field names, results, counts, hashes, times, state and session names and the Python version. No bill title or text, no person's name, no raw answer, no differing value and no bulk file is committed.
 
 ## Sources
 

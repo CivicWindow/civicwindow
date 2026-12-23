@@ -1,35 +1,128 @@
-// DRAFT (L362 Phase A, draft-ahead, P00:48). Not in the clone, not compiled, not run.
-// Target path: modules/data/legistar/build.gradle.kts, in L362's commit (T-020r3 C-1; P07 §4a 362-4).
-// Lead: LEAD_EXEC_2 (executor/dev_team/ROSTER.md:8, as P07 §4a and P11 §4a:58 cite it).
+// Build file of the Legistar connector module, a Kotlin JVM library.
+// CI builds the module and runs its tests through the testDebugUnitTest task below.
 //
-// Enforcement: the build fails if this project or a plugin or library alias below is missing
-// (the root build's note: "the Gradle build fails on a plugin alias that is not in the catalog");
-// the base plugin's rules (warnings as errors, dependency locking, toolchain) apply through
-// civicwindow.kotlin-library. Review is the check until the first build.
-//
-// WAITS BLD-1 (T-026 PR 1): the module is not a project until settings.gradle.kts registers
-// :modules:data:legistar (P11 AC 1, row 1), and the two serialization aliases below do not exist
-// until T-026's catalog lines are merged (P11 AC 3; T-020r3 C-2). Until both are merged, L362's
-// Kotlin reads "merged, uncompiled by any role build, declared" (362-3).
+// The base rules (warnings as errors, dependency locking, toolchain) apply through
+// civicwindow.kotlin-library.
 //
 // Test libraries: none are named here. civicwindow.base applies civicwindow.testing, which adds
 // junit, kotlin-test, mockk, turbine and kotlinx-coroutines-test as testImplementation to every
-// project with the Kotlin JVM plugin (build-logic at ffc24924, civicwindow.testing.gradle.kts
-// unitTestLibraries).
+// project with the Kotlin JVM plugin.
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 plugins {
-    // The convention plugin: Kotlin JVM plus the base rules (P11 §4a:58, INFERENCE there:
-    // no Android API is named for L362).
+    // The convention plugin: Kotlin JVM plus the base rules.
     id("civicwindow.kotlin-library")
-    // WAITS BLD-1: T-026's catalog line `kotlin-serialization` (T-020r2:34). Alias name
-    // unverified [GK] (T-020r3 C-1:35). See open point L362-B1 on the root build's alias line.
     alias(libs.plugins.kotlin.serialization)
 }
 
 group = "org.civicwindow"
 
 dependencies {
-    // WAITS BLD-1: T-026's catalog line `kotlinx-serialization-json` (T-020r2:30). Alias name
-    // unverified [GK] (T-020r3 C-1:35). Coordinate "checked at the first build" (T-020r2:29).
     implementation(libs.kotlinx.serialization.json)
+}
+
+// CI runs the Android task name testDebugUnitTest unqualified (android.yml). A Kotlin JVM
+// project has no such task, so this alias makes the android-unit-tests job compile and run
+// legistar's tests. Android's workflow is not edited.
+tasks.register("testDebugUnitTest") {
+    dependsOn(tasks.named("test"))
+}
+
+// Prints one line per test with its result, so the CI log shows how many tests passed.
+// Gradle prints only failed tests by default.
+tasks.named<Test>("test") {
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
+}
+
+// The count check (src/test/kotlin/.../countcheck) is started as plain Java, not by the test
+// runner, so its class path is first copied as jars into build/countCheck/lib. Neither task sends
+// anything over the network: the second one starts the program with no options and expects it to
+// stop at once (exit code 2).
+abstract class CountCheckClasspath : DefaultTask() {
+    @get:Classpath
+    abstract val entries: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val libFolder: DirectoryProperty
+
+    @TaskAction
+    fun copyEntries() {
+        val folder = libFolder.get().asFile
+        folder.deleteRecursively()
+        folder.mkdirs()
+        val present = entries.files.withIndex().filter { (_, entry) -> entry.exists() }
+        for ((index, entry) in present) {
+            val place = (index + 1).toString().padStart(3, '0')
+            if (entry.isDirectory) {
+                writeJar(entry, File(folder, "$place-classes.jar"))
+            } else {
+                entry.copyTo(File(folder, "$place-${entry.name}"))
+            }
+        }
+        val jars = folder.listFiles().orEmpty().count { it.name.endsWith(".jar") }
+        check(jars == present.size) { "$jars jars for ${present.size} class path entries" }
+    }
+
+    private fun writeJar(classes: File, target: File) {
+        ZipOutputStream(target.outputStream().buffered()).use { out ->
+            for (file in classes.walkTopDown().filter { it.isFile }) {
+                val name = file.relativeTo(classes).invariantSeparatorsPath
+                out.putNextEntry(ZipEntry(name))
+                file.inputStream().use { it.copyTo(out) }
+                out.closeEntry()
+            }
+        }
+    }
+}
+
+abstract class CountCheckStart : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val libFolder: DirectoryProperty
+
+    @get:Input
+    abstract val mainClass: Property<String>
+
+    @get:javax.inject.Inject
+    abstract val execOperations: ExecOperations
+
+    @TaskAction
+    fun start() {
+        val windows = System.getProperty("os.name").startsWith("Windows")
+        val launcher = File(
+            System.getProperty("java.home"),
+            if (windows) "bin/java.exe" else "bin/java"
+        )
+        val classPath = libFolder.get().asFile.path + "/*"
+        val shown = ByteArrayOutputStream()
+        val result = execOperations.exec {
+            executable = launcher.path
+            args("-cp", classPath, mainClass.get())
+            isIgnoreExitValue = true
+            standardOutput = shown
+            errorOutput = shown
+        }
+        check(result.exitValue == 2) { "exit code ${result.exitValue}: $shown" }
+    }
+}
+
+val countCheckClasspath = tasks.register<CountCheckClasspath>("countCheckClasspath") {
+    entries.from({ tasks.named<Test>("test").get().classpath })
+    libFolder.set(layout.buildDirectory.dir("countCheck/lib"))
+}
+
+val countCheckStart = tasks.register<CountCheckStart>("countCheckStart") {
+    libFolder.set(countCheckClasspath.flatMap { it.libFolder })
+    mainClass.set("org.civicwindow.data.legistar.countcheck.CountCheckKt")
+    dependsOn(countCheckClasspath)
+}
+
+tasks.named<Test>("test") {
+    finalizedBy(countCheckStart)
 }

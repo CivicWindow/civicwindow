@@ -42,6 +42,16 @@ junit = "4.13.2"
 # AGP 9.3 (https://kotlinlang.org/docs/gradle-configure-project.html).
 kotlin = "2.4.21"
 kotlinxCoroutines = "1.11.0"
+# kotlinx.serialization 1.13.0 (published 2026-11-11):
+# https://github.com/Kotlin/kotlinx.serialization/releases/tag/v1.13.0
+# Its notes say: "This release is based on Kotlin 2.4.10"; the catalog's 2.4.21 is a later patch
+# of the 2.4 line. Not 1.12.0 (its notes caution about a change to Json decoder exceptions).
+kotlinxSerialization = "1.13.0"
+# KSP 2.3.14: https://github.com/google/ksp/releases/tag/2.3.14
+# The README: "KSP2 releases use standalone `2.x.y` version numbers that are decoupled from your
+# project's exact Kotlin compiler version".
+# open: KSP 2.3.14 with Kotlin 2.4.21 and the Android Gradle Plugin's built-in Kotlin is settled by the first build.
+ksp = "2.3.14"
 # open: ktlint 1.8.0 is the latest stable release; no page states support for Kotlin 2.4.
 # Checked again at the first build.
 ktlint = "1.8.0"
@@ -51,8 +61,12 @@ ktlintGradle = "14.2.0"
 lifecycleRuntimeKtx = "2.11.0"
 minSdk = "26"
 mockk = "1.14.12"
+# Room 2.8.5: the baseline of ADR-0001.
+room = "2.8.5"
 targetSdk = "36"
 turbine = "1.2.1"
+# WorkManager 2.12.0: the baseline of ADR-0001; ADR-0009 names its work-testing artifact.
+work = "2.12.0"
 
 [libraries]
 # open: the group and name of each coordinate below are checked at the first build.
@@ -77,6 +91,12 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 # libs.androidx.lifecycle.runtime.ktx
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+# libs.androidx.room.compiler
+androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+# libs.androidx.room.runtime
+androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+# libs.androidx.room.testing
+androidx-room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
 # libs.androidx.test.core
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
 # libs.androidx.test.ext.junit
@@ -85,6 +105,10 @@ androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version
 androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "androidxTestRules" }
 # libs.androidx.test.runner
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
+# libs.androidx.work.runtime.ktx
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
+# libs.androidx.work.testing
+androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "work" }
 # libs.compose.compiler.gradle.plugin (for build-logic only)
 compose-compiler-gradle-plugin = { group = "org.jetbrains.kotlin", name = "compose-compiler-gradle-plugin", version.ref = "kotlin" }
 # libs.junit
@@ -96,8 +120,13 @@ kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-p
 # open: the version follows the Kotlin Gradle plugin and resolves to kotlin-test-junit; confirmed at
 # the first build.
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
+# libs.kotlinx.coroutines.core
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 # libs.kotlinx.coroutines.test
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
+# libs.kotlinx.serialization.json
+# open: the coordinate is checked at the first build.
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 # libs.ktlint.gradle.plugin (for build-logic only, compileOnly). open: the coordinate is checked at the first build.
 ktlint-gradle-plugin = { group = "org.jlleitschuh.gradle", name = "ktlint-gradle", version.ref = "ktlintGradle" }
 # libs.mockk
@@ -121,5 +150,9 @@ android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 # libs.plugins.kotlin.jvm
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+# libs.plugins.kotlin.serialization (the serialization compiler plugin, at the Kotlin version)
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+# libs.plugins.ksp
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 # libs.plugins.ktlint
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle" }

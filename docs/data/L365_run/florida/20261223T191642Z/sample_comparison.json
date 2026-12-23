@@ -1,0 +1,352 @@
+[
+  {
+    "identifier": "HB 1",
+    "field": "id",
+    "result": "same",
+    "live_sha256": "1c24b8ed0cc91127017b9141e7ad85a78cb84a40ac854623c57bace1881cc9a7",
+    "bulk_sha256": "1c24b8ed0cc91127017b9141e7ad85a78cb84a40ac854623c57bace1881cc9a7"
+  },
+  {
+    "identifier": "HB 1",
+    "field": "title",
+    "result": "same",
+    "live_sha256": "512ab3c6b9869577bd4474c56b88f9e3f1c40c54d18e8e5a2329821254d362d2",
+    "bulk_sha256": "512ab3c6b9869577bd4474c56b88f9e3f1c40c54d18e8e5a2329821254d362d2"
+  },
+  {
+    "identifier": "HB 1",
+    "field": "classification",
+    "result": "differs",
+    "live_sha256": "095258bb35093a1b44dbb21ee2b77a3b64c668b3f116d797026440b14ba4e999",
+    "bulk_sha256": "e7e922d4b9cd35372dc378f5d84cb41f849cf68bbe84661ab473daad08711ee0"
+  },
+  {
+    "identifier": "HB 1",
+    "field": "subject",
+    "result": "differs",
+    "live_sha256": "8cc85f6a34a3b7090c0cab2108028e52aaf88facc873c1c222d09cd0bb27f08c",
+    "bulk_sha256": "7086e182f825a0b4bc4eca886cec2f79118dc2df25bd74aac39a4b6b90beca8e"
+  },
+  {
+    "identifier": "HB 1",
+    "field": "jurisdiction",
+    "result": "differs",
+    "live_sha256": "e2f3ea0bd17294d973be1877b8af17d1da6a7c978b029f0d95384268ca91593f",
+    "bulk_sha256": "8e9e26c2ef86ecd02ba5c84da8a0859a39b4181b19f4c89312d6f1c1b78ccf15"
+  },
+  {
+    "identifier": "HB 1349",
+    "field": "id",
+    "result": "same",
+    "live_sha256": "314765995d44bb652af1c7b79f4cd77838e17ab04667feec715564a0633b224c",
+    "bulk_sha256": "314765995d44bb652af1c7b79f4cd77838e17ab04667feec715564a0633b224c"
+  },
+  {
+    "identifier": "HB 1349",
+    "field": "title",
+    "result": "same",
+    "live_sha256": "f9eaa2b2f8cd481abb5d82a6d317e35d925f6b5241ace01dd9eb94869ccede09",
+    "bulk_sha256": "f9eaa2b2f8cd481abb5d82a6d317e35d925f6b5241ace01dd9eb94869ccede09"
+  },
+  {
+    "identifier": "HB 1349",
+    "field": "classification",
+    "result": "differs",
+    "live_sha256": "095258bb35093a1b44dbb21ee2b77a3b64c668b3f116d797026440b14ba4e999",
+    "bulk_sha256": "e7e922d4b9cd35372dc378f5d84cb41f849cf68bbe84661ab473daad08711ee0"
+  },
+  {
+    "identifier": "HB 1349",
+    "field": "subject",
+    "result": "differs",
+    "live_sha256": "56ea2cfe7db312f0db8f25760da092b30a7b080d817013c4dd9a1d4569a718f6",
+    "bulk_sha256": "d4f6f786e32f8994b736500e5912e2f6b750161163f769f788e7ec53399b01f3"
+  },
+  {
+    "identifier": "HB 1349",
+    "field": "jurisdiction",
+    "result": "differs",
+    "live_sha256": "e2f3ea0bd17294d973be1877b8af17d1da6a7c978b029f0d95384268ca91593f",
+    "bulk_sha256": "8e9e26c2ef86ecd02ba5c84da8a0859a39b4181b19f4c89312d6f1c1b78ccf15"
+  },
+  {
+    "identifier": "HB 217",
+    "field": "id",
+    "result": "same",
+    "live_sha256": "bdda7810bd3240687e90a0b3d63508122c7d8343c58a5558ec6bf93ce2427a69",
+    "bulk_sha256": "bdda7810bd3240687e90a0b3d63508122c7d8343c58a5558ec6bf93ce2427a69"
+  },
+  {
+    "identifier": "HB 217",
+    "field": "title",
+    "result": "same",
+    "live_sha256": "ba46838971bb4b75cb1cdae74343bbb3352b170fb26178ef9a5b918ecaa33166",
+    "bulk_sha256": "ba46838971bb4b75cb1cdae74343bbb3352b170fb26178ef9a5b918ecaa33166"
+  },
+  {
+    "identifier": "HB 217",
+    "field": "classification",
+    "result": "differs",
+    "live_sha256": "095258bb35093a1b44dbb21ee2b77a3b64c668b3f116d797026440b14ba4e999",
+    "bulk_sha256": "e7e922d4b9cd35372dc378f5d84cb41f849cf68bbe84661ab473daad08711ee0"
+  },
+  {
+    "identifier": "HB 217",
+    "field": "subject",
+    "result": "differs",
+    "live_sha256": "100d08a6ed2486770403afd988e8c013806871362130267e326d30db7577eac9",
+    "bulk_sha256": "67b99754a186f8c6c48fb5aa45e1131470ab6bdd77b465068dff6d783071996a"
+  },
+  {
+    "identifier": "HB 217",
+    "field": "jurisdiction",
+    "result": "differs",
+    "live_sha256": "e2f3ea0bd17294d973be1877b8af17d1da6a7c978b029f0d95384268ca91593f",
+    "bulk_sha256": "8e9e26c2ef86ecd02ba5c84da8a0859a39b4181b19f4c89312d6f1c1b78ccf15"
+  },
+  {
+    "identifier": "HB 551",
+    "field": "id",
+    "result": "same",
+    "live_sha256": "96ee3f809ef3bbc8f1e7097366483b23d374e7ffd6365d1d8181154c31df40ae",
+    "bulk_sha256": "96ee3f809ef3bbc8f1e7097366483b23d374e7ffd6365d1d8181154c31df40ae"
+  },
+  {
+    "identifier": "HB 551",
+    "field": "title",
+    "result": "same",
+    "live_sha256": "6801df1b4872600d297fd083003e496aab6202a171b8713edfccdc22f67bdab8",
+    "bulk_sha256": "6801df1b4872600d297fd083003e496aab6202a171b8713edfccdc22f67bdab8"
+  },
+  {
+    "identifier": "HB 551",
+    "field": "classification",
+    "result": "differs",
+    "live_sha256": "095258bb35093a1b44dbb21ee2b77a3b64c668b3f116d797026440b14ba4e999",
+    "bulk_sha256": "e7e922d4b9cd35372dc378f5d84cb41f849cf68bbe84661ab473daad08711ee0"
+  },
+  {
+    "identifier": "HB 551",
+    "field": "subject",
+    "result": "differs",
+    "live_sha256": "100d08a6ed2486770403afd988e8c013806871362130267e326d30db7577eac9",
+    "bulk_sha256": "67b99754a186f8c6c48fb5aa45e1131470ab6bdd77b465068dff6d783071996a"
+  },
+  {
+    "identifier": "HB 551",
+    "field": "jurisdiction",
+    "result": "differs",
+    "live_sha256": "e2f3ea0bd17294d973be1877b8af17d1da6a7c978b029f0d95384268ca91593f",
+    "bulk_sha256": "8e9e26c2ef86ecd02ba5c84da8a0859a39b4181b19f4c89312d6f1c1b78ccf15"
+  },
+  {
+    "identifier": "HB 809",
+    "field": "id",
+    "result": "same",
+    "live_sha256": "30c3182f897d5de2bc5bc80b2a2c8882f067a299ad9430ce08b1f5a453cf020c",
+    "bulk_sha256": "30c3182f897d5de2bc5bc80b2a2c8882f067a299ad9430ce08b1f5a453cf020c"
+  },
+  {
+    "identifier": "HB 809",
+    "field": "title",
+    "result": "same",
+    "live_sha256": "c91d3352bdcde7189637e222b8051781100b5ba96f2963eb412028728717d286",
+    "bulk_sha256": "c91d3352bdcde7189637e222b8051781100b5ba96f2963eb412028728717d286"
+  },
+  {
+    "identifier": "HB 809",
+    "field": "classification",
+    "result": "differs",
+    "live_sha256": "095258bb35093a1b44dbb21ee2b77a3b64c668b3f116d797026440b14ba4e999",
+    "bulk_sha256": "e7e922d4b9cd35372dc378f5d84cb41f849cf68bbe84661ab473daad08711ee0"
+  },
+  {
+    "identifier": "HB 809",
+    "field": "subject",
+    "result": "differs",
+    "live_sha256": "33322feaf37e3acd0455cc7d242ba275915c881c1dff86d7c1a256b4c7751e45",
+    "bulk_sha256": "d56224f670e12dd684c07fff21faed9f52c9e57fc036f4957ae30dfe5a1a160d"
+  },
+  {
+    "identifier": "HB 809",
+    "field": "jurisdiction",
+    "result": "differs",
+    "live_sha256": "e2f3ea0bd17294d973be1877b8af17d1da6a7c978b029f0d95384268ca91593f",
+    "bulk_sha256": "8e9e26c2ef86ecd02ba5c84da8a0859a39b4181b19f4c89312d6f1c1b78ccf15"
+  },
+  {
+    "identifier": "SB 1022",
+    "field": "id",
+    "result": "same",
+    "live_sha256": "5ab4b21a19c8002f304144c14cc814d8f707fff7c26acbdefb105ac0864bc481",
+    "bulk_sha256": "5ab4b21a19c8002f304144c14cc814d8f707fff7c26acbdefb105ac0864bc481"
+  },
+  {
+    "identifier": "SB 1022",
+    "field": "title",
+    "result": "same",
+    "live_sha256": "e7a8a49dd643cba0c91b4a6875fe13e7d85b32313e695a9eb74944e46849ee9c",
+    "bulk_sha256": "e7a8a49dd643cba0c91b4a6875fe13e7d85b32313e695a9eb74944e46849ee9c"
+  },
+  {
+    "identifier": "SB 1022",
+    "field": "classification",
+    "result": "differs",
+    "live_sha256": "095258bb35093a1b44dbb21ee2b77a3b64c668b3f116d797026440b14ba4e999",
+    "bulk_sha256": "e7e922d4b9cd35372dc378f5d84cb41f849cf68bbe84661ab473daad08711ee0"
+  },
+  {
+    "identifier": "SB 1022",
+    "field": "subject",
+    "result": "differs",
+    "live_sha256": "aebc9c8be5b7dc125bbbf6e5b4ff7fbd3113b0c0192a215ce674e81ba3d76922",
+    "bulk_sha256": "1ba18ffd141026b935f124e711bdfa8e0bf8f3a9ba6b5ec5f45b0a66d440f4ba"
+  },
+  {
+    "identifier": "SB 1022",
+    "field": "jurisdiction",
+    "result": "differs",
+    "live_sha256": "e2f3ea0bd17294d973be1877b8af17d1da6a7c978b029f0d95384268ca91593f",
+    "bulk_sha256": "8e9e26c2ef86ecd02ba5c84da8a0859a39b4181b19f4c89312d6f1c1b78ccf15"
+  },
+  {
+    "identifier": "SB 1378",
+    "field": "id",
+    "result": "same",
+    "live_sha256": "e5df4a1f93cbee038aa230c5de1159982cf320d6f405bd8cd4153092ceefdb52",
+    "bulk_sha256": "e5df4a1f93cbee038aa230c5de1159982cf320d6f405bd8cd4153092ceefdb52"
+  },
+  {
+    "identifier": "SB 1378",
+    "field": "title",
+    "result": "same",
+    "live_sha256": "ef942d087a5e20073f524a8840972551d095d31b19ffb55c809c7f607ab13f88",
+    "bulk_sha256": "ef942d087a5e20073f524a8840972551d095d31b19ffb55c809c7f607ab13f88"
+  },
+  {
+    "identifier": "SB 1378",
+    "field": "classification",
+    "result": "differs",
+    "live_sha256": "095258bb35093a1b44dbb21ee2b77a3b64c668b3f116d797026440b14ba4e999",
+    "bulk_sha256": "e7e922d4b9cd35372dc378f5d84cb41f849cf68bbe84661ab473daad08711ee0"
+  },
+  {
+    "identifier": "SB 1378",
+    "field": "subject",
+    "result": "differs",
+    "live_sha256": "3953d7e88d124039e10dbdfa67a384657873dce0fdc67bc47e40f3f1943c6c0c",
+    "bulk_sha256": "d75377e7781931dea17fb72ee043736115a19e37b384895417ba22d8e99af2d8"
+  },
+  {
+    "identifier": "SB 1378",
+    "field": "jurisdiction",
+    "result": "differs",
+    "live_sha256": "e2f3ea0bd17294d973be1877b8af17d1da6a7c978b029f0d95384268ca91593f",
+    "bulk_sha256": "8e9e26c2ef86ecd02ba5c84da8a0859a39b4181b19f4c89312d6f1c1b78ccf15"
+  },
+  {
+    "identifier": "SB 174",
+    "field": "id",
+    "result": "same",
+    "live_sha256": "bb05d77bc80c76691a0465fe3545539989353b9662290038cbb2733c9571ee59",
+    "bulk_sha256": "bb05d77bc80c76691a0465fe3545539989353b9662290038cbb2733c9571ee59"
+  },
+  {
+    "identifier": "SB 174",
+    "field": "title",
+    "result": "same",
+    "live_sha256": "bc4b6557f610e2fa9070e60d4693eb9e413b275e78f1c43a5bfaafbf1a7f725c",
+    "bulk_sha256": "bc4b6557f610e2fa9070e60d4693eb9e413b275e78f1c43a5bfaafbf1a7f725c"
+  },
+  {
+    "identifier": "SB 174",
+    "field": "classification",
+    "result": "differs",
+    "live_sha256": "095258bb35093a1b44dbb21ee2b77a3b64c668b3f116d797026440b14ba4e999",
+    "bulk_sha256": "e7e922d4b9cd35372dc378f5d84cb41f849cf68bbe84661ab473daad08711ee0"
+  },
+  {
+    "identifier": "SB 174",
+    "field": "subject",
+    "result": "differs",
+    "live_sha256": "100d08a6ed2486770403afd988e8c013806871362130267e326d30db7577eac9",
+    "bulk_sha256": "67b99754a186f8c6c48fb5aa45e1131470ab6bdd77b465068dff6d783071996a"
+  },
+  {
+    "identifier": "SB 174",
+    "field": "jurisdiction",
+    "result": "differs",
+    "live_sha256": "e2f3ea0bd17294d973be1877b8af17d1da6a7c978b029f0d95384268ca91593f",
+    "bulk_sha256": "8e9e26c2ef86ecd02ba5c84da8a0859a39b4181b19f4c89312d6f1c1b78ccf15"
+  },
+  {
+    "identifier": "SB 508",
+    "field": "id",
+    "result": "same",
+    "live_sha256": "79f969967b2c3fa5c1a7a2a98d5f7e6b62f37414f6227d9ac78d66a6e8e0bc31",
+    "bulk_sha256": "79f969967b2c3fa5c1a7a2a98d5f7e6b62f37414f6227d9ac78d66a6e8e0bc31"
+  },
+  {
+    "identifier": "SB 508",
+    "field": "title",
+    "result": "same",
+    "live_sha256": "0e9c5de66063f50ac087f033763fd1fffe63b21390ee93b3d38b008a90ba95a4",
+    "bulk_sha256": "0e9c5de66063f50ac087f033763fd1fffe63b21390ee93b3d38b008a90ba95a4"
+  },
+  {
+    "identifier": "SB 508",
+    "field": "classification",
+    "result": "differs",
+    "live_sha256": "095258bb35093a1b44dbb21ee2b77a3b64c668b3f116d797026440b14ba4e999",
+    "bulk_sha256": "e7e922d4b9cd35372dc378f5d84cb41f849cf68bbe84661ab473daad08711ee0"
+  },
+  {
+    "identifier": "SB 508",
+    "field": "subject",
+    "result": "differs",
+    "live_sha256": "56ea2cfe7db312f0db8f25760da092b30a7b080d817013c4dd9a1d4569a718f6",
+    "bulk_sha256": "d4f6f786e32f8994b736500e5912e2f6b750161163f769f788e7ec53399b01f3"
+  },
+  {
+    "identifier": "SB 508",
+    "field": "jurisdiction",
+    "result": "differs",
+    "live_sha256": "e2f3ea0bd17294d973be1877b8af17d1da6a7c978b029f0d95384268ca91593f",
+    "bulk_sha256": "8e9e26c2ef86ecd02ba5c84da8a0859a39b4181b19f4c89312d6f1c1b78ccf15"
+  },
+  {
+    "identifier": "SB 794",
+    "field": "id",
+    "result": "same",
+    "live_sha256": "7535260f760e5d5477132032df47a7d31a979b227fca417f180362b3491e533a",
+    "bulk_sha256": "7535260f760e5d5477132032df47a7d31a979b227fca417f180362b3491e533a"
+  },
+  {
+    "identifier": "SB 794",
+    "field": "title",
+    "result": "same",
+    "live_sha256": "e9b83fb04a32d597a1587867633c0937cc0302ba9b51a402c0378ac776f176d2",
+    "bulk_sha256": "e9b83fb04a32d597a1587867633c0937cc0302ba9b51a402c0378ac776f176d2"
+  },
+  {
+    "identifier": "SB 794",
+    "field": "classification",
+    "result": "differs",
+    "live_sha256": "095258bb35093a1b44dbb21ee2b77a3b64c668b3f116d797026440b14ba4e999",
+    "bulk_sha256": "e7e922d4b9cd35372dc378f5d84cb41f849cf68bbe84661ab473daad08711ee0"
+  },
+  {
+    "identifier": "SB 794",
+    "field": "subject",
+    "result": "differs",
+    "live_sha256": "100d08a6ed2486770403afd988e8c013806871362130267e326d30db7577eac9",
+    "bulk_sha256": "67b99754a186f8c6c48fb5aa45e1131470ab6bdd77b465068dff6d783071996a"
+  },
+  {
+    "identifier": "SB 794",
+    "field": "jurisdiction",
+    "result": "differs",
+    "live_sha256": "e2f3ea0bd17294d973be1877b8af17d1da6a7c978b029f0d95384268ca91593f",
+    "bulk_sha256": "8e9e26c2ef86ecd02ba5c84da8a0859a39b4181b19f4c89312d6f1c1b78ccf15"
+  }
+]

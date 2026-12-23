@@ -57,7 +57,7 @@ object OpenStatesMapper {
             retrievedAt = retrievedAt,
             jurisdictionKind = JURISDICTION_KIND,
             itemIdentifier = identifier,
-            title = title,
+            title = title
         )
     }
 }

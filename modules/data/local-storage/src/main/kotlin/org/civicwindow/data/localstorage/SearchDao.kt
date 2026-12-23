@@ -25,7 +25,7 @@ data class SearchRow(
     @ColumnInfo(name = "fetch_event_id") val fetchEventId: Long?,
     @ColumnInfo(name = "item_identifier") val itemIdentifier: String?,
     @ColumnInfo(name = "title") val title: String?,
-    @ColumnInfo(name = "text") val text: String?,
+    @ColumnInfo(name = "text") val text: String?
 )
 
 @Dao
@@ -51,7 +51,7 @@ abstract class SearchDao {
         WHERE agenda_item_fts MATCH :match
         ORDER BY ai.id
         LIMIT :limit
-        """,
+        """
     )
     abstract suspend fun matchText(match: String, limit: Int): List<SearchRow>
 
@@ -72,30 +72,30 @@ abstract class SearchDao {
         JOIN source_artifact AS sa ON sa.id = ai.source_artifact_id
         JOIN jurisdiction AS j ON j.id = sa.jurisdiction_id
         WHERE ai.id IN (:agendaItemIds)
-        """,
+        """
     )
     abstract suspend fun rowsOfItems(agendaItemIds: List<Long>): List<SearchRow>
 
     @Query(
         "SELECT * FROM record_embedding " +
             "WHERE model_sha256 = :modelSha256 AND companions_sha256 = :companionsSha256 " +
-            "ORDER BY agenda_item_id",
+            "ORDER BY agenda_item_id"
     )
     abstract suspend fun embeddingsOfPair(
         modelSha256: String,
-        companionsSha256: String,
+        companionsSha256: String
     ): List<RecordEmbeddingEntity>
 
     @Query(
         "SELECT dimension FROM record_embedding " +
             "WHERE model_sha256 = :modelSha256 AND companions_sha256 = :companionsSha256 " +
-            "ORDER BY id LIMIT 1",
+            "ORDER BY id LIMIT 1"
     )
     abstract suspend fun dimensionOfPair(modelSha256: String, companionsSha256: String): Int?
 
     @Query(
         "SELECT COUNT(*) FROM agenda_item " +
-            "WHERE id = :agendaItemId AND (title IS NOT NULL OR text IS NOT NULL)",
+            "WHERE id = :agendaItemId AND (title IS NOT NULL OR text IS NOT NULL)"
     )
     abstract suspend fun countSearchableItems(agendaItemId: Long): Int
 

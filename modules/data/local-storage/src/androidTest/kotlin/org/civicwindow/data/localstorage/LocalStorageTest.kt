@@ -58,7 +58,7 @@ class LocalStorageTest {
             municipality = "Example City",
             sourceId = "556",
             sourceLink = "https://example.invalid/api/matters/556",
-            retrievedAt = "2026-12-01T10:00:00Z",
+            retrievedAt = "2026-12-01T10:00:00Z"
         )
         storage.storeRecord(record)
         assertEquals(listOf(record), storage.listRecords())
@@ -75,7 +75,7 @@ class LocalStorageTest {
             jurisdictionKind = "municipal",
             itemIdentifier = "2026-0042",
             title = "A title",
-            text = "Some text",
+            text = "Some text"
         )
         storage.storeRecord(record)
         assertEquals(listOf(record), storage.listRecords())
@@ -90,7 +90,7 @@ class LocalStorageTest {
                 sourceKey = "examplesource",
                 finishedAt = "2026-12-01T10:00:00Z",
                 outcome = RetrievalOutcome.SUCCESS,
-                recordCount = 1,
+                recordCount = 1
             ),
             listOf(
                 StoredRecord(
@@ -98,9 +98,9 @@ class LocalStorageTest {
                     sourceId = "558",
                     sourceLink = "https://example.invalid/api/matters/558",
                     retrievedAt = "2026-12-01T10:00:00Z",
-                    title = "A title",
-                ),
-            ),
+                    title = "A title"
+                )
+            )
         )
         storage.deleteAll()
 
