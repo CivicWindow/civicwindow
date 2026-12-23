@@ -104,11 +104,12 @@ def run_labels(folder, times=TIMES):
 
 
 def assert_refused(capsys, code, path):
-    """Check exit 2, one line without a title or an id, and no file; return it."""
+    """Check exit 2, no file, and one line without a title, an id or an answer."""
     shown = capsys.readouterr()
     assert (code, shown.out) == (2, "")
     assert len(shown.err.strip().splitlines()) == 1
     assert MARK not in shown.err and "synth_" not in shown.err
+    assert not any(topic in shown.err for topic in TOPICS)
     assert not path.parent.exists()
     return shown.err
 
@@ -195,7 +196,7 @@ def settled_but_not_on_file(folder):
     ("change", "fragment"),
     [
         (lambda f: fill(f, "second", REST, {REST[0]: " "}), "line 2: no answer yet"),
-        (lambda f: fill(f, "second", REST, {REST[0]: "x"}), "not topic ids or none"),
+        (lambda f: fill(f, "second", REST, {REST[0]: MARK}), "not topic ids or none"),
         (lambda f: fill(f, "second", REST, {REST[0]: f"{A};{A}"}), "not topic ids"),
         (lambda f: fill(f, "second", REST, {REST[0]: f"none;{A}"}), "not topic ids"),
         (lambda f: fill(f, "second", REST[1:]), "1 missing, 0 not asked for"),
@@ -224,6 +225,48 @@ def test_lead_labels_refuses(folder, capsys, change, fragment):
     """Check that each fault is refused by a count or a line, with no id."""
     change(folder)
     assert fragment in assert_refused(capsys, *run_labels(folder))
+
+
+def widen(folder, name, header, cells):
+    """Put more text behind the first two lines of a file."""
+    path = folder / f"{name}.csv"
+    first, second, rest = path.read_bytes().decode().split("\n", 2)
+    path.write_bytes("\n".join([first + header, second + cells, rest]).encode())
+
+
+@pytest.mark.parametrize("name", ["second", "settled"])
+@pytest.mark.parametrize(
+    "more",
+    [
+        ("", f",{B}"),
+        (",", f",{B}"),
+        (",,", f",{B},"),
+        (",more", f",{B}"),
+        (",labels", f",{B}"),
+    ],
+    ids=[
+        "past-the-header",
+        "blank-name",
+        "repeated-blank-name",
+        "new-name",
+        "second-labels",
+    ],
+)
+def test_lead_labels_refuses_text_beside_the_answer(folder, capsys, name, more):
+    """Check that a second answer in another cell stops the command."""
+    settle(folder, {REST[0]: A})
+    widen(folder, name, *more)
+    message = assert_refused(capsys, *run_labels(folder))
+    assert "line 2: text outside the columns of the sheet" in message
+
+
+def test_lead_labels_takes_blank_cells_beside_the_answer(folder):
+    """Check blank cells past the header and under two blank names."""
+    for name in ("first", "second"):
+        widen(folder, name, ",,", ", ,,")
+    code, path = run_labels(folder)
+    assert code == 0
+    assert len(path.read_bytes().splitlines()) == 100
 
 
 @pytest.mark.parametrize("time", ["2026-12-25", "2026-13-01T00:00:00Z", "today"])

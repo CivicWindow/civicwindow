@@ -1,18 +1,20 @@
 """The lead's blind review of the 100 held-out records: a sheet and a file.
 
 This module has no command line: the commands rest-sheet and lead-labels of
-join_items.py call it. Every message gives a count or a line number, never a
-title, an id or an answer.
+join_items.py call it. A message names the input, and gives a count or a line
+number where there is one. It never holds a title, an id or an answer.
 
 rest_sheet makes the sheet for the held-out records that the split's second
 review does not ask for. It reads the corpus and the split. No labels file is an
 input, so the sheet cannot hint at a label that exists.
 
 lead_labels puts the two filled sheets and the settled answers together, one row
-for each held-out record. The settled answers name every record whose answer
-differed from the labels file. The labels file must hold what was settled:
+for each held-out record. The labels file must hold what was settled:
 lead_labels refuses an answer that differs from it and is not settled, and a
-settled answer that differs from it.
+settled answer that differs from it. It sees the labels file only as it is now.
+If a label was changed to the person's answer and the record is not among the
+settled answers, nothing here shows that the two ever differed. Only a count
+against the labels file as it was shows that.
 """
 
 from __future__ import annotations
@@ -119,18 +121,28 @@ def topics_of(cell, topics):
 def read_answers(path, name, topics):
     """Return {(client, id): topics} of a filled sheet or of the settled answers.
 
-    Only client, id and labels are read. A byte that is not UTF-8 is no fault in
-    a title, and in an id it makes a pair that the split does not have.
+    Only client, id and labels are read. Text past the header, or under a column
+    that the sheets do not have, is refused: it may be a part of the answer. Blank
+    cells there are no fault. A byte that is not UTF-8 is no fault in a title, and
+    in an id it makes a pair that the split does not have.
     """
     text = read_bytes(path, name).decode("utf-8-sig", errors="replace")
-    reader = csv.DictReader(io.StringIO(text, newline=""))
+    reader = csv.reader(io.StringIO(text, newline=""))
     answers = {}
     try:
-        if not set(ANSWER_COLUMNS) <= set(reader.fieldnames or ()):
+        header = next(reader, [])
+        if not set(ANSWER_COLUMNS) <= set(header):
             raise ReviewError(f"{name}: needs the columns {', '.join(ANSWER_COLUMNS)}")
+        # A known name counts once, at its first place. Any other place is surplus.
+        columns = held_out_split.SHEET_COLUMNS
+        place = {key: header.index(key) for key in columns if key in header}
+        known = set(place.values())
         for row in reader:
             where = f"{name} line {reader.line_num}"
-            client, record_id, cell = ((row[key] or "") for key in ANSWER_COLUMNS)
+            if any(cell.strip() for n, cell in enumerate(row) if n not in known):
+                raise ReviewError(f"{where}: text outside the columns of the sheet")
+            cells = row + [""] * (len(header) - len(row))
+            client, record_id, cell = (cells[place[key]] for key in ANSWER_COLUMNS)
             if not client and not record_id and not cell:
                 continue
             if (client, record_id) in answers:
