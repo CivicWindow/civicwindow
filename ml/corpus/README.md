@@ -19,3 +19,11 @@
 ## Title lengths in tokens
 
 `title_lengths.py --corpus <corpus.jsonl> --tokenizer <tokenizer.json> --limits <n> [<n> ...]` counts the length in tokens of the `title` of each record in a corpus file, with the tokenizer's special tokens counted and no cut, and prints numbers only: the count of titles, the count of records without a title, the smallest, median, 90th, 95th and 99th percentile and largest length, for each limit the count of titles longer than it, and the sha256 of the corpus file and of the tokenizer file. It reads the two local paths and nothing else: it makes no network call, loads no tokenizer by name, writes no file, and never prints or stores a title or a record id. A refused input exits 2 with one line, which never holds a title. It needs the `tokenizers` package, which the ml project does not list, so it runs only in an environment that has it.
+
+## State bills
+
+`state_bills.py` reads the bills of six state sessions, and their links, from stored Open States bulk files. The files, their sha256 and the sessions stand in `SOURCES`. The title is cleaned by the same rule as the corpus. Only the members with the bills and with the links are opened, because others hold people's names.
+
+`python corpus/state_bills.py check --folder DIR`
+
+For each file, the command prints its name, its state and its session, the names of the columns that it doesn't use, and these counts: missing titles, repeated ids, repeated bill numbers, titles with signs of a wrong encoding, and bills without a link. It prints no title, id or link. The bulk files stay local and are never committed.

@@ -1,0 +1,238 @@
+"""Tests of the state bill reader, on made-up rows only."""
+
+import csv
+import hashlib
+import io
+import json
+import re
+import zipfile
+
+import pytest
+
+from ml.corpus import build_corpus, state_bills
+
+HEADER = (
+    "id",
+    "identifier",
+    "title",
+    "classification",
+    "subject",
+    "session_identifier",
+    "jurisdiction",
+    "organization_classification",
+)
+LINK_HEADER = ("id", "bill_id", "note", "url")
+
+
+def bill(number, title="A made-up title", **changes):
+    """Return one made-up row with the eight columns."""
+    row = {
+        "id": f"ocd-bill/made-up-{number}",
+        "identifier": f"AB {number}",
+        "title": title,
+        "classification": "['bill']",
+        "subject": "[]",
+        "session_identifier": "2023",
+        "jurisdiction": "Example State",
+        "organization_classification": "lower",
+    }
+    return {**row, **changes}
+
+
+def link(number, url):
+    """Return one made-up row of the links CSV."""
+    return {"id": "x", "bill_id": f"ocd-bill/made-up-{number}", "note": "", "url": url}
+
+
+def content(*rows, header=HEADER):
+    """Return the rows as the bytes of a CSV."""
+    out = io.StringIO(newline="")
+    writer = csv.DictWriter(out, header, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(rows)
+    return out.getvalue().encode("utf-8")
+
+
+# Fails on: another title rule than the corpus has, or a column kept that isn't used.
+def test_a_bill_has_the_five_fields_and_the_corpus_title_rule():
+    """Check one row with whitespace that has to be cleaned."""
+    row = bill(1, "  A\u00a0 made-up\n title ")
+    bills, counts, others = state_bills.read_bills(content(row))
+    assert bills == {
+        "ocd-bill/made-up-1": {
+            "id": "ocd-bill/made-up-1",
+            "identifier": "AB 1",
+            "title": "A made-up title",
+            "session_identifier": "2023",
+            "jurisdiction": "Example State",
+        }
+    }
+    assert counts["titles_changed"] == 1
+    assert others == ["classification", "subject", "organization_classification"]
+    assert state_bills.build_corpus.clean_title is build_corpus.clean_title
+
+
+# Fails on: a blank title kept as text, or not counted.
+def test_a_missing_title_is_counted():
+    """Check an empty title and one of whitespace only."""
+    data = content(bill(1, ""), bill(2, " \u00a0 "), bill(3))
+    bills, counts, _ = state_bills.read_bills(data)
+    assert [row["title"] for row in bills.values()] == [None, None, "A made-up title"]
+    assert counts["missing_title"] == 2
+    assert counts["titles_changed"] == 0
+
+
+# Fails on: a repeated bill that is not counted, or that replaces the first one.
+def test_repeated_bills_are_counted():
+    """Check one id given twice, and one bill number under two ids."""
+    data = content(bill(1, "First"), bill(1, "Second"), bill(2, identifier="AB 1"))
+    bills, counts, _ = state_bills.read_bills(data)
+    assert (counts["rows"], counts["bills"]) == (3, 2)
+    assert (counts["repeated_id"], counts["repeated_identifier"]) == (1, 1)
+    assert bills["ocd-bill/made-up-1"]["title"] == "First"
+
+
+# Fails on: a sign of a wrong encoding that is missed, or a correct accent counted.
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ("made \ufffd up", 1),
+        ("caf\u00c3\u00a9", 1),
+        ("it\u00e2\u20ac\u2122s", 1),
+        ("it\u0092s", 1),
+        ("caf\u00e9 \u2013 it\u2019s \u00c3", 0),
+    ],
+)
+def test_signs_of_a_wrong_encoding_are_counted(title, expected):
+    """Check four damaged titles and a correct one."""
+    counts = state_bills.read_bills(content(bill(1, title)))[1]
+    assert counts["suspect_text"] == expected
+
+
+# Fails on: a link for the wrong bill, or a bill without a link that is not counted.
+def test_links_join_their_bills():
+    """Check one bill with two links, one with none, and two rows that do not fit."""
+    bills = state_bills.read_bills(content(bill(1), bill(2), bill(3)))[0]
+    rows = [
+        link(1, "https://example.org/b"),
+        link(1, "https://example.org/a"),
+        link(2, "http://example.org/c"),
+        link(3, "not an address"),
+        link(4, "https://example.org/d"),
+    ]
+    data = content(*rows, header=LINK_HEADER)
+    links, counts, others = state_bills.read_links(data, bills)
+    assert links == {
+        "ocd-bill/made-up-1": "https://example.org/a",
+        "ocd-bill/made-up-2": "http://example.org/c",
+    }
+    assert counts == {
+        "rows": 5,
+        "unknown_bill": 1,
+        "no_web_address": 1,
+        "bills_without_link": 1,
+        "bills_with_several_links": 1,
+    }
+    assert others == ["id", "note"]
+
+
+# Fails on: a damaged or mixed file read as if it were whole, or a title in the message.
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (content(), "0 values of jurisdiction"),
+        (content(bill(1), bill(2, jurisdiction="Other")), "2 values of jurisdiction"),
+        (
+            content(bill(1), bill(2, session_identifier="2021")),
+            "2 values of session_identifier",
+        ),
+        (content(bill(1), bill(2, "Madeupword", id=" ")), "line 3: no id"),
+        (content(bill(1), header=HEADER[1:]), "lacks ['id']"),
+        (content(bill(1)) + b"Madeupword,two\r\n", "line 3: a ragged row"),
+        (content(bill(1)) + b'"Madeupword', "not valid CSV"),
+        (content(bill(1)) + b"\xe9", "not UTF-8"),
+    ],
+)
+def test_a_damaged_csv_is_refused(data, message):
+    """Check each kind of damage."""
+    with pytest.raises(state_bills.BillsError, match=re.escape(message)) as refused:
+        state_bills.read_bills(data)
+    assert "Madeupword" not in str(refused.value)
+
+
+@pytest.fixture
+def folder(tmp_path, monkeypatch):
+    """Write one made-up zip and make it the only source; return a writer for it."""
+
+    def write(*names):
+        links = content(link(1, "https://example.org/a"), header=LINK_HEADER)
+        path = tmp_path / "state.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            for name in names:
+                is_links = name.endswith("_bill_sources.csv")
+                data = links if is_links else content(bill(1, "Madeupword road"))
+                archive.writestr(name, data)
+            # Bytes that are no text: a command that opens this member stops.
+            archive.writestr("a_vote_people.csv", b"\xff\xfe\xff")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        source = state_bills.Source("state.zip", digest, "Example State", "2023")
+        monkeypatch.setattr(state_bills, "SOURCES", (source,))
+        return str(tmp_path)
+
+    return write
+
+
+# Fails on: a title, an id or a link on the screen, or a member with names opened.
+def test_the_command_prints_counts_only(folder, capsys):
+    """Check the printed JSON."""
+    path = folder("a_bills.csv", "a_bill_sources.csv")
+    assert state_bills.main(["check", "--folder", path]) == 0
+    printed = capsys.readouterr().out
+    (found,) = json.loads(printed)
+    assert found["bills"]["bills"] == 1
+    assert found["links"]["bills_without_link"] == 0
+    for text in ("Madeupword", "ocd-bill", "example.org"):
+        assert text not in printed
+
+
+# Fails on: a zip without one of the two members, or with two of a kind.
+@pytest.mark.parametrize(
+    ("names", "message"),
+    [
+        (["a_bill_sources.csv"], "0 members end in _bills.csv"),
+        (["a_bills.csv"], "0 members end in _bill_sources.csv"),
+        (["a_bills.csv", "b_bills.csv"], "2 members end in _bills.csv"),
+    ],
+)
+def test_the_zip_needs_both_members_once(folder, capsys, names, message):
+    """Check the exit code and the message, which names the zip."""
+    assert state_bills.main(["check", "--folder", folder(*names)]) == 2
+    assert f"state.zip: {message}" in capsys.readouterr().err
+
+
+# Fails on: another file read under the right name, or one that isn't there or no zip.
+def test_a_wrong_file_is_refused(folder, tmp_path, monkeypatch, capsys):
+    """Check a changed zip, bytes that are no zip, and a missing file."""
+    argv = ["check", "--folder", folder("a_bills.csv", "a_bill_sources.csv")]
+    path = tmp_path / "state.zip"
+    path.write_bytes(b"made up")
+    assert state_bills.main(argv) == 3
+    assert "sha256" in capsys.readouterr().err
+    digest = hashlib.sha256(b"made up").hexdigest()
+    source = state_bills.Source("state.zip", digest, "Example State", "2023")
+    monkeypatch.setattr(state_bills, "SOURCES", (source,))
+    assert state_bills.main(argv) == 2
+    assert "BadZipFile" in capsys.readouterr().err
+    path.unlink()
+    assert state_bills.main(argv) == 2
+    assert "FileNotFoundError" in capsys.readouterr().err
+
+
+# Fails on: a file named twice, or a hash that was not copied whole.
+def test_the_table_names_six_files():
+    """Check the names, the states and the form of the hashes."""
+    sources = state_bills.SOURCES
+    assert len({source.name for source in sources}) == 6
+    assert len({source.sha256 for source in sources}) == 6
+    assert len({source.state for source in sources}) == 6
+    assert all(re.fullmatch("[0-9a-f]{64}", source.sha256) for source in sources)
