@@ -101,6 +101,9 @@ def check_entry(entry):
     root = entry["api_root"]
     if not isinstance(root, str) or not root.startswith("https://"):
         raise ModelError("bad_entry")
+    # page_url puts the slash after it.
+    if root.endswith("/"):
+        raise ModelError("bad_entry")
     for key in TEXT_KEYS:
         text = entry[key]
         if not isinstance(text, str) or not text.strip():
