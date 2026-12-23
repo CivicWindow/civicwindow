@@ -8,8 +8,8 @@ two on ``id`` and writes the ``{"id", "text", "labels"}`` rows that
 ml/training/data.py ``load_rows`` reads and ``multi_hot`` accepts.
 
 The split file says which records are held out for scoring. Their rows never
-reach the output, so no model trains on a record that it is scored on. It is a
-CSV file with the columns client, id, split and second_review, where split is
+reach the output, so training on this output does not use them. It is a CSV
+file with the columns client, id, split and second_review, where split is
 held_out or train.
 
 Command (from ml/, with --out under handoff/local/)::
@@ -218,7 +218,7 @@ def check_labels(label_rows: list[tuple[int, dict[str, Any]]]) -> None:
 def read_split(path: Path) -> tuple[dict[str, tuple[str, str]], str]:
     """Return ``({id: (client, side)}, sha256 of the file)``; stop on a bad line.
 
-    A message names the line number, never an id.
+    A message about one line names its number. No message names an id.
     """
     try:
         raw = Path(path).read_bytes()
