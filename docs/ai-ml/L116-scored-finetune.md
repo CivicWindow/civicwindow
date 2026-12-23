@@ -19,12 +19,12 @@ synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► t
 
 | file | role |
 |---|---|
-| `ml/training/train.py` | `main(argv)`: `--config`, `--out` and the optional `--data` and `--train-seed`; config schema; seeds; plain torch loop (AdamW, BCE-with-logits); model identity; outputs |
-| `ml/training/data.py` | `split(rows, seed, eval_size)`, `multi_hot(labels)`, `load_rows(path)` |
+| `ml/training/train.py` | `main(argv)`: `--config`, `--out` and the optional `--data`, `--train-seed` and `--split-only`; config schema; seeds; plain torch loop (AdamW, BCE-with-logits); model identity; outputs |
+| `ml/training/data.py` | `split(rows, seed, eval_size)`, which keeps rows with repeated texts on one side, `split_counts(train, eval_rows)`, `text_groups(rows)`, `multi_hot(labels)`, `load_rows(path)` |
 | `ml/training/score.py` | `score(y_true, y_prob, threshold)`: per-topic precision, recall and F1, micro and macro F1, and eval rows; `threshold_table` for the choice of a threshold; `compare` for the 1e-6 repeat check |
 | `ml/training/config_ft1.toml` | `[model]` with num_labels, `[data]` with eval_size 18, `[train]`, `[score]` |
 | `ml/training/config_labels_1.toml` to `_3.toml` | the settings for the reviewed labels: eval_size 40, CPU; they differ in epochs and learning rate |
-| `ml/training/tests/test_train.py` | T-1 to T-8b and T-10 to T-30 |
+| `ml/training/tests/test_train.py` | T-1 to T-8b and T-10 to T-32 |
 | `ml/training/README.md` | the run section |
 
 - **Model source:** `[model].source` resolves against `ml/`, not the working directory.
@@ -48,7 +48,7 @@ synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► t
 
 | AC | tests | phase C (T-9) |
 |---|---|---|
-| 1: precision, recall and macro F1 per topic on a validation split | T-2, T-4, T-8 | both metrics blocks |
+| 1: precision, recall and macro F1 per topic on a validation split | T-2, T-4, T-8, T-31 | both metrics blocks |
 | 2: repeat within a stated tolerance | T-5, T-8b | `score.compare` on the two runs, 1e-6, and equal hashes of the two trained models |
 | 3: the model identity is recorded | T-8 | `model_identity` with every source file's sha256 |
 

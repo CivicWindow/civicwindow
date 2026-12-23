@@ -1,5 +1,5 @@
 # Enforcement: ml/training/tests/test_train.py tests this file (T-1, T-5 to T-8b,
-# T-10 to T-30); Ruff checks it in the python-checks job of CI.
+# T-10 to T-32); Ruff checks it in the python-checks job of CI.
 # T-9, the real fine-tune, is a separate run, not a test. A CUDA device mismatch is
 # shown only by the GPU smoke run, not by a CPU test.
 """Scored first fine-tune on the synthetic set.
@@ -7,6 +7,7 @@
     python train.py --config config_ft1.toml --out <new dir outside the clone>
     python train.py --config config_ft1.toml --out <dir> --data <rows.jsonl>
     python train.py --config config_ft1.toml --out <dir> --train-seed <n>
+    python train.py --config config_ft1.toml --out <dir> --data <rows> --split-only
 
 A plain torch loop: no Trainer and no accelerate, so the locked training environment
 is unchanged. The model loads from the local copy in ``[model].source`` with
@@ -485,6 +486,17 @@ def run(
     return score_path
 
 
+def split_only(config_path: Path, data_path: Path | None = None) -> dict[str, int]:
+    """Return counts on the split that ``run`` would use; train and write nothing."""
+    config, _ = load_config(config_path)
+    table = config["data"]
+    if data_path is None:
+        rows = synthetic.generate(table["seed"], table["size"])
+    else:
+        rows = data.load_rows(data_path)
+    return data.split_counts(*data.split(rows, table["seed"], table["eval_size"]))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse the arguments, run the fine-tune and return the exit code."""
     parser = argparse.ArgumentParser(description="Scored first fine-tune")
@@ -492,8 +504,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--data", type=Path, default=None)
     parser.add_argument("--train-seed", type=int, default=None)
+    parser.add_argument("--split-only", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.split_only:
+            print(json.dumps(split_only(args.config, args.data), sort_keys=True))
+            return 0
         score_path = run(args.config, args.out, args.data, train_seed=args.train_seed)
     except (ConfigError, FileExistsError, FileNotFoundError, ValueError) as error:
         print(f"refused: {error}", file=sys.stderr)

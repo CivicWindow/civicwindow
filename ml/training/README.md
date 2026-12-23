@@ -47,6 +47,8 @@ uv run --locked --offline python train.py --config config_ft1.toml --out <new di
 - `--out` must name a directory that doesn't exist yet, outside the repository. An existing directory, or one inside the repository, is refused.
 - `--data <file.jsonl>` replaces the synthetic set with rows `{"id", "text", "labels"}`.
 - `--train-seed <n>` replaces the training seed of the config, for runs that differ only in that seed. The split into training and validation rows stays the same. `seeds` in `score.json` has the seed that was used.
+- **Rows whose texts repeat stay on one side of the split.** Texts that differ only in case, signs, numbers, names of months or one letter count as repeats; a text that is nothing but a date keeps its month. Names of weekdays do part two texts, and so can a letter written onto a number (5a) or a word of one letter that only one of them has. Where nothing repeats in this sense, the split goes row by row.
+- `--split-only` prints counts on the split as one JSON line and stops: nothing is trained or written. `eval_rows_exact_in_train` and `eval_rows_near_in_train` must be 0. `eval_texts` says how many different texts the validation rows have, with all repeats counted once. `--out` is still asked for, but the directory isn't made.
 - The run writes, all under `--out`:
   - `score.json`;
   - `resources.json`;
@@ -80,7 +82,7 @@ uv run --locked --offline python train.py --config config_labels_1.toml --data <
 |---|---|
 | `metrics` | per-topic precision, recall and F1; micro and macro F1; the eval row count |
 | `score_kind` | `validation`: the rows are split off from the rows the run is given |
-| `threshold_table` | for each threshold from 0.1 to 0.9: the metrics, precision and recall over all topics, the share of results below it, and the rows left without a topic |
+| `threshold_table` | for each threshold from 0.1 to 0.9: the metrics, precision and recall over all topics, the share of results below it, and the rows left without a topic. A threshold picked from the validation rows looks too good on those same rows |
 | `baseline` | the most frequent topic of the training rows, and the metrics of a rule that always names it |
 | `eval_rows_per_topic` | the number of validation rows for each topic |
 | `checkpoint_files` | the sha256 of each file in `checkpoint/` |

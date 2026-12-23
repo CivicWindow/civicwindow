@@ -1202,3 +1202,149 @@ def test_t11_rows_without_a_topic_of_v1_start_no_run(
     with pytest.raises(ValueError, match="topics that v1 adds"):
         train.run(tiny_config, tmp_path / "run", path, model_factory=no_model)
     assert not (tmp_path / "run").exists()
+
+
+# T-31: rows whose texts repeat or nearly repeat stay on one side.
+
+
+def _split_row(index: int, text: str, label: str) -> dict[str, Any]:
+    """Return one made-up row."""
+    return {"id": f"syn-{index:03d}", "text": text, "labels": [label]}
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_t31_repeated_texts_stay_on_one_side(seed: int) -> None:
+    """Check no text has rows on both sides when only its number changes."""
+    texts = [
+        (f"{label} {part} hearing", label)
+        for label in LABELS
+        for part in ("first", "second")
+        for _ in range(3)
+    ]
+    rows = [
+        _split_row(i, f"{text} {2020 + i}", label)
+        for i, (text, label) in enumerate(texts)
+    ]
+    size = 3 * len(LABELS)
+    train_rows, held = data.split(rows, seed, size)
+    assert (len(train_rows), len(held)) == (len(rows) - size, size)
+    sides = [{r["text"].rsplit(" ", 1)[0] for r in side} for side in (train_rows, held)]
+    assert not sides[0] & sides[1]
+    assert {label for r in held for label in r["labels"]} == set(LABELS)
+
+
+@pytest.mark.parametrize(
+    ("other", "together"),
+    [
+        ("BILL 12/8 ON PARKS.", True),
+        ("Bill, May 5, 2026, on parks", True),
+        ("Bill 3 on park", True),
+        ("Bill 3 on perks", True),
+        ("Bill 3rd on parks", True),
+        ("Bill 3 on pork", False),
+        ("Bill 3 on the parks", False),
+    ],
+)
+def test_t31_a_number_a_date_or_one_letter_does_not_part_texts(
+    other: str, together: bool
+) -> None:
+    """Check which texts count as a repeat of one title."""
+    rows = [_split_row(0, "Bill 3 on parks", "housing"), _split_row(1, other, "taxes")]
+    assert data.text_groups(rows) == ([[0, 1], [0, 1]] if together else [[0], [1]])
+
+
+def test_t31_texts_of_numbers_only_or_signs_only() -> None:
+    """Check numbers of one form go together, and two equal texts of signs."""
+    texts = ["12-7", "13/8", "...", "?!", "..."]
+    rows = [_split_row(i, text, "housing") for i, text in enumerate(texts)]
+    assert data.text_groups(rows) == [[0, 1], [0, 1], [2, 4], [3], [2, 4]]
+    assert data.near_key("June 1st") == data.near_key("June 2nd")
+
+
+def test_t31_two_texts_go_together_by_way_of_a_third() -> None:
+    """Check a chain of near repeats makes one group for all its rows."""
+    texts = ["Bill on parks", "Bill on perk", "Bill on perks"]
+    rows = [_split_row(i, text, "housing") for i, text in enumerate(texts)]
+    assert [sorted(group) for group in data.text_groups(rows)] == [[0, 1, 2]] * 3
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_t31_with_no_repeated_text_the_draw_goes_row_by_row(seed: int) -> None:
+    """Check the eval rows are those of a draw by position, as before T-31."""
+    rows = synthetic.generate(1116, 90)
+    assert all(len(group) == 1 for group in data.text_groups(rows))
+    order = list(range(90))
+    random.Random(seed).shuffle(order)
+    held: list[int] = []
+    for label in LABELS:
+        if not any(label in rows[i]["labels"] for i in held):
+            held.append(next(i for i in order if label in rows[i]["labels"]))
+    held += [i for i in order if i not in held][: 18 - len(held)]
+    expected = [row for i, row in enumerate(rows) if i in held]
+    assert data.split(rows, seed, 18)[1] == expected
+
+
+@pytest.mark.parametrize(
+    ("label", "message"), [("taxes", "no room"), ("housing", "only 1 of 2")]
+)
+def test_t31_a_group_that_does_not_fit_is_refused(label: str, message: str) -> None:
+    """Check three rows with one text are not parted to fill two places."""
+    rows = [_split_row(i, f"notice {i}", label) for i in range(3)]
+    rows.append(_split_row(3, "a shelter opens", "housing"))
+    with pytest.raises(ValueError, match=message):
+        data.split(rows, 1116, 2)
+
+
+def test_t31_a_group_with_two_labels_takes_both_places() -> None:
+    """Check no place is kept for a label that the group itself brings."""
+    rows = [_split_row(i, f"notice {i}", "housing") for i in range(2)]
+    for row in rows:
+        row["labels"] = list(data.LABEL_IDS[:2])
+    rows.append(_split_row(2, "a shelter opens", data.LABEL_IDS[1]))
+    assert data.text_groups(rows) == [[0, 1], [0, 1], [2]]
+    assert data.split(rows, 1116, 2) == (rows[2:], rows[:2])
+
+
+# T-32: --split-only and its counts.
+
+
+def test_t32_split_only_prints_counts_and_writes_nothing(
+    tiny_config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Check --split-only prints the counts, no id and no text, and makes no folder."""
+    size = len(LABELS)
+    rows = [_split_row(i, f"{label} opens", label) for i, label in enumerate(LABELS)]
+    rows += [_split_row(size + i, f"notice {i}", "housing") for i in range(3)]
+    path, out = tmp_path / "rows.jsonl", tmp_path / "run"
+    synthetic.write_jsonl(rows, path)
+    argv = ["--config", str(tiny_config), "--data", str(path), "--out", str(out)]
+    assert train.main([*argv, "--split-only"]) == 0
+    printed = capsys.readouterr().out
+    assert json.loads(printed) == {
+        "train": 3,
+        "eval": size,
+        "rows_with_an_exact_repeat": 0,
+        "rows_with_a_near_repeat": 3,
+        "largest_group": 3,
+        "eval_texts": size,
+        "eval_rows_exact_in_train": 0,
+        "eval_rows_near_in_train": 0,
+    }
+    assert not out.exists()
+    assert "syn-" not in printed and "notice" not in printed
+
+
+def test_t32_the_counts_see_a_text_on_both_sides() -> None:
+    """Check a split that parts one text is counted as such."""
+    texts = ["notice 1", "a shelter opens", "notice 1", "notice 2"]
+    rows = [_split_row(i, text, "housing") for i, text in enumerate(texts)]
+    assert data.split_counts(rows[:2], rows[2:]) == {
+        "train": 2,
+        "eval": 2,
+        "rows_with_an_exact_repeat": 2,
+        "rows_with_a_near_repeat": 3,
+        "largest_group": 3,
+        "eval_texts": 1,
+        "eval_rows_exact_in_train": 1,
+        "eval_rows_near_in_train": 2,
+    }
