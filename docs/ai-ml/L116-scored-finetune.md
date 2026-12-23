@@ -19,7 +19,7 @@ synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► t
 
 | file | role |
 |---|---|
-| `ml/training/train.py` | `main(argv)`: `--config`, `--out` and the optional `--data`; config schema; seeds; plain torch loop (AdamW, BCE-with-logits); model identity; outputs |
+| `ml/training/train.py` | `main(argv)`: `--config`, `--out` and the optional `--data` and `--train-seed`; config schema; seeds; plain torch loop (AdamW, BCE-with-logits); model identity; outputs |
 | `ml/training/data.py` | `split(rows, seed, eval_size)`, `multi_hot(labels)`, `load_rows(path)` |
 | `ml/training/score.py` | `score(y_true, y_prob, threshold)`: per-topic precision, recall and F1, micro and macro F1, and eval rows; `threshold_table` for the choice of a threshold; `compare` for the 1e-6 repeat check |
 | `ml/training/config_ft1.toml` | `[model]` with num_labels, `[data]` with eval_size 18, `[train]`, `[score]` |

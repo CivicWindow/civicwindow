@@ -1,11 +1,12 @@
 # Enforcement: ml/training/tests/test_train.py tests this file (T-1, T-5 to T-8b,
-# T-10 to T-29); Ruff checks it in the python-checks job of CI.
+# T-10 to T-30); Ruff checks it in the python-checks job of CI.
 # T-9, the real fine-tune, is a separate run, not a test. A CUDA device mismatch is
 # shown only by the GPU smoke run, not by a CPU test.
 """Scored first fine-tune on the synthetic set.
 
     python train.py --config config_ft1.toml --out <new dir outside the clone>
     python train.py --config config_ft1.toml --out <dir> --data <rows.jsonl>
+    python train.py --config config_ft1.toml --out <dir> --train-seed <n>
 
 A plain torch loop: no Trainer and no accelerate, so the locked training environment
 is unchanged. The model loads from the local copy in ``[model].source`` with
@@ -368,17 +369,22 @@ def run(
     out: Path,
     data_path: Path | None = None,
     model_factory: ModelFactory = local_model,
+    train_seed: int | None = None,
 ) -> Path:
     """Run the fine-tune; write score.json, resources.json, checkpoint/ and run.log.
 
     Returns the path of score.json. ``data_path`` (``--data``) replaces the
     generator. ``model_factory`` is the seam the tests use to pass a tiny randomly
     initialised model (T-8). The device is resolved before any row is read or any
-    model is built, so a cuda refusal leaves nothing behind.
+    model is built, so a cuda refusal leaves nothing behind. ``train_seed``
+    (``--train-seed``) replaces ``[train].seed``. The split keeps ``[data].seed``, and
+    ``config_sha256`` is still the sha256 of the file.
     """
     started = time.monotonic()
     log: list[str] = []
     config, config_sha = load_config(config_path)
+    if train_seed is not None:
+        config["train"]["seed"] = train_seed
     out_dir = check_out(out)
     requested = config["train"]["device"]
     device = resolve_device(requested)
@@ -475,14 +481,15 @@ def run(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Parse ``--config`` and ``--out`` (both required) and ``--data``, then run."""
+    """Parse the arguments, run the fine-tune and return the exit code."""
     parser = argparse.ArgumentParser(description="Scored first fine-tune")
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--data", type=Path, default=None)
+    parser.add_argument("--train-seed", type=int, default=None)
     args = parser.parse_args(argv)
     try:
-        score_path = run(args.config, args.out, args.data)
+        score_path = run(args.config, args.out, args.data, train_seed=args.train_seed)
     except (ConfigError, FileExistsError, FileNotFoundError, ValueError) as error:
         print(f"refused: {error}", file=sys.stderr)
         return 2

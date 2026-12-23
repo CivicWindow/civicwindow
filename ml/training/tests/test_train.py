@@ -201,9 +201,16 @@ def tiny_config(tmp_path: Path) -> Path:
     return path
 
 
-def _tiny_run(config: Path, out: Path, data_path: Path | None = None) -> dict:
+def _tiny_run(
+    config: Path,
+    out: Path,
+    data_path: Path | None = None,
+    train_seed: int | None = None,
+) -> dict:
     """Run train.run with the tiny model and return score.json."""
-    score_path = train.run(config, out, data_path, model_factory=tiny_factory)
+    score_path = train.run(
+        config, out, data_path, model_factory=tiny_factory, train_seed=train_seed
+    )
     return json.loads(score_path.read_text(encoding="ascii"))
 
 
@@ -1128,3 +1135,53 @@ def test_t29_label_configs_differ_only_in_epochs_and_lr() -> None:
     assert configs[0] == configs[1] == configs[2]
     assert configs[0]["data"]["eval_size"] == 40
     assert configs[0]["train"]["device"] == "cpu"
+
+
+# T-30: --train-seed.
+
+
+def test_t30_the_argument_equals_a_file_with_that_seed(
+    tiny_config: Path, tmp_path: Path
+) -> None:
+    """Check the model is that of a config with the seed, on an unchanged split."""
+    other = tmp_path / "other.toml"
+    old = "[train]\nseed = 7\n"
+    assert old in TINY_CONFIG
+    other.write_text(TINY_CONFIG.replace(old, "[train]\nseed = 8\n"), encoding="ascii")
+    plain = _tiny_run(tiny_config, tmp_path / "plain")
+    given = _tiny_run(tiny_config, tmp_path / "given", train_seed=8)
+    in_file = _tiny_run(other, tmp_path / "in_file")
+    assert [r["seeds"]["seed"] for r in (plain, given, in_file)] == [7, 8, 8]
+    assert given["step_losses"] == in_file["step_losses"]
+    name = "model.safetensors"
+    assert given["checkpoint_files"][name] == in_file["checkpoint_files"][name]
+    assert given["checkpoint_files"][name] != plain["checkpoint_files"][name]
+    for field in ("config_sha256", "data_digest", "eval_ids"):
+        assert given[field] == plain[field]
+    assert given["seeds"]["data_seed"] == plain["seeds"]["data_seed"] == 7
+
+
+def test_t30_a_seed_out_of_range_is_refused(tiny_config: Path, tmp_path: Path) -> None:
+    """Check that a negative seed is refused before anything is written."""
+    out = tmp_path / "run"
+    with pytest.raises(ValueError, match="[Ss]eed"):
+        _tiny_run(tiny_config, out, train_seed=-1)
+    assert not out.exists()
+
+
+def test_t30_main_hands_the_seed_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check main gives run the seed, and None without the argument."""
+    seen: list[int | None] = []
+
+    def fake_run(
+        config: Path, out: Path, data_path: Path | None, train_seed: int | None
+    ) -> Path:
+        """Record the seed in place of a run."""
+        seen.append(train_seed)
+        return out
+
+    monkeypatch.setattr(train, "run", fake_run)
+    argv = ["--config", "x.toml", "--out", "x"]
+    assert train.main(argv) == 0
+    assert train.main([*argv, "--train-seed", "1117"]) == 0
+    assert seen == [None, 1117]
