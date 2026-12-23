@@ -1162,17 +1162,29 @@ ADR_TEXT = """\
 
 ## Decision outcome
 
-| Entry | Pattern |
-|---|---|
-| Synthetic City A | a pattern |
-| Synthetic City B | a pattern |
-| Synthetic City C | a pattern |
-| State source: Synthetic Source, Synthetic State SA 2023-2024 | a pattern |
+| Entry | Pattern | Validation state |
+|---|---|---|
+| Synthetic City A | a pattern | **Validated.** |
+| Synthetic City B | a pattern | **Validated.** |
+| Synthetic City C | a pattern | **Validated (X).** |
+| State source: Synthetic Source, Synthetic State SA 2023-2024 | x | **Validated.** |
 
 **Count today:** four.
 """
+ROW_A = "| Synthetic City A | a pattern | **Validated.** |\n"
+ROW_B = "| Synthetic City B | a pattern | **Validated.** |\n"
+ROW_C = "| Synthetic City C | a pattern | **Validated (X).** |\n"
+ROW_SA = (
+    "| State source: Synthetic Source, Synthetic State SA 2023-2024 | x |"
+    " **Validated.** |\n"
+)
+COUNTED = "| Synthetic City E | x | **Counted. Not yet supported.** |\n"
+OWNER_ADDED = "| Synthetic City F | x | **Owner-added, not yet validated.** |\n"
+NOT_IN_FILE = "| Synthetic City G | x | **Validated.** |\n"
+UNKNOWN = "| Synthetic City H | x | **Proposed.** |\n"
 PROBLEM = re.compile(
-    r"file_only: [a-z-]+|adr_only: row [0-9]+|adr_table_not_found|adr_table_empty"
+    r"file_only: [a-z-]+|adr_only: row [0-9]+|adr_state_unknown: row [0-9]+"
+    r"|adr_table_not_found|adr_table_empty"
 )
 
 
@@ -1182,19 +1194,15 @@ def built_jurisdictions(tmp_path):
 
 
 def test_agreement_passes_on_the_matching_table(tmp_path):
-    """Check Z-12: the file's jurisdictions equal the ADR rows and state sources."""
+    """Check Z-12: the file's jurisdictions equal the ADR's supported rows."""
     assert builder.check_agreement(built_jurisdictions(tmp_path), ADR_TEXT) == []
 
 
 @pytest.mark.parametrize(
     ("old", "new", "expected"),
     [
-        ("| Synthetic City B | a pattern |\n", "", ["file_only: synthetic-city-b"]),
-        (
-            "| Synthetic City C | a pattern |\n",
-            "| Synthetic City C | a pattern |\n| Synthetic City E | x |\n",
-            ["adr_only: row 4"],
-        ),
+        (ROW_B, "", ["file_only: synthetic-city-b"]),
+        (ROW_C, ROW_C + NOT_IN_FILE, ["adr_only: row 4"]),
         (
             "| Synthetic City B |",
             "| Synthetic City Bee |",
@@ -1206,14 +1214,25 @@ def test_agreement_passes_on_the_matching_table(tmp_path):
             ["file_only: synthetic-state-sa", "adr_only: row 4"],
         ),
         ("## Decision outcome", "## Another heading", ["adr_table_not_found"]),
+        (ROW_A + ROW_B + ROW_C + ROW_SA, "", ["adr_table_empty"]),
+        # A counted or owner-added row is known and is left out of the set.
+        (ROW_C, ROW_C + COUNTED + OWNER_ADDED, []),
+        # A place whose row is only counted is not supported.
         (
-            "| Synthetic City A | a pattern |\n| Synthetic City B | a pattern |\n"
-            "| Synthetic City C | a pattern |\n"
-            "| State source: Synthetic Source, Synthetic State SA 2023-2024 |"
-            " a pattern |\n",
-            "",
-            ["adr_table_empty"],
+            ROW_B,
+            ROW_B.replace("**Validated.**", "**Counted.**"),
+            ["file_only: synthetic-city-b"],
         ),
+        # A supported row keeps its number in the whole table.
+        (ROW_A, ROW_A + COUNTED + NOT_IN_FILE, ["adr_only: row 3"]),
+        (ROW_C, ROW_C + UNKNOWN, ["adr_state_unknown: row 4"]),
+        (
+            ROW_B,
+            ROW_B.replace("**Validated.**", "Validated."),
+            ["adr_state_unknown: row 2", "file_only: synthetic-city-b"],
+        ),
+        ("| Validation state |", "| State |", ["adr_table_not_found"]),
+        ("**Validated", "**Counted", ["adr_table_empty"]),
     ],
 )
 def test_agreement_fails_on_a_changed_table(old, new, expected, tmp_path):

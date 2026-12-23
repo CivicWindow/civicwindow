@@ -88,6 +88,10 @@ SHA256_PATTERN = r"[0-9a-f]{64}"
 DIGITS_PATTERN = r"[0-9]+"
 
 ADR_HEADING = "## Decision outcome"
+ADR_STATE_COLUMN = "Validation state"
+# How a cell of that column starts: the row is supported, or known and not supported.
+ADR_SUPPORTED = "**Validated"
+ADR_NOT_SUPPORTED = ("**Counted", "**Owner-added")
 ADR_STATE_SOURCE = r"State source: [^,]+, (?P<name>.+?) [0-9]{4}(?:-[0-9]{4})?"
 ADR_SEPARATOR = r"[\s|:-]+"
 
@@ -489,11 +493,18 @@ def write_lookup(path, data):
 # --- The agreement with the ADR table (Z-12)
 
 
-def adr_entries(adr_text):
-    """Return the (kind, name) pair of each row of the ADR's decision table.
+def adr_cells(line):
+    """Return the cells of one line of a table, without the space around them."""
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
-    Return None when the heading or its table is not found. A table with a header
-    and no rows gives the empty list.
+
+def adr_entries(adr_text):
+    """Return the entry and the state of each row of the ADR's decision table.
+
+    An entry is a (kind, name) pair, from the first column. A state is the text
+    of the column headed ADR_STATE_COLUMN. Return None when the heading, its
+    table or that column is not found. A table with a header and no rows gives
+    the empty list.
     """
     lines = adr_text.splitlines()
     start = None
@@ -513,34 +524,49 @@ def adr_entries(adr_text):
             break
     if len(table) < 2 or re.fullmatch(ADR_SEPARATOR, table[1]) is None:
         return None
+    headers = adr_cells(table[0])
+    if ADR_STATE_COLUMN not in headers:
+        return None
+    column = headers.index(ADR_STATE_COLUMN)
     rows = []
     for line in table[2:]:
-        cell = line.strip().strip("|").split("|")[0].strip()
-        found = re.fullmatch(ADR_STATE_SOURCE, cell)
-        rows.append((STATE, found["name"]) if found else (CITY, cell))
+        cells = adr_cells(line)
+        found = re.fullmatch(ADR_STATE_SOURCE, cells[0])
+        entry = (STATE, found["name"]) if found else (CITY, cells[0])
+        rows.append((entry, cells[column] if column < len(cells) else ""))
     return rows
 
 
 def check_agreement(jurisdictions, adr_text):
-    """Return the problems between the file's places and the ADR's table.
+    """Return the problems between the file's places and the ADR's supported rows.
 
-    Each problem is a code: adr_table_not_found, adr_table_empty, file_only with a
-    key, or adr_only with a row number. An empty list means the two agree.
+    A row is supported when its state starts with ADR_SUPPORTED. A row whose
+    state starts with one of ADR_NOT_SUPPORTED is left out. Each problem is a
+    code: adr_table_not_found, adr_state_unknown with a row number for any other
+    state, adr_table_empty when no row is supported, file_only with a key, or
+    adr_only with a row number. A row number counts every row of the table. An
+    empty list means the two agree.
     """
     rows = adr_entries(adr_text)
     if rows is None:
         return ["adr_table_not_found"]
-    if not rows:
-        return ["adr_table_empty"]
-    in_file = {(place["kind"], place["name"]) for place in jurisdictions}
-    in_adr = set(rows)
     problems = []
+    supported = []
+    for number, (entry, state) in enumerate(rows, start=1):
+        if state.startswith(ADR_SUPPORTED):
+            supported.append((number, entry))
+        elif not state.startswith(ADR_NOT_SUPPORTED):
+            problems.append(f"adr_state_unknown: row {number}")
+    if not supported:
+        return [*problems, "adr_table_empty"]
+    in_file = {(place["kind"], place["name"]) for place in jurisdictions}
+    in_adr = {entry for _, entry in supported}
     for place in sorted(jurisdictions, key=lambda place: place["key"]):
         if (place["kind"], place["name"]) not in in_adr:
             key = place["key"]
             problems.append(f"file_only: {key}")
-    for number, row in enumerate(rows, start=1):
-        if row not in in_file:
+    for number, entry in supported:
+        if entry not in in_file:
             problems.append(f"adr_only: row {number}")
     return problems
 
