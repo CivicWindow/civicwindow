@@ -3,9 +3,10 @@
 // `android-static-analysis` job of CI, which first runs on the first pull request after the
 // repository is published; detekt is added later; review is the check until then.
 //
-// The sources here are the Kotlin form of the ML result contract v0.1 and the vector index
-// interface. That contract is a draft and is not approved. The module graph follows ADR-0007,
-// rule 5.
+// A contract is implemented here only after its producer and consumers have reviewed it (see the
+// README). The ML result contract v0.1 is still a draft: until its review, its Kotlin form here
+// is for build checks only. The vector index interface is here too. The module graph follows
+// ADR-0007, rule 5.
 
 plugins {
     id("civicwindow.kotlin-library")

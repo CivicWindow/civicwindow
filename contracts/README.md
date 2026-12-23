@@ -1,6 +1,6 @@
 # Shared code contracts
 
-**Status:** The Kotlin form of the ML result contract v0.1 and the vector index interface are in `src/main/kotlin`, with tests in `src/test/kotlin`. That contract is a draft and is not approved. These sources compile at GitHub. Every role will receive this directory.
+**Status:** The Kotlin form of the ML result contract v0.1 and the vector index interface are in `src/main/kotlin`, with tests in `src/test/kotlin`. That contract is a draft and is not approved. The sources compile and their unit tests pass at GitHub. Every role will receive this directory.
 
 A contract must be reviewed by its producer and consumers before implementation. Define input and output behavior, nullability, errors, versioning, evidence provenance, and offline behavior. Tie the implementation to approved schemas and test it with producer and consumer fixtures. Focused role tests can use explicit substitutes; integration must use selected real implementations.
 
