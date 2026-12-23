@@ -33,7 +33,7 @@ MARK = "zzmark"
 PLANTED = "zzmark planted title"
 TAXONOMY = (
     "# Civic topics\n\n"
-    "| Version | v0 | Proposed |\n\n"
+    "| Version | v1 | Proposed |\n\n"
     "| Topic | Meaning |\n"
     "|---|---|\n"
     "| `housing` | homes |\n"
@@ -44,7 +44,7 @@ SPLIT_HEADER = ["client", "id", "split", "second_review"]
 LABELS = "labels_300.jsonl"
 SECOND = "second_labels_300.jsonl"
 SPLIT = "split_300.csv"
-TAXONOMY_FILE = "civic-topics-v0.md"
+TAXONOMY_FILE = "civic-topics-v1.md"
 COMPARE_OUT = "checkpoints/labels/label_comparison.jsonl"
 PUBLISH_OUT = "datasets/topic_labels/civic_topics_300_v0.jsonl"
 NETWORK_MODULES = {"socket", "http", "urllib", "requests", "httpx"}
@@ -336,7 +336,7 @@ def client_differs(first, second):
 
 
 def label_outside(first, second):
-    """Give a record in the second file a label that taxonomy v0 does not have."""
+    """Give a record in the second file a label that taxonomy v1 does not have."""
     second[2]["labels"] = ["sewage"]
 
 
@@ -404,11 +404,11 @@ def test_compare_refuses_each_fault_and_writes_nothing(capsys, name):
     assert fragment in message
 
 
-def test_compare_refuses_a_taxonomy_that_is_not_v0(capsys):
+def test_compare_refuses_a_taxonomy_that_is_not_v1(capsys):
     """Check that a taxonomy of another version is refused."""
-    make_inputs(taxonomy=TAXONOMY.replace("| v0 |", "| v1 |"))
+    make_inputs(taxonomy=TAXONOMY.replace("| v1 |", "| v2 |"))
     message = refused(capsys, run_compare())
-    assert "the taxonomy is not version v0" in message
+    assert "the taxonomy is not version v1" in message
 
 
 def test_compare_refuses_an_input_it_cannot_read(capsys):
@@ -551,7 +551,7 @@ def client_differs_split(labels, split):
 
 
 def label_outside_split(labels, split):
-    """Give a record a label that taxonomy v0 does not have."""
+    """Give a record a label that taxonomy v1 does not have."""
     labels[2]["labels"] = ["sewage"]
 
 
@@ -635,11 +635,11 @@ def test_publish_refuses_a_split_with_other_columns(capsys):
     assert "the columns must be client,id,split,second_review" in message
 
 
-def test_publish_refuses_a_taxonomy_that_is_not_v0(capsys):
+def test_publish_refuses_a_taxonomy_that_is_not_v1(capsys):
     """Check that a taxonomy of another version is refused."""
-    make_inputs(taxonomy=TAXONOMY.replace("| v0 |", "| v1 |"))
+    make_inputs(taxonomy=TAXONOMY.replace("| v1 |", "| v2 |"))
     message = refused(capsys, run_publish())
-    assert "the taxonomy is not version v0" in message
+    assert "the taxonomy is not version v1" in message
 
 
 @pytest.mark.parametrize(

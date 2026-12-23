@@ -2,7 +2,7 @@
 
 Command:
   check --selection selection.csv --labels labels_300.jsonl
-        --weak weak_labels.jsonl --taxonomy civic-topics-v0.md
+        --weak weak_labels.jsonl --taxonomy civic-topics-v1.md
         --join-header join_header.json
         --stale-client NAME [--stale-client NAME ...] --out FILE [--n 300]
 
@@ -10,7 +10,7 @@ The checks:
   1. there are exactly n rows, each with a decision, their ids and clients are
      those of the selection, and no id in either file is one that the join
      header lists as untitled (refused_ids.null_title);
-  2. every label is a topic id of taxonomy v0;
+  2. every label is a topic id of taxonomy v1;
   3. every row has label_source "reviewed" and holds each field of ROW_FIELDS
      and no other, so no weak-label field;
   4. the client counts add up to n, and no topic count is above n.
@@ -36,8 +36,8 @@ Exit codes: 0 every check passed and the report was written; 1 a check failed;
 2 a refused input or report path. No report is written on 1 or 2.
 
 Two more commands read the labels of the 300 records and write one new file each:
-  compare --labels FILE --second FILE --taxonomy civic-topics-v0.md --out FILE
-  publish --labels FILE --split split_300.csv --taxonomy civic-topics-v0.md
+  compare --labels FILE --second FILE --taxonomy civic-topics-v1.md --out FILE
+  publish --labels FILE --split split_300.csv --taxonomy civic-topics-v1.md
           --model NAME [--model NAME ...] --person ai_ml_lead --out FILE
 
 compare reads id, client and labels from both files, and none_code from the
@@ -51,7 +51,7 @@ Neither command writes a decision, a reason code or a title.
 
 Both exit with 2 and write nothing on a refused input: an id that is missing,
 extra or repeated, a client that differs between the files, a label that is not a
-topic of taxonomy v0, and, for compare, a none_code on a row with labels or none
+topic of taxonomy v1, and, for compare, a none_code on a row with labels or none
 on a row without. publish also refuses a split without exactly 100 held_out rows
 and 30 second_review rows, a second_review row that is not held_out, a person
 other than ai_ml_lead, a repeated name, and a call without a model. The out path
@@ -71,7 +71,7 @@ import re
 import sys
 from pathlib import Path
 
-TAXONOMY_VERSION = "v0"
+TAXONOMY_VERSION = "v1"
 TAXONOMY_VERSION_ROW = re.compile(r"^\| Version \| (\S+) \|")
 TAXONOMY_ROW = re.compile(r"^\| `([a-z_]+)` \|")
 LABEL_SOURCE = "reviewed"
@@ -173,7 +173,7 @@ def read_selection(path):
 
 
 def read_taxonomy(path):
-    """Return (topic ids in file order, sha256) of the taxonomy v0 file."""
+    """Return (topic ids in file order, sha256) of the taxonomy v1 file."""
     text, digest = read_input(path, "the taxonomy")
     lines = text.splitlines()
     versions = [m.group(1) for m in map(TAXONOMY_VERSION_ROW.match, lines) if m]
@@ -645,7 +645,7 @@ def make_parser():
     check_parser.add_argument("--selection", required=True, help="selection.csv")
     check_parser.add_argument("--labels", required=True, help="the reviewed labels")
     check_parser.add_argument("--weak", required=True, help="weak_labels.jsonl")
-    check_parser.add_argument("--taxonomy", required=True, help="the v0 file")
+    check_parser.add_argument("--taxonomy", required=True, help="the v1 file")
     check_parser.add_argument("--join-header", required=True, help="join_header.json")
     check_parser.add_argument(
         "--stale-client",
@@ -658,12 +658,12 @@ def make_parser():
     compare_parser = commands.add_parser("compare", help="compare two labels files")
     compare_parser.add_argument("--labels", required=True, help="the first file")
     compare_parser.add_argument("--second", required=True, help="the second file")
-    compare_parser.add_argument("--taxonomy", required=True, help="the v0 file")
+    compare_parser.add_argument("--taxonomy", required=True, help="the v1 file")
     compare_parser.add_argument("--out", required=True, help="a new comparison file")
     publish_parser = commands.add_parser("publish", help="write the published labels")
     publish_parser.add_argument("--labels", required=True, help="the reviewed labels")
     publish_parser.add_argument("--split", required=True, help="split_300.csv")
-    publish_parser.add_argument("--taxonomy", required=True, help="the v0 file")
+    publish_parser.add_argument("--taxonomy", required=True, help="the v1 file")
     publish_parser.add_argument(
         "--model",
         required=True,

@@ -16,7 +16,7 @@ import pytest
 from ml.labelling import check_labels, held_out_split, join_items, lead_review
 
 ML_DIR = Path(check_labels.__file__).resolve().parents[1]
-TAXONOMY = ML_DIR / "taxonomy" / "civic-topics-v0.md"
+TAXONOMY = ML_DIR / "taxonomy" / "civic-topics-v1.md"
 TOPICS = check_labels.read_taxonomy(TAXONOMY)[0]
 A, B = TOPICS[:2]
 MARK = "zzmark"

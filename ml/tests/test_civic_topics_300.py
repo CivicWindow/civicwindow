@@ -8,7 +8,7 @@ are plain functions, and the tests below run them on made-up rows first.
 The labels file has one row per record, sorted by client and id, with exactly the
 keys id, client, labels, split and reviewed_by. It has 300 rows and 100 of them
 are held_out. Every mark is the two models in order; 30 held_out rows add
-ai_ml_lead. Every label is a topic of taxonomy v0.
+ai_ml_lead. Every label is a topic of taxonomy v1.
 
 The manifest is one JSON object with exactly these keys:
 
@@ -56,7 +56,7 @@ from ml.labelling import check_labels, held_out_split
 ML = Path(__file__).resolve().parents[1]
 LABELS_FILE = ML / "datasets" / "topic_labels" / "civic_topics_300_v0.jsonl"
 MANIFEST_FILE = ML / "datasets" / "manifests" / "civic_topics_300_v0.json"
-TAXONOMY_FILE = ML / "taxonomy" / "civic-topics-v0.md"
+TAXONOMY_FILE = ML / "taxonomy" / "civic-topics-v1.md"
 
 ROW_COUNT = 300
 HELD_OUT_COUNT = 100
@@ -463,7 +463,7 @@ def repeat_id(rows):
 
 
 def label_outside(rows):
-    """Give one row a label that taxonomy v0 does not have."""
+    """Give one row a label that taxonomy v1 does not have."""
     rows[0]["labels"] = ["sewage"]
 
 

@@ -1,6 +1,6 @@
 # The blind review of the held-out records
 
-A held-out score needs a person's own answer to each of the 100 held-out records. The answer is given blind: the sheet shows a record's number, client, id and title, and no label. The topic definitions are in `taxonomy/civic-topics-v0.md`.
+A held-out score needs a person's own answer to each of the 100 held-out records. The answer is given blind: the sheet shows a record's number, client, id and title, and no label. The topic definitions are in `taxonomy/civic-topics-v1.md`.
 
 `join_items.py split` writes a sheet with 30 of the 100. Two more commands do the rest. Run them from `ml/`.
 
@@ -15,7 +15,7 @@ It writes `held_out_rest_sheet.csv` in the form of the first sheet. The command 
 **One file with all 100 answers:**
 
 ```
-python labelling/join_items.py lead-labels --split split_300.csv --labels labels_300.jsonl --taxonomy taxonomy/civic-topics-v0.md --first FILE --first-time UTC --second FILE --second-time UTC --settled FILE --out DIR
+python labelling/join_items.py lead-labels --split split_300.csv --labels labels_300.jsonl --taxonomy taxonomy/civic-topics-v1.md --first FILE --first-time UTC --second FILE --second-time UTC --settled FILE --out DIR
 ```
 
 - `--first` and `--second` are the two filled sheets, each with the time of its review, such as `2026-12-24T09:00:00Z`.

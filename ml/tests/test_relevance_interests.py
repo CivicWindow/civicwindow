@@ -32,7 +32,8 @@ def test_each_text_is_short_whole_and_its_own():
 # Fails on: a topic without an interest, or an id that the topic list lacks.
 def test_every_topic_has_an_interest():
     """Check the topics used are exactly those of the topic list."""
-    topics, _ = check_labels.read_taxonomy(TAXONOMY)
+    lines = TAXONOMY.read_text(encoding="utf-8").splitlines()
+    topics = [m.group(1) for m in map(check_labels.TAXONOMY_ROW.match, lines) if m]
     assert {row["topic"] for row in ROWS} == set(topics)
 
 
