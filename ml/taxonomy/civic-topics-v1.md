@@ -5,7 +5,7 @@ The topic labels a civic record can carry, with a stable id and a definition for
 | field | value |
 |---|---|
 | Version | v1 |
-| Status | Proposed. Not approved, and nothing depends on it yet. The owner has agreed to the thirteen topics and reviews this file before it leaves draft. |
+| Status | Proposed. Not approved. The owner has agreed to the thirteen topics and reviews this file before it leaves draft. |
 | Owner role | AI/ML lead (taxonomy is that role's primary responsibility in [Ownership and coverage](../../docs/operations/OWNERSHIP_AND_COVERAGE.md)) |
 | Related ticket | L111, issue #28 |
 | Source of the topics | The nine topics named in the design document's goal section, and four that real records require (change C-002). No topic is added from general knowledge alone. |
@@ -15,8 +15,10 @@ The topic labels a civic record can carry, with a stable id and a definition for
 ## How to read the labels
 
 - A record may carry more than one topic label. A rezoning that allows new housing, for instance, can be both `zoning` and `housing`.
+- An item about one service belongs to that service's topic. It gets `government_elections` as well only if it is also about how the public body is run.
+- A license that a business needs is both `business_work` and `local_services`. It is the one exception to "no other topic here covers" in the definition of `local_services`.
 - **A source category is a weak label.** A topic taken from a source's own category stays provisional until a reviewer confirms or corrects it (design document, "Weak label").
-- **Examples are paraphrases, not titles.** Examples added in later versions are written in the team's own words. Each one carries a link to its source record and the record's ID. No record title is quoted word for word.
+- **Examples are paraphrases, not titles.** Examples are written in the team's own words. Each one carries a link to its source record and the record's ID. No record title is quoted word for word.
 - An id never changes and is never reused. A name or definition may be reworded under the migration rules below.
 
 ## Topics
