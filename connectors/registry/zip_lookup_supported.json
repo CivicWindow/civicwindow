@@ -3,7 +3,7 @@
   "version": "v0.1",
   "supported_set": {
     "record": "docs/adr/0010-supported-jurisdiction-set.md",
-    "blob": "ec9e1b18f116a49762ae0471496a0d2ed85bc2fc",
+    "blob": "b32cac965278c759dd688816992ad7dd070b1140",
     "status": "Proposed"
   },
   "census_files": {
@@ -76,6 +76,46 @@
       "state": "WI",
       "geoid": "55",
       "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: State source: Open States, Wisconsin 2023-2024"
+    },
+    {
+      "key": "washington",
+      "name": "Washington",
+      "kind": "state",
+      "state": "WA",
+      "geoid": "53",
+      "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: State source: Open States, Washington 2023-2024"
+    },
+    {
+      "key": "georgia",
+      "name": "Georgia",
+      "kind": "state",
+      "state": "GA",
+      "geoid": "13",
+      "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: State source: Open States, Georgia 2023-2024"
+    },
+    {
+      "key": "north-carolina",
+      "name": "North Carolina",
+      "kind": "state",
+      "state": "NC",
+      "geoid": "37",
+      "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: State source: Open States, North Carolina 2023-2024"
+    },
+    {
+      "key": "texas",
+      "name": "Texas",
+      "kind": "state",
+      "state": "TX",
+      "geoid": "48",
+      "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: State source: Open States, Texas 2023"
+    },
+    {
+      "key": "florida",
+      "name": "Florida",
+      "kind": "state",
+      "state": "FL",
+      "geoid": "12",
+      "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: State source: Open States, Florida 2023"
     }
   ]
 }

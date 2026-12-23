@@ -249,7 +249,7 @@ def test_jurisdictions_match_the_supported_set_file(lookup_data, supported_data)
     entries = supported_data["entries"]
     wanted = [{name: entry[name] for name in PLACE_FIELDS} for entry in entries]
     wanted.sort(key=lambda row: row["key"])
-    assert len(wanted) == 6
+    assert len(wanted) == 11
     assert lookup_data["jurisdictions"] == wanted
 
 
@@ -261,7 +261,7 @@ def test_supported_set_block_is_the_same_in_both_files(lookup_data, supported_da
 def test_each_entry_names_its_own_row(adr_text, supported_data):
     """Check that each entry names its own row of the decision record."""
     lines = adr_text.splitlines()
-    rows = {line.split("|")[1].strip() for line in lines if line.startswith("| ")}
+    rows = {line.split("|")[1].strip() for line in lines if "| **Validated" in line}
     for entry in supported_data["entries"]:
         record, _, row = entry["source_line"].partition(", row: ")
         assert record == DECISION_RECORD_PATH, entry["key"]
@@ -287,19 +287,22 @@ def test_each_city_comes_back_from_its_top_zip_code(lookup_data, lookup):
         assert city["key"] in [item.key for item in found], city["key"]
 
 
-def test_only_madison_is_followed_by_the_state_entry(lookup_data, lookup):
-    """Check that only Madison's top ZIP code also gives Wisconsin, after it."""
+def test_each_city_is_followed_by_its_own_state(lookup_data, lookup):
+    """Check that a city's top ZIP code gives its own state too, after the city."""
+    states = {
+        place["state"]: place["key"]
+        for place in lookup_data["jurisdictions"]
+        if place["kind"] == "state"
+    }
     cities = cities_of(lookup_data)
-    assert "madison-wi" in [city["key"] for city in cities]
+    assert cities
     for city in cities:
         found = twin.match(top_zip(lookup_data, city["key"]), lookup)
         keys = [item.key for item in found]
-        states = [item.key for item in found if item.kind == "state"]
-        if city["key"] == "madison-wi":
-            assert states == ["wisconsin"]
-            assert keys.index("wisconsin") > keys.index("madison-wi")
-        else:
-            assert states == [], city["key"]
+        own = states[city["state"]]
+        shown = [item.key for item in found if item.kind == "state"]
+        assert shown == [own], city["key"]
+        assert keys.index(own) > keys.index(city["key"]), city["key"]
 
 
 # --- R-5: every ZIP code and share
