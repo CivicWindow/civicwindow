@@ -16,9 +16,8 @@ import org.junit.Test
 // a device. Every record is made up. The pair hashes and vectors are made-up labels, not a chosen
 // model, companion set or dimension.
 //
-// Not covered here: a fetch event id written to the database and read back by a search. That needs
-// L333's storeRetrieval with a real event; add it at Phase B. The refresh-state test uses a fake
-// SearchDao with chosen event ids instead.
+// The refresh state is tested twice: with chosen event ids over a fake SearchDao, and with
+// retrievals that storeRetrieval wrote, read back through RetrievalLogRefreshLookup.
 
 class RecordSearchTest {
     private lateinit var database: LocalDatabase
@@ -268,6 +267,42 @@ class RecordSearchTest {
         for (results in listOf(words, vectors)) {
             assertEquals(eventIds, results.map { it.record.fetchEventId })
             assertEquals(expected, results.map { it.refresh })
+        }
+    }
+
+    @Test
+    fun theLastSuccessfulRefreshComesFromTheStoredRetrievals() = runBlocking {
+        val log = storage as RetrievalLog
+        val lookup = RetrievalLogRefreshLookup(log, { "2026-01-05T00:00:00Z" }, 86_400)
+        val real = RoomRecordSearch(database.searchDao(), lookup)
+
+        suspend fun retrieve(source: String, time: String, id: String) {
+            val event = FetchEvent(source, time, RetrievalOutcome.SUCCESS, recordCount = 1)
+            storage.storeRetrieval(event, listOf(record(id, title = "harbor $id")))
+        }
+        retrieve("alpha-example", "2026-01-01T00:00:00Z", "a")
+        retrieve("beta-example", "2026-01-02T00:00:00Z", "b")
+        retrieve("alpha-example", "2026-01-03T00:00:00Z", "c")
+        log.recordOutcome(
+            FetchEvent("alpha-example", "2026-01-04T00:00:00Z", RetrievalOutcome.FAILED, "timeout")
+        )
+        // This record came with no retrieval, so its source is unknown.
+        storage.storeRecord(record("d", title = "harbor d"))
+
+        val words = real.searchText("harbor", 10)
+        for (result in words) {
+            real.storeEmbedding(result.agendaItemId, MODEL_A, COMPANIONS_A, floatArrayOf(1f, 0f))
+        }
+        val vectors = real.searchSimilar(MODEL_A, COMPANIONS_A, floatArrayOf(1f, 0f), 10)
+
+        val alpha = RefreshState.Source("alpha-example", "2026-01-03T00:00:00Z", null)
+        val beta = RefreshState.Source("beta-example", "2026-01-02T00:00:00Z", null)
+        for (results in listOf(words, vectors)) {
+            assertEquals(listOf("a", "b", "c", "d"), results.map { it.record.sourceId })
+            assertEquals(
+                listOf(alpha, beta, alpha, RefreshState.SourceUnknown),
+                results.map { it.refresh }
+            )
         }
     }
 
