@@ -21,3 +21,11 @@ dependencies {
     // Normalizer's public constructor and results name local-storage types, so callers need them.
     api(project(":modules:data:local-storage"))
 }
+
+// Prints one line per unit test with its result, so the CI log shows which tests ran.
+// Gradle prints only failed tests by default.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
+}

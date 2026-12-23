@@ -8,6 +8,7 @@ network connection fails the test.
 
 import importlib.util
 import json
+import re
 import socket
 import sys
 from datetime import datetime, timedelta, timezone
@@ -24,6 +25,8 @@ REGISTRY = CONNECTORS / "registry" / "legistar_registry_example.json"
 APPROVED = CONNECTORS / "registry" / "legistar_approved_municipalities.json"
 SCHEMA_DIR = CONNECTORS.parent / "schemas" / "civic_record"
 SCHEMA = SCHEMA_DIR / "civic_record.schema.json"
+DECISION_RECORD = CONNECTORS.parent / "docs/adr/0010-supported-jurisdiction-set.md"
+LEGISTAR_ROW = r"Legistar Web API, JSON \(`([a-z0-9]+)`\)"
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 REPLY_SECONDS = 2
@@ -43,7 +46,7 @@ CASES = {
 }
 # L323's validated pair (docs/data/LEGISTAR_SOURCE_TERMS.md, "Chosen
 # municipalities"): client, municipality and base address. Used only to build
-# test entries. It is not the approved list, which ticket L326 fills.
+# test entries. It is not the approved list.
 PAIR = [
     ("madison", "Madison", "https://webapi.legistar.com/v1/madison"),
     ("seattle", "Seattle", "https://webapi.legistar.com/v1/seattle"),
@@ -83,6 +86,7 @@ def load_module(name, path):
 
 model = load_module("legistar_connector_model", MODEL)
 checker = load_module("check_civic_record", CHECKER)
+builder = load_module("approved_list_adr_reader", CONNECTORS / "build_zip_lookup.py")
 
 
 def refuse_network(*args, **kwargs):
@@ -236,6 +240,19 @@ def test_the_approved_list_loads_and_every_entry_is_usable():
         model.check_entry(entry)
 
 
+def test_the_approved_list_is_the_supported_legistar_rows_of_the_record():
+    """The list holds ADR 0010's supported Legistar rows, and no others."""
+    supported = []
+    for line in DECISION_RECORD.read_text(encoding="utf-8").splitlines():
+        cells = builder.adr_cells(line) if line.startswith("|") else []
+        found = re.fullmatch(LEGISTAR_ROW, cells[1]) if len(cells) == 4 else None
+        if found and re.match(builder.ADR_SUPPORTED, cells[2]):
+            supported.append((found[1], cells[0]))
+    entries = read(APPROVED)["approved_municipalities"]
+    assert supported
+    assert [(entry["client"], entry["municipality"]) for entry in entries] == supported
+
+
 @pytest.mark.parametrize(("client", "municipality", "base"), PAIR)
 def test_the_validated_pair_runs_from_an_entry_alone(client, municipality, base):
     """The entry alone sets the addresses, the links and the municipality."""
@@ -329,6 +346,7 @@ def test_bad_replies_fail_closed(body, expected):
         ("client", "Example City"),
         ("client", ""),
         ("api_root", "http://example.invalid/v1"),
+        ("api_root", "https://example.invalid/v1/"),
         ("municipality", " "),
         ("page_size", 0),
         ("page_size", 1001),

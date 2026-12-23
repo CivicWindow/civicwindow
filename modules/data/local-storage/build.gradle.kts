@@ -31,3 +31,20 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     androidTestImplementation(libs.androidx.room.testing)
 }
+
+// Prints one line per unit test with its result, so the CI log shows which tests ran.
+// Gradle prints only failed tests by default.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
+}
+
+// ZipLookupTest reads the shared case file in contracts. As a declared input, a change of the
+// cases alone runs the tests again.
+tasks.withType<Test>().configureEach {
+    inputs
+        .file(rootProject.file("contracts/src/test/resources/zip_lookup_cases.tsv"))
+        .withPropertyName("zipLookupCases")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

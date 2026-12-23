@@ -1,12 +1,12 @@
 # Legistar registry entry format (draft, ticket L328)
 
-**Status:** Draft, version v0.1 of the entry format. Not approved. No entry here is an approved municipality: the set of real entries is the decision of ticket L326, which is not made. The one example, `legistar_registry_example.json`, is synthetic.
+**Status:** Draft, version v0.1 of the entry format. Not approved. The approved list holds the supported Legistar rows of [ADR 0010](../../docs/adr/0010-supported-jurisdiction-set.md) and is not final until ADR 0010 is Accepted. The one example, `legistar_registry_example.json`, is synthetic.
 
 **Where it comes from.** `connectors/registry/README.md` says what the registry records: "source identity, authority, jurisdiction coverage, access method, version, owner and health policy for approved connectors" (at commit `93babca`). This format gives each of those a key. A fact with a source line comes from it; **[P]** is the drafter's proposal.
 
 ## The approved list
 
-`legistar_approved_municipalities.json` holds one value, `approved_municipalities`: a list [P]. **It is the one place that says which municipalities are approved, and it is empty until ticket L326 fills it.** Each element is one registry entry in the format below and must pass the model's `check_entry`. The connector's code names no municipality. An entry written in a test is not an approval.
+`legistar_approved_municipalities.json` holds one value, `approved_municipalities`: a list [P]. **It is the one place that names the municipalities for the connector. It holds the supported Legistar rows of ADR 0010 and is not final until ADR 0010 is Accepted.** A test compares the two. Each element is one registry entry in the format below and must pass the model's `check_entry`. The connector's code names no municipality. An entry written in a test is not an approval.
 
 ## One entry
 
@@ -15,9 +15,9 @@ One JSON object. It holds exactly these keys. The model (`connectors/legistar_co
 | Key | Type | What it holds | Registry README item |
 |---|---|---|---|
 | `client` | text, lowercase letters and digits | The Legistar client id in the address, such as `madison` (L323's candidate table: `validate_legistar.py`, `CANDIDATES`). The code names no client | source identity |
-| `api_root` | text, starts with `https://` | The Web API root. `https://webapi.legistar.com/v1` for a real entry (L323: `API_ROOT`). The synthetic example uses `https://example.invalid/v1` | source identity |
+| `api_root` | text, starts with `https://`, no slash at the end | The Web API root. `https://webapi.legistar.com/v1` for a real entry (L323: `API_ROOT`). The synthetic example uses `https://example.invalid/v1` | source identity |
 | `municipality` | non-empty text | The name stored as the record's `municipality`. It comes from the entry and not from the reply (the schema requires it; L323 took it from its own table) | jurisdiction coverage |
-| `authority` | non-empty text | Who runs the source and why it counts as official. **No source gives this text for a real municipality yet:** L326 writes it. The example holds a synthetic placeholder [P] | authority |
+| `authority` | non-empty text | Who runs the source and why it counts as official. For a real entry: the city, what the repository shows about the feed, and the ADR. The example holds a synthetic placeholder [P] | authority |
 | `access_method` | non-empty text | `legistar-web-api-no-token` for the method L323 showed: requests with no token succeeded for Madison and Seattle (`docs/data/LEGISTAR_SOURCE_TERMS.md`, "Chosen municipalities"). It names no token and no variable [P] | access method |
 | `version` | non-empty text | The entry's version, `v` and a major and minor number, starting at `v0.1` [P] | version |
 | `owner` | non-empty text | `Data Integration/Platform` (`connectors/README.md`: "Data/Platform owns source registration, approved fixtures and connector checks here") | owner |
@@ -41,7 +41,7 @@ Exactly these keys. The values are L323's limits as defaults (`validate_legistar
 
 - A token, a key or the name of a variable that holds one. If an approved municipality ever needs a token, E-0015's rule applies word for word and this format is revised first (ruling OI-5).
 - `official_page_link` or any other record field. The entry says where records come from; the connector builds each record.
-- A real municipality, in the example entry or the approved list: the example is synthetic and the list is empty. The test file builds entries for L323's two validated municipalities, Madison and Seattle, and the `client` row above uses `madison` as its example; both names are already on `dev`.
+- A real municipality, in the example entry: the example is synthetic. The test file builds entries for L323's two validated municipalities, Madison and Seattle, and the `client` row above uses `madison` as its example; both names are already on `dev`.
 
 ## The example
 
