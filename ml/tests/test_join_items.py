@@ -21,9 +21,8 @@ ML_DIR = TESTS_DIR.parent
 SOURCE_FILE = ML_DIR / "labelling" / "join_items.py"
 NETWORK_MODULES = {"socket", "http", "urllib", "requests", "httpx"}
 
-# label_batch.py check_item_row (:271-289 at sha256 3dd01c0c; the file is not on
-# base 1849525c), copied: the reader needs these three as non-empty strings
-# (:278-285); "class" is optional, a string with no "|" (:276, :286-287).
+# The rules of a reader of items, copied: it needs these three as non-empty
+# strings; "class" is optional, a string with no "|".
 ITEM_REQUIRED = ("id", "text", "source")
 ITEM_OPTIONAL = ("class",)
 

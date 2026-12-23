@@ -2,6 +2,8 @@
 
 **Status:** A dry run and a scored fine-tune exist, with tests. No model is chosen.
 
+`dry_run.py` trains on weak labels, which cover the nine topics of v0 only. Its model has thirteen outputs, and the four that v1 adds have no positive row there. It computes no score.
+
 Future training recipes must pin inputs, code, dependencies and random state and produce retained model identity and evaluation evidence.
 
 ## Scored fine-tune on the synthetic set
@@ -45,7 +47,7 @@ uv run --locked --offline python train.py --config config_ft1.toml --out <new di
 ```
 
 - `--out` must name a directory that doesn't exist yet, outside the repository. An existing directory, or one inside the repository, is refused.
-- `--data <file.jsonl>` replaces the synthetic set with rows `{"id", "text", "labels"}`.
+- `--data <file.jsonl>` replaces the synthetic set with rows `{"id", "text", "labels"}`. A file in which no row has one of the four topics that v1 adds is refused.
 - `--train-seed <n>` replaces the training seed of the config, for runs that differ only in that seed. The split into training and validation rows stays the same. `seeds` in `score.json` has the seed that was used.
 - The run writes, all under `--out`:
   - `score.json`;

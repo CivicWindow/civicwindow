@@ -30,6 +30,6 @@ It writes `lead_labels_100.jsonl`, one row for each held-out record:
 | `settled_labels` | the labels that count, as in the labels file |
 | `reviewed_at` | the time of the review, in UTC |
 
-The command stops if a record is missing or stands in the wrong sheet, if the cell `labels` is empty or unclear, if a row under the header has text past the last column or under a column that the sheet doesn't have, or if an answer differs from the labels file and isn't settled. A line that has text but no record is refused too. Blank extra cells are no fault. The cells `number` and `title` are not read: a second answer typed there is not noticed. No message names a record.
+The command stops if a record is missing or stands in the wrong sheet, if the cell `labels` is empty or unclear, if a row under the header has text past the last column or under a column that the sheet doesn't have, or if an answer differs from the labels file and isn't settled. A line that has text but no record is refused too. Blank extra cells are no fault. On a record's line, the cells `number` and `title` are not read: a second answer typed there is not noticed. No message names a record.
 
 **Never commit the sheets or the files that these commands write.** They stay under `handoff/local/`.
