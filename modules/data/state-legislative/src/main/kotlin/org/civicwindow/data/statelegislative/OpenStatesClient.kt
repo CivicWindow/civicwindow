@@ -26,7 +26,7 @@ import org.civicwindow.data.normalization.ConnectorRecord
 data class OpenStatesResult(
     val records: List<ConnectorRecord>,
     val failureClass: String?,
-    val path: CollectPath,
+    val path: CollectPath
 )
 
 class OpenStatesClient(
@@ -34,7 +34,7 @@ class OpenStatesClient(
     private val keyProvider: KeyProvider,
     private val transport: HttpTransport,
     private val clock: UtcClock,
-    private val columns: BulkColumns? = BulkColumns.EMPTY,
+    private val columns: BulkColumns? = BulkColumns.EMPTY
 ) {
     init {
         val texts = listOf(entry.stateName, entry.jurisdiction, entry.session)
@@ -68,7 +68,7 @@ class OpenStatesClient(
                 OpenStatesResult(
                     BulkReader.read(entry, bulk, wanted, columns),
                     null,
-                    CollectPath.BULK,
+                    CollectPath.BULK
                 )
             } catch (bulkError: OpenStatesException) {
                 OpenStatesResult(emptyList(), bulkError.failureClass, CollectPath.BULK)
@@ -122,7 +122,7 @@ class OpenStatesClient(
             "jurisdiction" to entry.jurisdiction,
             "session" to entry.session,
             "page" to page.toString(),
-            "per_page" to perPage.toString(),
+            "per_page" to perPage.toString()
         ).joinToString("&") { (name, value) -> "$name=${encode(value)}" }
         return "$API_ROOT/bills?$query"
     }
@@ -188,7 +188,7 @@ object BulkReader {
         entry: OpenStatesEntry,
         bulk: BulkFile,
         wanted: Int,
-        columns: BulkColumns?,
+        columns: BulkColumns?
     ): List<ConnectorRecord> {
         if (columns == null) throw OpenStatesException(FailureClass.BULK_UNMAPPED)
         val rows = parseCsv(OpenStatesClient.decodeUtf8(bulk.data))
@@ -213,7 +213,7 @@ object BulkReader {
             val bill = RawBill(
                 row.getOrNull(idAt),
                 row.getOrNull(identifierAt),
-                row.getOrNull(titleAt),
+                row.getOrNull(titleAt)
             )
             val record = OpenStatesMapper.map(entry, bill, bulk.obtainedAt)
             if (!seen.add(record.sourceId!!)) throw OpenStatesException(FailureClass.DUPLICATE_IDS)

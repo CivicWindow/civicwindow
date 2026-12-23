@@ -47,7 +47,7 @@ private fun jsonText(value: String?): String {
 
 private class FakeTransport(
     private val bills: List<Triple<String, String, String?>>,
-    private val first: Any? = null,
+    private val first: Any? = null
 ) : HttpTransport {
     val calls = mutableListOf<HttpRequest>()
 
@@ -86,7 +86,7 @@ class OpenStatesClientTest {
     private fun client(
         transport: HttpTransport,
         key: String? = PLACEHOLDER,
-        columns: BulkColumns? = COLUMNS,
+        columns: BulkColumns? = COLUMNS
     ) = OpenStatesClient(ENTRY, { key }, transport, { CLOCK_TIME }, columns)
 
     @Test
@@ -129,7 +129,7 @@ class OpenStatesClientTest {
             HttpReply(500, ByteArray(0)),
             HttpReply(302, ByteArray(0)),
             HttpReply(200, "not json".toByteArray()),
-            TransportException(),
+            TransportException()
         )
         for (first in firsts) {
             val result = client(FakeTransport(BILLS, first)).collect(10)
@@ -210,7 +210,7 @@ class OpenStatesClientTest {
         assertEquals(10, fromApi.size)
         assertEquals(
             fromApi.map { it.sourceId to it.itemIdentifier },
-            fromBulk.map { it.sourceId to it.itemIdentifier },
+            fromBulk.map { it.sourceId to it.itemIdentifier }
         )
     }
 
@@ -237,7 +237,7 @@ class OpenStatesClientTest {
             Triple("ocd-bill/synthetic 1", "AB1", "t") to "identifier_whitespace",
             Triple("synthetic-0001", "AB1", "t") to "unexpected_shape",
             Triple("ocd-bill/synthetic-0001", "AB1", " leading") to "title_shape",
-            Triple("ocd-bill/synthetic-0001", "AB1", "two\nlines") to "title_shape",
+            Triple("ocd-bill/synthetic-0001", "AB1", "two\nlines") to "title_shape"
         )
         for ((bill, failure) in cases) {
             val result = client(FakeTransport(listOf(bill))).collect(1)
@@ -252,7 +252,7 @@ class OpenStatesClientTest {
         val titles = listOf(
             "one\rtwo",
             "one" + 0x2028.toChar() + "two",
-            "one" + 0x85.toChar() + "two",
+            "one" + 0x85.toChar() + "two"
         )
         for (title in titles) {
             val bill = Triple("ocd-bill/synthetic-0001", "AB1", title)
@@ -300,7 +300,7 @@ class OpenStatesClientTest {
             Triple(
                 "ocd-bill/synthetic-0001,AB1,t,x\r\nocd-bill/synthetic-0002,AB2,\"open\r\n",
                 null,
-                "t",
+                "t"
             ),
             // The field limit, and a bad field after the wanted row still fails.
             Triple("ocd-bill/synthetic-0001,AB1,$AT_LIMIT,x\r\n", null, AT_LIMIT),
@@ -308,8 +308,8 @@ class OpenStatesClientTest {
             Triple(
                 "ocd-bill/synthetic-0001,AB1,t,x\r\nocd-bill/synthetic-0002,AB2,${AT_LIMIT}a,x\r\n",
                 "bad_data",
-                null,
-            ),
+                null
+            )
         )
         for ((rows, failure, title) in cases) {
             val bulk = BulkFile((header + rows).toByteArray(Charsets.UTF_8), OBTAINED_AT)
@@ -331,7 +331,7 @@ class OpenStatesClientTest {
         val cases = listOf(
             "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_title\r\n" to
                 "bulk_unmapped",
-            "synthetic_bill_id,synthetic_identifier,synthetic_title,x,x\r\n" to null,
+            "synthetic_bill_id,synthetic_identifier,synthetic_title,x,x\r\n" to null
         )
         for ((header, failure) in cases) {
             val text = header + "ocd-bill/synthetic-0001,AB1,t,t\r\n"
@@ -355,7 +355,7 @@ class OpenStatesClientTest {
             "http://v3.openstates.org/bills",
             "https://openstates.org/bills",
             "https://v3.openstates.org:8443/bills",
-            "https://v3.openstates.org/bills?apikey=x",
+            "https://v3.openstates.org/bills?apikey=x"
         )
         for (url in refused) assertFalse(OpenStatesClient.isAllowedAddress(url))
     }

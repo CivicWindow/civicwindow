@@ -24,7 +24,9 @@ import org.junit.Test
 // step against an in-memory stand-in. The stand-in copies the insert-if-absent rule, so these tests
 // say nothing about the Room query or transaction. Every record is made up.
 
-private class FakeStorage : LocalStorage, RetrievalLog {
+private class FakeStorage :
+    LocalStorage,
+    RetrievalLog {
     val events = mutableListOf<FetchEvent>()
     val records = mutableListOf<StoredRecord>()
     var failOnSourceId: String? = null
@@ -68,7 +70,7 @@ private class FakeStorage : LocalStorage, RetrievalLog {
     override suspend fun sourceStatus(
         sourceKey: String,
         now: String,
-        staleAfterSeconds: Long,
+        staleAfterSeconds: Long
     ): SourceStatus =
         computeSourceStatus(sourceKey, listOutcomes(sourceKey), now, staleAfterSeconds)
 
@@ -100,19 +102,19 @@ class NormalizerTest {
         sourceId = sourceId,
         sourceLink = "https://example.invalid/api/matters/$sourceId",
         retrievedAt = "2026-12-01T10:00:00Z",
-        title = title,
+        title = title
     )
 
     private fun result(
         records: List<ConnectorRecord>,
         failureClass: String? = null,
-        hour: Int = 10,
+        hour: Int = 10
     ) = ConnectorResult(
         sourceKey = "examplesource",
         jurisdictionName = "Example City",
         finishedAt = "2026-12-01T%02d:00:00Z".format(hour),
         records = records,
-        failureClass = failureClass,
+        failureClass = failureClass
     )
 
     @Test
@@ -132,7 +134,7 @@ class NormalizerTest {
             "https://example.invalid/api/matters/556",
             null,
             "Café señal",
-            "5 € per ride",
+            "5 € per ride"
         )
         val expected = "municipality=12:Example City\nsource_id=3:556\n" +
             "source_link=39:https://example.invalid/api/matters/556\n" +
@@ -155,7 +157,7 @@ class NormalizerTest {
         val other = record().copy(
             retrievedAt = "2026-12-02T10:00:00Z",
             bodyName = "A body",
-            meetingDate = "2026-12-02",
+            meetingDate = "2026-12-02"
         )
         val withExcluded = planNormalization(result(listOf(other))).records.single()
         assertEquals(plain.contentHash, withExcluded.contentHash)
@@ -165,7 +167,7 @@ class NormalizerTest {
     fun identicalInputsGiveOneRecordAndKeepTheFirstEvent() = runBlocking {
         val first = normalizer.normalize(result(listOf(record())))
         val second = normalizer.normalize(
-            result(listOf(record().copy(retrievedAt = "2026-12-02T10:00:00Z")), hour = 11),
+            result(listOf(record().copy(retrievedAt = "2026-12-02T10:00:00Z")), hour = 11)
         )
         assertEquals(1, first.plan.event.recordCount)
         assertEquals(1, second.plan.event.recordCount)
@@ -212,7 +214,7 @@ class NormalizerTest {
             record().copy(sourceLink = "http://example.invalid/a") to "bad_source_link",
             record().copy(retrievedAt = null) to "missing_retrieved_at",
             record().copy(retrievedAt = "2026-12-01") to "bad_retrieved_at",
-            record().copy(municipality = "Other City") to WRONG_JURISDICTION,
+            record().copy(municipality = "Other City") to WRONG_JURISDICTION
         )
         for ((refused, reason) in cases) {
             assertEquals(reason, rejectionReason(refused, "Example City"))
@@ -237,7 +239,7 @@ class NormalizerTest {
             "order_violation",
             "not_https",
             "bad_entry",
-            "something_new",
+            "something_new"
         )
         for (failure in classes) {
             val done = normalizer.normalize(result(listOf(record()), failure))
@@ -256,7 +258,7 @@ class NormalizerTest {
             "network_error",
             "incomplete_response",
             "response_too_large",
-            "http_503",
+            "http_503"
         )
         for (failure in classes) {
             val done = normalizer.normalize(result(listOf(record(), record("5 6")), failure))
@@ -317,11 +319,11 @@ class NormalizerTest {
         val full = record().copy(
             officialPageLink = "https://example.invalid/page",
             bodyName = "A body",
-            meetingDate = "2026-12-01",
+            meetingDate = "2026-12-01"
         )
         assertEquals(
             setOf("official_page_link", "body_name", "meeting_date"),
-            planNormalization(result(listOf(full))).fieldsNotStored,
+            planNormalization(result(listOf(full))).fieldsNotStored
         )
     }
 }

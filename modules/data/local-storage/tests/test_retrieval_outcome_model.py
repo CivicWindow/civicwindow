@@ -227,12 +227,25 @@ def test_delete_all_removes_outcomes_and_records():
     assert store.last_success(SOURCE) is None
 
 
-def kotlin_enum(name):
-    """Return the constant names of an enum in RetrievalLog.kt."""
-    text = KOTLIN_PATH.read_text(encoding="utf-8")
+def enum_names(text, name):
+    """Return the constant names of an enum in a Kotlin text."""
     found = re.search(rf"enum class {name} \{{(.*?)\}}", text, re.DOTALL)
     assert found is not None
-    return tuple(re.findall(r"^\s*([A-Z_]+),", found.group(1), re.MULTILINE))
+    return tuple(
+        re.findall(r"^\s*([A-Z_]+)\s*(?:[,;]|$)", found.group(1), re.MULTILINE)
+    )
+
+
+def kotlin_enum(name):
+    """Return the constant names of an enum in RetrievalLog.kt."""
+    return enum_names(KOTLIN_PATH.read_text(encoding="utf-8"), name)
+
+
+@pytest.mark.parametrize("ending", ["", ",", ";", ";\n\n    fun isOne() = this == ONE"])
+def test_enum_names_are_read_with_every_ending(ending):
+    """Check that a last constant is read whatever follows it."""
+    text = f"enum class Made {{\n    ONE,\n    TWO_B{ending}\n}}\n"
+    assert enum_names(text, "Made") == ("ONE", "TWO_B")
 
 
 def test_kotlin_names_the_same_outcomes_and_rules():
