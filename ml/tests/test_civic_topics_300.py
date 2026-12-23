@@ -108,7 +108,7 @@ def no_network(monkeypatch):
 # ------------------------------------------------------------------ hashing
 
 # The taxonomy is hashed in two ways on purpose. build_rows.py does not hash the
-# taxonomy file: it pins TAXONOMY_V0_SHA256 and compares it with the
+# taxonomy file: it pins TAXONOMY_V1_SHA256 and compares it with the
 # taxonomy_sha256 in the labels header. The raw hash of the file comes from
 # check_labels.read_input, which hashes the exact bytes it reads. This test
 # needs the content that is committed, and Git may write a Windows working copy
@@ -737,7 +737,7 @@ def test_each_manifest_fault_is_found(name):
     assert any(fragment in problem for problem in problems), problems
 
 
-# ----------------------------------------------------- the two committed files
+# -------------------------------------- the two files, once they are committed
 
 
 def test_the_committed_files_pass():

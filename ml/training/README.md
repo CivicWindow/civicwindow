@@ -70,7 +70,7 @@ uv run --locked --offline python train.py --config config_labels_1.toml --data <
 
 - **The score is a validation score.** The builder leaves out every held-out record. The run splits 40 validation rows off from the rest. The held-out records are not scored here.
 - **The settings were fixed before the first run** and are compared on the validation rows only. So the best of the three scores is a little too good.
-- **Read each topic's score together with `eval_rows_per_topic`.** 40 rows over nine topics is little for each topic.
+- **Read each topic's score together with `eval_rows_per_topic`.** 40 rows over thirteen topics is little for each topic.
 - **Read the score beside `baseline`.** A model that isn't better than that rule has learned little.
 - **They are pipeline runs on ModernBERT-base,** not a model choice.
 

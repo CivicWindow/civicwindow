@@ -224,6 +224,20 @@ def test_the_labels_stand_in_the_order_of_v1():
     assert labels == ["housing", "local_services", "government_elections", "health"]
 
 
+def test_final_gives_the_labels_where_the_two_reviews_differ():
+    """Check that the decision stands, not what either review gave."""
+    item = record(
+        "zz-1",
+        ["housing"],
+        ["health", "courts_justice", "government_elections"],
+        ["health", "business_work"],
+        final=["health", "courts_justice", "business_work"],
+    )
+    make_inputs([item])
+    expected = ["housing", "courts_justice", "health", "business_work"]
+    assert joined()["zz-1"]["labels"] == expected
+
+
 OTHER_RECORDS = {
     "missing-in-first": (
         lambda rows: rows[FIRST].pop(),
@@ -323,6 +337,10 @@ BAD_ROWS = {
         lambda rows: rows[SECOND][1].update(none_code="other"),
         "the second labels line 2: no none_code on a row without labels",
     ),
+    "no-code-key-in-second": (
+        lambda rows: rows[SECOND][1].pop("none_code"),
+        "the second labels line 2: no none_code on a row without labels",
+    ),
 }
 
 
@@ -406,9 +424,7 @@ REMOVED_FAULTS = {
 
 
 @pytest.mark.parametrize("name", sorted(REMOVED_FAULTS))
-def test_removed_takes_only_local_services_from_a_record_with_a_new_topic(
-    capsys, name
-):
+def test_removed_takes_only_local_services_from_a_record_with_a_new_topic(capsys, name):
     """Check that the nine cannot be changed by accident."""
     item, fragment = REMOVED_FAULTS[name]
     make_inputs([item])

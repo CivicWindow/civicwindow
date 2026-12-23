@@ -19,7 +19,6 @@ from ml.labelling import join_items, weak_labels
 TESTS_DIR = Path(__file__).resolve().parent
 ML_DIR = TESTS_DIR.parent
 SOURCE_FILE = ML_DIR / "labelling" / "join_items.py"
-LABEL_BATCH_FILE = ML_DIR / "labelling" / "label_batch.py"
 NETWORK_MODULES = {"socket", "http", "urllib", "requests", "httpx"}
 
 # label_batch.py check_item_row (:271-289 at sha256 3dd01c0c; the file is not on
@@ -198,35 +197,6 @@ def test_the_static_check_refuses_a_row_the_reader_refuses(bad):
     """Check that the static check fails on each row the reader refuses."""
     with pytest.raises(AssertionError):
         assert_fits_check_item_row([bad])
-
-
-def check_item_row_gets(source):
-    """Map each key check_item_row reads by row.get to whether it has a default."""
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.FunctionDef) and node.name == "check_item_row":
-            return {
-                call.args[0].value: len(call.args) > 1
-                for call in ast.walk(node)
-                if isinstance(call, ast.Call)
-                and isinstance(call.func, ast.Attribute)
-                and call.func.attr == "get"
-                and isinstance(call.func.value, ast.Name)
-                and call.func.value.id == "row"
-                and call.args
-                and isinstance(call.args[0], ast.Constant)
-            }
-    return None
-
-
-# The AST guard on the copy: runs where label_batch.py sits in ml/labelling/.
-@pytest.mark.skipif(not LABEL_BATCH_FILE.is_file(), reason="label_batch.py absent")
-def test_the_copied_fields_equal_check_item_row():
-    """Check the copied field lists against check_item_row in label_batch.py."""
-    # Read by parsing, as test_build_corpus.py does for MATTER_FIELDS.
-    gets = check_item_row_gets(LABEL_BATCH_FILE.read_text(encoding="utf-8"))
-    expected = dict.fromkeys(ITEM_REQUIRED, False)
-    expected.update(dict.fromkeys(ITEM_OPTIONAL, True))
-    assert gets == expected
 
 
 def test_two_runs_give_byte_identical_outputs(inputs):

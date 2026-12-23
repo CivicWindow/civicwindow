@@ -668,6 +668,15 @@ def test_publish_refuses_labels_of_the_first_pass(capsys):
     assert "no row has a topic that v1 adds" in message
 
 
+def test_publish_refuses_a_review_file_of_the_four_topics(capsys):
+    """Check that a labels file with none of the nine topics is refused."""
+    rows = second_rows(make_pairs())
+    for row in rows:
+        row["labels"], row["none_code"] = ["health"], None
+    make_inputs(first=rows)
+    assert "no row has one of the nine" in refused(capsys, run_publish())
+
+
 def test_publish_refuses_a_taxonomy_that_is_not_v1(capsys):
     """Check that a taxonomy of another version is refused."""
     make_inputs(taxonomy=TAXONOMY.replace("| v1 |", "| v2 |"))

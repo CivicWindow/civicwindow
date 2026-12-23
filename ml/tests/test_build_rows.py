@@ -2,13 +2,14 @@
 """Tests B-1 to B-29 for ml/labelling/build_rows.py (the training-row builder).
 
 Every fixture is synthetic and made in tmp_path: invented ids, invented titles
-carrying the marker ZZ-SECRET-TEXT, and the nine taxonomy v0 label ids. No
+carrying the marker ZZ-SECRET-TEXT, and the thirteen taxonomy v1 label ids. No
 record is read. The labels-file key names come from the builder's constants,
 and two tests spell them out.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import socket
 from dataclasses import dataclass
@@ -69,7 +70,7 @@ OK_LABELS = [
 ]
 OK_CORPUS = [doc("syn-a"), doc("syn-b"), doc("syn-c")]
 OK_IDS = ["syn-a", "syn-b", "syn-c"]
-V0_HEADER = {br.HEADER_TAXONOMY_KEY: br.TAXONOMY_V0_SHA256, "item_count": 3}
+V1_HEADER = {br.HEADER_TAXONOMY_KEY: br.TAXONOMY_V1_SHA256, "item_count": 3}
 OTHER_HEADER = {br.HEADER_TAXONOMY_KEY: "0" * 64, "item_count": 3}
 NO_HEADER_FILE = object()
 NO_SPLIT_FILE = object()
@@ -142,7 +143,7 @@ def build(tmp_path: Path, local: Path, capsys: pytest.CaptureFixture[str]) -> An
         labels_path = _write(tmp_path / "labels.jsonl", labels)
         corpus_path = _write(tmp_path / "corpus.jsonl", corpus)
         header_path = tmp_path / "labels_header.json"
-        header = V0_HEADER if header is None else header
+        header = V1_HEADER if header is None else header
         if header is not NO_HEADER_FILE:
             header_path.write_text(json.dumps(header), encoding="utf-8")
         split_path = tmp_path / "split.csv"
@@ -270,16 +271,16 @@ def test_b4_null_title_is_not_a_drop_class() -> None:
 
 
 def test_b5_an_unknown_label_id_is_fatal(build: Any) -> None:
-    """Check a label outside taxonomy v0 exits 2 and writes nothing."""
+    """Check a label outside taxonomy v1 exits 2 and writes nothing."""
     labels = [*OK_LABELS, lab("syn-unk", ["housing", "not_a_topic"])]
     result = build(labels, [*OK_CORPUS, doc("syn-unk")])
     assert result.code == 2
     assert _nothing_written(result)
-    assert "not a v0 id" in result.stderr
+    assert "not a v1 id" in result.stderr
 
 
 def test_b5_an_unknown_label_in_a_none_fits_row_is_fatal(build: Any) -> None:
-    """Check the v0 check covers every row, a none_fits row included."""
+    """Check the v1 check covers every row, a none_fits row included."""
     labels = [*OK_LABELS, lab("syn-unk", ["not_a_topic"], "none_fits")]
     result = build(labels, OK_CORPUS)
     assert (result.code, _nothing_written(result)) == (2, True)
@@ -446,17 +447,17 @@ def test_b12_counts_add_up(build: Any) -> None:
     }
 
 
-# B-13: the label ids are the v0 set.
+# B-13: the label ids are the v1 set.
 
 
-def test_b13_label_ids_are_the_v0_set_from_data(build: Any) -> None:
-    """Check the builder uses data.LABEL_IDS itself, all 9 ids, each kept."""
+def test_b13_label_ids_are_the_v1_set_from_data(build: Any) -> None:
+    """Check the builder uses data.LABEL_IDS itself, all 13 ids, each kept."""
     assert br.LABEL_IDS is data.LABEL_IDS
-    assert len(br.LABEL_IDS) == 9
+    assert len(br.LABEL_IDS) == 13
     labels = [lab(f"syn-{i}", [label]) for i, label in enumerate(br.LABEL_IDS)]
     corpus = [doc(f"syn-{i}") for i in range(len(br.LABEL_IDS))]
     result = build(labels, corpus)
-    assert result.counts()["kept"] == 9
+    assert result.counts()["kept"] == 13
     assert {row["labels"][0] for row in _rows(result.out)} == set(br.LABEL_IDS)
 
 
@@ -523,7 +524,7 @@ _OPENED: list[str] = []
         "unknown label last",
         "bad line last",
         "no row kept",
-        "header not v0",
+        "header not v1",
     ],
 )
 def test_b15_the_fatal_checks_run_before_any_write(
@@ -569,19 +570,19 @@ def test_b15_the_spy_sees_the_output_open_on_a_good_run(
     assert [Path(p) for p in _OPENED] == [result.out]
 
 
-# Rule 8, the taxonomy header check: only a v0 header passes.
+# Rule 8, the taxonomy header check: only a v1 header passes.
 
 
-def test_header_with_the_v0_sha_passes(build: Any) -> None:
-    """Check a header holding the taxonomy v0 sha256 lets the run write its rows."""
-    result = build(OK_LABELS, OK_CORPUS, None, V0_HEADER)
+def test_header_with_the_v1_sha_passes(build: Any) -> None:
+    """Check a header holding the taxonomy v1 sha256 lets the run write its rows."""
+    result = build(OK_LABELS, OK_CORPUS, None, V1_HEADER)
     assert result.code == 0
     assert result.counts()["kept"] == 3
 
 
 def test_the_header_key_name_is_the_one_read(build: Any) -> None:
     """Check the literal key taxonomy_sha256 passes; the fixtures use the constant."""
-    header = {"taxonomy_sha256": br.TAXONOMY_V0_SHA256}
+    header = {"taxonomy_sha256": br.TAXONOMY_V1_SHA256}
     result = build(OK_LABELS, OK_CORPUS, None, header)
     assert result.code == 0
     assert result.counts()["kept"] == 3
@@ -592,14 +593,14 @@ def test_the_header_key_name_is_the_one_read(build: Any) -> None:
     [OTHER_HEADER, NO_HEADER_FILE, {"item_count": 3}, ["not", "an", "object"]],
     ids=["other taxonomy", "no header file", "no taxonomy key", "not an object"],
 )
-def test_header_not_v0_is_fatal(build: Any, header: Any) -> None:
-    """Check a header without the taxonomy v0 sha256 exits 2 and writes nothing."""
+def test_header_not_v1_is_fatal(build: Any, header: Any) -> None:
+    """Check a header without the taxonomy v1 sha256 exits 2 and writes nothing."""
     result = build(OK_LABELS, OK_CORPUS, None, header)
     assert result.code == 2
     assert _nothing_written(result)
     assert result.stdout == ""
     assert "0" * 64 not in result.stderr
-    assert br.TAXONOMY_V0_SHA256 not in result.stderr
+    assert br.TAXONOMY_V1_SHA256 not in result.stderr
 
 
 def test_header_mismatch_prints_the_class_only(build: Any) -> None:
@@ -618,10 +619,11 @@ def test_header_runs_before_the_out_check(build: Any, local: Path) -> None:
     assert out.read_bytes() == b"earlier run"
 
 
-def test_header_v0_sha_is_the_full_taxonomy_hash() -> None:
-    """Check the pinned value is a full sha256 that starts 99e278cb."""
-    assert len(br.TAXONOMY_V0_SHA256) == 64
-    assert br.TAXONOMY_V0_SHA256.startswith("99e278cb")
+def test_header_v1_sha_is_the_full_taxonomy_hash() -> None:
+    """Check the pinned value is the sha256 of the v1 file with LF line ends."""
+    path = Path(__file__).resolve().parents[1] / "taxonomy" / "civic-topics-v1.md"
+    lf = path.read_bytes().replace(b"\r\n", b"\n")
+    assert br.TAXONOMY_V1_SHA256 == hashlib.sha256(lf).hexdigest()
 
 
 def _fatal(result: Result) -> None:

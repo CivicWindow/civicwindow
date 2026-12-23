@@ -69,8 +69,9 @@ Both exit with 2 and write nothing on a refused input: an id that is missing,
 extra or repeated, a client that differs between the files, a label that is not a
 topic of taxonomy v1, and, for compare, a none_code on a row with labels or none
 on a row without. publish also refuses a labels file in which no row has one of
-the four topics that v1 adds, a split without exactly 100 held_out rows
-and 30 second_review rows, a second_review row that is not held_out, a person
+the four topics that v1 adds, or in which no row has one of the other nine, a
+split without exactly 100 held_out rows and 30 second_review rows, a
+second_review row that is not held_out, a person
 other than ai_ml_lead, a repeated name, and a call without a model. The out path
 must be a new file. A file system without hard links exits 1. No message holds a
 record's id; a fault in a row names its file and line.
@@ -609,6 +610,8 @@ def publish(labels, split, taxonomy, models, person, out):
     same_ids(marks, sides, ("the labels", "the split"))
     if not any(given & NEW_TOPICS for _, _, given in marks.values()):
         raise InputError("the labels: no row has a topic that v1 adds")
+    if not any(given - NEW_TOPICS for _, _, given in marks.values()):
+        raise InputError("the labels: no row has one of the nine topics")
     per_topic = dict.fromkeys(topics, 0)
     lines = []
     for record_id in sorted(marks, key=lambda key: (marks[key][1], key)):

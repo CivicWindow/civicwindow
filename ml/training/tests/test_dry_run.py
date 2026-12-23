@@ -201,10 +201,10 @@ def test_d1_the_four_steps_complete(root: Path, config: Path) -> None:
     for step in ("run1", "run2"):
         record = _json(attempt / step / "run.json")
         assert record["steps"] >= 1
-        assert (record["train_rows"], record["eval_rows"]) == (9, 9)
+        assert (record["train_rows"], record["eval_rows"]) == (5, 13)
         predictions = attempt / step / "predictions.jsonl"
         assert record["predictions_sha256"] == _file_sha(predictions)
-        assert len(predictions.read_text(encoding="ascii").splitlines()) == 9
+        assert len(predictions.read_text(encoding="ascii").splitlines()) == 13
         assert (attempt / step / "checkpoint" / "config.json").is_file()
     assert _json(attempt / "compare.json")["equal"] is True
 

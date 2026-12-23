@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import csv
 import errno
+import hashlib
 import io
 import json
 import os
@@ -239,6 +240,26 @@ def test_two_runs_and_a_run_with_shuffled_rows_give_the_same_files(tmp_path):
     for key in ("selection_sha256", "split_sha256"):
         assert header_one[key] == header_three[key]
     assert header_one["corpus_sha256"] != header_three["corpus_sha256"]
+
+
+# Set from one run of the next test. It stands nowhere else.
+DRAW_SHA256 = "866384f730944f89773bf5b4345048ca2e5602debfbb57d1b0e65503be540a7c"
+
+
+def test_the_draw_of_the_made_up_corpus_is_the_recorded_one():
+    """Check one fixed draw, so that a later edit cannot change it unseen."""
+    files, _ = held_out_split.draw_split(corpus_bytes(corpus_rows()))
+    assert hashlib.sha256(files["split_300.csv"]).hexdigest() == DRAW_SHA256
+
+
+def test_the_second_review_is_drawn_from_the_held_out_pairs_in_order():
+    """Check that the 30 are sampled from the 100 pairs in sorted order."""
+    files, _ = held_out_split.draw_split(corpus_bytes(corpus_rows()))
+    text = files["split_300.csv"].decode("utf-8")
+    rows = list(csv.DictReader(io.StringIO(text, newline="")))
+    held = [(r["client"], r["id"]) for r in rows if r["split"] == "held_out"]
+    drawn = {(r["client"], r["id"]) for r in rows if r["second_review"] == "yes"}
+    assert drawn == set(random.Random(1156).sample(sorted(held), 30))
 
 
 def test_the_300_and_their_hash_equal_what_select_sample_writes(tmp_path):
