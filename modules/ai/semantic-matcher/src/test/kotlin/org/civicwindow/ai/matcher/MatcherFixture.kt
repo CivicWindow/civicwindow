@@ -72,10 +72,8 @@ internal class SubstituteIndex : VectorIndex {
  * The real runtime, counting each `withModel`. Its first [unloadFailures] calls throw
  * UnloadFailed, as a runtime whose previous model failed to close does.
  */
-internal class CountingRuntime(
-    private val real: ModelRuntime,
-    private val unloadFailures: Int
-) : ModelRuntime by real {
+internal class CountingRuntime(private val real: ModelRuntime, private val unloadFailures: Int) :
+    ModelRuntime by real {
     var withModelCalls = 0
 
     override fun <T> withModel(id: ModelId, block: (LoadedModel) -> T): T {

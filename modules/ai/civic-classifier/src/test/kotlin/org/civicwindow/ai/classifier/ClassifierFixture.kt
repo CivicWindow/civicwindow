@@ -27,10 +27,8 @@ internal fun sha256Hex(bytes: ByteArray): String = MessageDigest.getInstance("SH
  * SUBSTITUTE engine: it returns the given raw scores for any input, after [beforeRun]. It
  * proves nothing about a real model and cannot qualify a release.
  */
-internal class SubstituteEngine(
-    private val scores: FloatArray,
-    private val beforeRun: () -> Unit
-) : InferenceEngine {
+internal class SubstituteEngine(private val scores: FloatArray, private val beforeRun: () -> Unit) :
+    InferenceEngine {
     override val runtimeName = "substitute"
 
     override fun load(model: ByteBuffer): EngineModel = object : EngineModel {
@@ -47,10 +45,8 @@ internal class SubstituteEngine(
  * The real runtime, counting each `withModel`. Its first [unloadFailures] calls throw
  * UnloadFailed, as a runtime whose previous model failed to close does.
  */
-internal class CountingRuntime(
-    private val real: ModelRuntime,
-    private val unloadFailures: Int
-) : ModelRuntime by real {
+internal class CountingRuntime(private val real: ModelRuntime, private val unloadFailures: Int) :
+    ModelRuntime by real {
     var withModelCalls = 0
 
     override fun <T> withModel(id: ModelId, block: (LoadedModel) -> T): T {
