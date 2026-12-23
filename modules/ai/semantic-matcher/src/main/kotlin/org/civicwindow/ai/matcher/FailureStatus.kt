@@ -12,13 +12,18 @@ internal fun statusOf(error: ModelRuntimeException): ResultStatus = when (error)
     is ModelRuntimeException.NoManifestEntry,
     is ModelRuntimeException.ModelFileMissing,
     is ModelRuntimeException.InvalidModelPath -> ResultStatus.MODEL_MISSING
+
     is ModelRuntimeException.IncompatibleModel -> ResultStatus.MODEL_INCOMPATIBLE
+
     is ModelRuntimeException.SizeMismatch,
     is ModelRuntimeException.HashMismatch -> ResultStatus.MODEL_HASH_MISMATCH
+
     is ModelRuntimeException.ManifestUnavailable,
     is ModelRuntimeException.LoadFailed,
     is ModelRuntimeException.UnloadFailed -> ResultStatus.MODEL_LOAD_FAILED
+
     is ModelRuntimeException.BadInput -> ResultStatus.INPUT_INVALID
+
     is ModelRuntimeException.ModelNotLoaded,
     is ModelRuntimeException.RunFailed -> ResultStatus.INFERENCE_FAILED
 }
