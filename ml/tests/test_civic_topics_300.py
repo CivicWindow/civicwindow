@@ -83,7 +83,11 @@ PLAIN_WORDS = "Two AI models reviewed all 300 records. A person reviewed 30 of t
 TERMS_POINTER = "docs/ai-ml/source_terms.md"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-NAMES_A_SEAT = re.compile(r"(?i:exec_\d|conductor|auditor|planner)|\b[TEA]-\d{3,4}\b")
+NAMES_A_SEAT = re.compile(
+    r"(?i:exec_\d|conductor|auditor|planner)"
+    r"|(?<![A-Za-z0-9])(?:(?:E|PG|R|RPT|T|UAI)-\d|A-\d{3})"
+    r"|(?<![A-Za-z0-9-])L\d{2,}(?![A-Za-z0-9])"
+)
 
 TOPICS = ("housing", "zoning", "transportation")
 LABELS_SHA = "1" * 64
@@ -735,6 +739,40 @@ def test_each_manifest_fault_is_found(name):
     fault(manifest)
     problems = check_good(manifest, rows)
     assert any(fragment in problem for problem in problems), problems
+
+
+@pytest.mark.parametrize(
+    "word",
+    ["L00", "L000", "E-0", "PG-000", "R-000", "RPT-000", "UAI-000", "T-000br"],
+)
+def test_an_issue_or_record_id_in_the_manifest_is_found(word):
+    """Check that a made-up id of each form is reported."""
+    rows = good_rows()
+    manifest = good_manifest(rows)
+    manifest["source"]["statement"] = f"see {word}"
+    problems = check_good(manifest, rows)
+    assert any("names a seat, a ticket" in problem for problem in problems), problems
+
+
+@pytest.mark.parametrize(
+    "word",
+    [
+        "0123456789abcdef" * 4,
+        "2026-12-20",
+        "all-MiniLM-L12-v2",
+        "Apache-2.0",
+        "CC-BY-4.0",
+        "SHA-256",
+        "synth_l10",
+        held_out_split.METHOD,
+    ],
+)
+def test_words_that_a_manifest_needs_are_not_read_as_ids(word):
+    """Check that a hash, a date, a model, a license or a client name passes."""
+    rows = good_rows()
+    manifest = good_manifest(rows)
+    manifest["source"]["statement"] = f"made up: {word}"
+    assert check_good(manifest, rows) == []
 
 
 # -------------------------------------- the two files, once they are committed

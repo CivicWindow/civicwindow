@@ -25,6 +25,7 @@ import pytest
 
 from ml.corpus import select_sample
 from ml.labelling import held_out_split, join_items
+from ml.tests import test_check_labels_compare_publish as publishing
 
 CLIENTS = {"synth_a": 300, "synth_b": 200, "synth_c": 100}
 GROUPS_PER_CLIENT = 5
@@ -526,3 +527,27 @@ def test_no_network_module_is_imported():
             elif isinstance(node, ast.ImportFrom) and node.module:
                 names.add(node.module.split(".")[0])
         assert not names & NETWORK_MODULES
+
+
+# --------------------------------------------------------- split, then publish
+
+
+def test_publish_takes_the_split_file_that_split_writes(tmp_path, monkeypatch):
+    """Check that publish reads split_300.csv as split wrote it."""
+    code, out = run_split(tmp_path, corpus_bytes(corpus_rows()))
+    assert code == 0
+    drawn = read_csv(out / publishing.SPLIT)
+    pairs = [(row["client"], row["id"]) for row in drawn]
+    monkeypatch.chdir(out)
+    publishing.write_jsonl(publishing.LABELS, publishing.first_rows(pairs))
+    taxonomy = Path(publishing.TAXONOMY_FILE)
+    taxonomy.write_text(publishing.TAXONOMY, encoding="utf-8", newline="")
+    assert publishing.run_publish() == 0
+    rows = publishing.read_jsonl(publishing.PUBLISH_OUT)
+    assert [(row["client"], row["id"]) for row in rows] == pairs
+    assert [row["split"] for row in rows] == [row["split"] for row in drawn]
+    labels = [publishing.label_set(index) for index in range(len(pairs))]
+    assert [row["labels"] for row in rows] == labels
+    for row, asked in zip(rows, drawn, strict=True):
+        person = [publishing.PERSON] if asked["second_review"] == "yes" else []
+        assert row["reviewed_by"] == [*publishing.MODELS, *person]
