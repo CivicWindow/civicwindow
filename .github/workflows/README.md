@@ -39,9 +39,9 @@ The six jobs marked "yes" are the checks this file requires. The pull requests r
 
 ## Triggers
 
-Every workflow file has the same triggers:
+Every workflow file has the same triggers, with one addition for `python.yml`:
 
-- `pull_request` into `dev` and `main`;
+- `pull_request` into `dev` and `main`; `python.yml` also into `role/ai-ml` and `role/data-platform`;
 - `push` to `dev` and `main`;
 - `workflow_dispatch` (a manual start).
 

@@ -13,6 +13,6 @@ One ruleset, `pull-requests`, on `dev` and `main`, requires six status checks on
 
 `repo-checks.yml` also runs `commit-format`. It is advisory and is not a required check.
 
-**When they run.** All four workflow files run on a pull request into `dev` or `main`, on a push to `dev` or `main`, and when started by hand. No workflow runs on a pull request into a role branch (`role/*`), so such a pull request shows none of these checks. Before you open one, run the commands for your area on your own machine ([development environment](DEV_ENVIRONMENT.md#first-build-test-and-check-commands)).
+**When they run.** All four workflow files run on a pull request into `dev` or `main`, on a push to `dev` or `main`, and when started by hand. `python.yml` also runs on a pull request into `role/ai-ml` or `role/data-platform`, so `python-checks` shows there. No other workflow runs on a pull request into a role branch (`role/*`). Before you open such a pull request, run the commands for your area on your own machine ([development environment](DEV_ENVIRONMENT.md#first-build-test-and-check-commands)).
 
 **When a job is renamed or removed.** The ruleset lists the checks by name. Change the ruleset and this table in the same piece of work.
