@@ -1,8 +1,8 @@
 package org.civicwindow.ai.runtime
 
 /**
- * The part of a manifest entry this module reads. PROPOSAL: no manifest format is approved yet
- * (the model manifest ticket owns it).
+ * The part of a manifest entry this module reads. The module has no reader for the manifest
+ * file yet; format v0.1 and its checker are in `ml/manifests`.
  *
  * Two entries are the same model only when every field is equal. Within one entry, companion
  * names are distinct, and no two files have one name.
@@ -57,8 +57,8 @@ data class CompanionFile(
 
 /**
  * Where the expected values come from. The source must be trusted metadata from inside the app
- * package, never a file delivered beside the model. Reading the real manifest format waits for
- * the model manifest ticket.
+ * package, never a file delivered beside the model. This module has no reader for the manifest
+ * file yet.
  */
 fun interface ManifestSource {
     fun entry(id: ModelId): ModelEntry?

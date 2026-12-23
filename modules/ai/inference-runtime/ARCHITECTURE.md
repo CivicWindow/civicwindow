@@ -38,7 +38,7 @@ Step 3 reads nothing because the engine already runs on the mapping that was has
 
 `withModel(id) { model -> ... }` loads the model if needed and runs the block while holding the lock. Every other caller waits for the whole block.
 
-`run` takes the `LoadedModel` that `load` returned, so that a caller never runs on a model another caller loaded.
+`run` takes the `LoadedModel` that `load` returned, so that a caller never runs on a model that has replaced the one it loaded.
 
 ## Companion files
 
@@ -47,13 +47,13 @@ A manifest entry may list companion files: tokenizer files and one parameters fi
 ## Files
 
 - The model file and its companions are plain names in one folder, with no subfolders.
-- Within one entry no two files have one name. Across the manifest a file name is unique, except that entries may share a file with an identical size and SHA-256. This module checks one entry only; the manifest checker and the app's manifest source check the rest.
+- Within one entry no two files have one name. The manifest checker (`ml/manifests/check_model_manifest.py`) also refuses a file name used twice anywhere in the manifest, even for the same file. This module checks one entry only.
 - One shipped model is one file.
-- A model may ship as one entry for each input size (`<model>.p128`, `.p256`, `.p512`), each with its own model file; they may share companions. The caller groups a batch by size and runs each group in one `withModel` block.
+- A model may ship as one entry for each input size (`<model>.p128`, `.p256`, `.p512`), each with its own model file; this module would let them share a companion file, but the manifest checker refuses a repeated file name, so each entry needs its own copy under its own name. The caller groups a batch by size and runs each group in one `withModel` block.
 
 ## Size limit
 
-A file is mapped into one buffer, so a file of more than 2,147,483,647 bytes is refused (`LoadFailed`, `FileTooLargeToMap`) with nothing partly loaded. The bound is accepted for version 0.1 on the condition that every device file shipped is under it. **Revisit if one is not:** ship a smaller file (quantized or split), or have the runtime's decision record move that model to a path-based load. This module maps no file in several parts.
+A file is mapped into one buffer, so a file of more than 2,147,483,647 bytes is refused (`LoadFailed`, `FileTooLargeToMap`) with nothing partly loaded. Version 0.1 keeps this bound, so no shipped device file may be larger. **Revisit if one is:** ship a smaller file (quantized), or have the runtime's decision record move that model to a path-based load. This module maps no file in several parts.
 
 ## States
 
@@ -72,12 +72,12 @@ Empty, or exactly one model loaded.
 
 ## Errors
 
-Every failure except a JVM `Error` is one of these, and so is an `InternalError` raised while a file is being hashed. What a caller's own `withModel` block throws passes through. An error about a file carries the companion's name, or none for the model file.
+Every failure of a `ModelRuntime` call except a JVM `Error` is one of these, and so is an `InternalError` raised while a file is being hashed. One case is not: if a manifest source changes its companion list after it built the entry, so that a name is used twice, a load throws `IllegalArgumentException`. What a caller's own `withModel` block throws passes through. An error about a file carries the companion's name, or none for the model file.
 
 | Error | When |
 |---|---|
 | `InvalidModelId` | a model name is blank, over 128 characters, or has a character outside `A-Za-z0-9._-` |
-| `ManifestUnavailable` | the manifest source throws, also when an entry it builds breaks a rule above |
+| `ManifestUnavailable` | the manifest source throws, also when an entry it builds has a bad companion name or uses one name twice |
 | `NoManifestEntry` | no entry, or an entry under another name |
 | `IncompatibleModel` | the entry is for another runtime |
 | `InvalidModelPath` | a file name is not a plain name, or leads out of the folder |
@@ -90,7 +90,7 @@ Every failure except a JVM `Error` is one of these, and so is an `InternalError`
 | `BadInput` | no input tensor, or the engine refuses the inputs |
 | `RunFailed` | the engine fails while running; only the cause's type is kept |
 
-**Privacy:** an engine's `BadInput` reason passes to the caller unchanged, so it must never quote input.
+**Privacy:** an engine's `BadInput` reason passes to the caller unchanged, so it must never quote input. A cause that `LoadFailed` or `UnloadFailed` keeps is the engine's or the platform's own error, and its text is not checked.
 
 ## Versions
 

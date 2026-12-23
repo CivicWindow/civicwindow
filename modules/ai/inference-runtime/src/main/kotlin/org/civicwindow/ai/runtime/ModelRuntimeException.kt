@@ -1,9 +1,11 @@
 package org.civicwindow.ai.runtime
 
 /**
- * The named failures of [ModelRuntime]. No message holds input, output or tensor content,
- * because inputs can hold private interests. An engine must keep to this in the reason it
- * gives [BadInput].
+ * The named failures of [ModelRuntime]. The messages this module writes hold no input, output
+ * or tensor content, because inputs can hold private interests. An engine must keep to this in
+ * the reason it gives [BadInput]. What comes from an engine is not checked here: that reason,
+ * one of these failures that the engine throws itself, and a kept cause. A kept cause is the
+ * engine's own error, or an I/O error on a file.
  *
  * Where a failure concerns a file, `companion` is the name of the companion that failed, and
  * null for the model file itself.

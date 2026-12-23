@@ -49,13 +49,15 @@ class LoadedModel internal constructor(
 )
 
 /**
- * The one way to run a model on the device. At most one model is loaded at a time. No type of
- * any inference runtime appears here (ADR-0004). Calls block; the caller keeps them off the
- * main thread.
+ * The interface for running a model on the device. One runtime object holds at most one model.
+ * No type of any inference runtime appears here (ADR-0004). Calls block; the caller keeps them
+ * off the main thread.
  *
  * Every failure **except a JVM `Error`** is a [ModelRuntimeException], and so is an
  * `InternalError` raised while a file is hashed. What a caller's own [withModel] block throws
- * passes through unchanged.
+ * passes through unchanged. One failure of [DefaultModelRuntime] is not named: a manifest
+ * source that changes an entry's companion list after building it, so that a name is used
+ * twice, makes a load throw `IllegalArgumentException`.
  */
 interface ModelRuntime {
     /** The loaded model, or null when none is loaded. */
@@ -67,8 +69,9 @@ interface ModelRuntime {
      * model in place. A failed engine load leaves no model loaded.
      *
      * While the manifest gives an entry equal in every field to the loaded one, this returns
-     * the same object without reading any file. Any difference means a full verification and a
-     * new object.
+     * the same object without reading any file. A change of file, size, hash, version or
+     * companions means a full verification, and a new object when the load succeeds. An entry
+     * for another runtime is refused.
      */
     fun load(id: ModelId): LoadedModel
 
@@ -89,7 +92,7 @@ interface ModelRuntime {
 
     /**
      * Runs [inputs] on [model]. Throws [ModelRuntimeException.ModelNotLoaded] when [model] is
-     * stale, so that one caller never runs on a model another caller loaded.
+     * stale, so that a caller never runs on a model that has replaced the one it loaded.
      */
     fun run(model: LoadedModel, inputs: List<Tensor>): List<Tensor>
 

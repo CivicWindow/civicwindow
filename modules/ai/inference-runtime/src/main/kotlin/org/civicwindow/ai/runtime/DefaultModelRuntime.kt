@@ -220,7 +220,8 @@ class DefaultModelRuntime internal constructor(
 
     /**
      * Hashes a mapping. Reading a mapped file that has shrunk is reported by the JVM as an
-     * [InternalError]; only that Error, and only here, becomes a named failure.
+     * [InternalError]; that Android raises it there is not verified. Only that Error, and only
+     * here, becomes a named failure.
      */
     private fun hashOf(id: ModelId, bytes: MappedByteBuffer, companion: String?): Sha256 = try {
         faultBeforeHash(bytes.duplicate())

@@ -2,7 +2,7 @@
 
 **Status:** The tests are written. No model has run through the module. The module is in the Gradle build's project list.
 
-**All tests use `SubstituteEngine`, a substitute.** It runs no model. The tests show this module's own logic only and cannot qualify a release.
+**Every test that loads a model uses `SubstituteEngine`, a substitute.** It runs no model. The tests show this module's own logic only and cannot qualify a release.
 
 ## Command
 
@@ -14,8 +14,8 @@
 |---|---|
 | load, run one input, unload; a second load releases the first before loading; the engine receives the file's bytes read-only; a replaced model cannot be run | `ModelRuntimeLoadTest` |
 | one changed byte is refused and the engine is never called; the right hash is accepted; a large file; a later load; an I/O error; a fault while hashing; other errors pass through; the test hook cannot replace or move what is hashed | `ModelRuntimeHashTest` |
-| an old object after the same model is loaded anew; no read for an equal entry; a change in any field verifies again; entries sharing a companion | `ModelRuntimeReloadTest` |
-| unload, load and `companions` wait during a run; others wait for a whole `withModel` block | `ModelRuntimeLockTest` |
+| an old object after the same model is loaded anew; no read for an equal entry; a change of version, file name, size, hash or companions verifies again; entries sharing a companion | `ModelRuntimeReloadTest` |
+| unload, load and `companions` wait during a run; another caller's load waits for a whole `withModel` block | `ModelRuntimeLockTest` |
 | companion files and their digest; a companion failure at load; errors that name the companion; a throwing manifest source; another exception while reading | `ModelRuntimeCompanionTest` |
 | other refusals, failed load and close, repeated unload, engine input refusal, two loads at once | `ModelRuntimeStateTest` |
 | the model name rules | `ModelIdTest` |
