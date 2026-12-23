@@ -1,5 +1,5 @@
 # Enforcement: ml/training/tests/test_train.py tests this file (T-1, T-5 to T-8b,
-# T-10 to T-28); Ruff checks it in the python-checks job of CI.
+# T-10 to T-29); Ruff checks it in the python-checks job of CI.
 # T-9, the real fine-tune, is a separate run, not a test. A CUDA device mismatch is
 # shown only by the GPU smoke run, not by a CPU test.
 """Scored first fine-tune on the synthetic set.
@@ -21,7 +21,10 @@ Outputs under ``--out``: ``score.json`` (metrics, seeds, config sha256, data dig
 eval ids, model identity, versions, elapsed time, checkpoint size, repeat
 tolerance), ``resources.json`` (device, precision, torch version, row counts, peak
 VRAM; no id and no text), ``checkpoint/`` and ``run.log``. On the synthetic set the
-score proves the loop works, not model quality.
+score proves the loop works, not model quality. It is a validation score: its rows are
+split off from the rows that the run is given. ``score.json`` also has the figures to
+choose a threshold from, the score of one simple rule and the hash of each checkpoint
+file.
 """
 
 from __future__ import annotations
@@ -49,6 +52,10 @@ ML_DIR = TRAINING_DIR.parent
 REPO_ROOT = ML_DIR.parent
 # Two same-seed runs must match within this, per metric value.
 REPEAT_TOLERANCE = 1e-6
+# What the metrics are: the eval rows are split off from the rows the run is given.
+SCORE_KIND = "validation"
+# The thresholds of threshold_table in score.json.
+TABLE_THRESHOLDS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
 # The values [train].device may take.
 DEVICES = ("auto", "cpu", "cuda")
 CPU = torch.device("cpu")
@@ -332,6 +339,11 @@ def predict(
     return probs
 
 
+def most_frequent_topic(rows: Sequence[dict[str, Any]]) -> str:
+    """Return the topic that most rows have; on a tie, the first one in LABEL_IDS."""
+    return max(LABEL_IDS, key=lambda label: sum(label in r["labels"] for r in rows))
+
+
 def _dir_bytes(path: Path) -> int:
     """Return the total size of the files under ``path``."""
     return sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
@@ -398,12 +410,13 @@ def run(
         device,
         fp16,
     )
-    metrics = score.score(
-        [data.multi_hot(r["labels"]) for r in eval_rows],
-        probs,
-        config["score"]["threshold"],
-        labels=LABEL_IDS,
-    )
+    targets = [data.multi_hot(r["labels"]) for r in eval_rows]
+    threshold = config["score"]["threshold"]
+    metrics = score.score(targets, probs, threshold, labels=LABEL_IDS)
+    # The simple rule beside the model: always the most frequent training topic.
+    common = most_frequent_topic(train_rows)
+    always_common = [data.multi_hot([common]) for _ in eval_rows]
+    baseline = score.score(targets, always_common, threshold, labels=LABEL_IDS)
     log.append(f"eval: {len(eval_rows)} rows, macro_f1 {metrics['macro_f1']:.6f}")
     out_dir.mkdir()
     checkpoint = out_dir / "checkpoint"
@@ -411,7 +424,16 @@ def run(
     if tokenizer is not None:
         tokenizer.save_pretrained(checkpoint)
     record = {
+        "score_kind": SCORE_KIND,
         "metrics": metrics,
+        "threshold_table": score.threshold_table(
+            targets, probs, TABLE_THRESHOLDS, labels=LABEL_IDS
+        ),
+        "baseline": {"always": common, "metrics": baseline},
+        "eval_rows_per_topic": {
+            label: sum(label in row["labels"] for row in eval_rows)
+            for label in LABEL_IDS
+        },
         "threshold": config["score"]["threshold"],
         "repeat_tolerance": REPEAT_TOLERANCE,
         "seeds": {**seeds, "data_seed": config["data"]["seed"]},
@@ -428,6 +450,7 @@ def run(
             "transformers": transformers.__version__,
         },
         "checkpoint_bytes": _dir_bytes(checkpoint),
+        "checkpoint_files": file_hashes(checkpoint),
         "elapsed_s": round(time.monotonic() - started, 3),
     }
     score_path = out_dir / "score.json"

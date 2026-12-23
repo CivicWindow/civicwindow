@@ -21,8 +21,9 @@ synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► t
 |---|---|
 | `ml/training/train.py` | `main(argv)`: `--config`, `--out` and the optional `--data`; config schema; seeds; plain torch loop (AdamW, BCE-with-logits); model identity; outputs |
 | `ml/training/data.py` | `split(rows, seed, eval_size)`, `multi_hot(labels)`, `load_rows(path)` |
-| `ml/training/score.py` | `score(y_true, y_prob, threshold)`: per-topic precision, recall and F1, micro and macro F1, and eval rows; `compare` for the 1e-6 repeat check |
+| `ml/training/score.py` | `score(y_true, y_prob, threshold)`: per-topic precision, recall and F1, micro and macro F1, and eval rows; `threshold_table` for the choice of a threshold; `compare` for the 1e-6 repeat check |
 | `ml/training/config_ft1.toml` | `[model]` with num_labels, `[data]` with eval_size 18, `[train]`, `[score]` |
+| `ml/training/config_labels_1.toml` to `_3.toml` | the settings for the reviewed labels: eval_size 40, CPU; they differ in epochs and learning rate |
 | `ml/training/tests/test_train.py` | T-1 to T-8b, T-10 and T-11 |
 | `ml/training/README.md` | the run section |
 
@@ -34,6 +35,8 @@ synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► t
 | field | AC | holds |
 |---|---|---|
 | `metrics` | 1 | `per_topic` (precision, recall, f1), `micro_f1`, `macro_f1`, `eval_rows` |
+| `score_kind`, `threshold_table`, `baseline`, `eval_rows_per_topic` | 1 | `validation`; the figures for thresholds from 0.1 to 0.9; the simple rule; the validation rows for each topic |
+| `checkpoint_files` | 2 | the sha256 of each file in `checkpoint/` |
 | `repeat_tolerance` | 2 | 1e-6, absolute, per metric value |
 | `seeds` | 2 | seed, threads, deterministic_algorithms, data_seed |
 | `model_identity` | 3 | `id`, `source_files` (sha256 of each file in `[model].source`), `weights_loaded` |
@@ -45,8 +48,8 @@ synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► t
 
 | AC | tests | phase C (T-9) |
 |---|---|---|
-| 1: precision, recall and macro F1 per topic on a held-out split | T-2, T-4, T-8 | both metrics blocks |
-| 2: repeat within a stated tolerance | T-5, T-8b | `score.compare` on the two runs, 1e-6 |
+| 1: precision, recall and macro F1 per topic on a validation split | T-2, T-4, T-8 | both metrics blocks |
+| 2: repeat within a stated tolerance | T-5, T-8b | `score.compare` on the two runs, 1e-6, and equal hashes of the two trained models |
 | 3: the model identity is recorded | T-8 | `model_identity` with every source file's sha256 |
 
 ## Running it

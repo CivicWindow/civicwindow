@@ -1,6 +1,6 @@
 # Training
 
-**Status:** Planned; no implementation or executable check exists here yet.
+**Status:** A dry run and a scored fine-tune exist, with tests. No model is chosen.
 
 Future training recipes must pin inputs, code, dependencies and random state and produce retained model identity and evaluation evidence.
 
@@ -8,7 +8,7 @@ Future training recipes must pin inputs, code, dependencies and random state and
 
 ### What the run proves
 
-`train.py` fine-tunes a multi-label topic classifier on the synthetic set from `synthetic.py` and scores it on a held-out split. A finished run covers each step of the training loop:
+`train.py` fine-tunes a multi-label topic classifier on the synthetic set from `synthetic.py` and scores it on a validation split. A finished run covers each step of the training loop:
 - the data splits;
 - the model trains on CPU with fixed seeds;
 - the score is computed;
@@ -52,18 +52,43 @@ uv run --locked --offline python train.py --config config_ft1.toml --out <new di
   - `checkpoint/`.
 - **Never commit anything from `--out`.**
 
+### Fine-tune on the reviewed labels
+
+Three settings files are for the rows that `ml/labelling/build_rows.py` makes from the reviewed labels. They differ only in the epochs and the learning rate:
+
+| file | epochs | learning rate |
+|---|---|---|
+| `config_labels_1.toml` | 10 | 5.0e-5 |
+| `config_labels_2.toml` | 5 | 5.0e-5 |
+| `config_labels_3.toml` | 10 | 2.0e-5 |
+
+```
+uv run --locked --offline python train.py --config config_labels_1.toml --data <rows.jsonl> --out <new dir>
+```
+
+- **The score is a validation score.** The builder leaves out every held-out record. The run splits 40 validation rows off from the rest. The held-out records are not scored here.
+- **The settings were fixed before the first run** and are compared on the validation rows only. So the best of the three scores is a little too good.
+- **Read each topic's score together with `eval_rows_per_topic`.** 40 rows over nine topics is little for each topic.
+- **Read the score beside `baseline`.** A model that isn't better than that rule has learned little.
+- **They are pipeline runs on ModernBERT-base,** not a model choice.
+
 ### score.json
 
 | field | holds |
 |---|---|
 | `metrics` | per-topic precision, recall and F1; micro and macro F1; the eval row count |
+| `score_kind` | `validation`: the rows are split off from the rows the run is given |
+| `threshold_table` | for each threshold from 0.1 to 0.9: the metrics, precision and recall over all topics, the share of results below it, and the rows left without a topic |
+| `baseline` | the most frequent topic of the training rows, and the metrics of a rule that always names it |
+| `eval_rows_per_topic` | the number of validation rows for each topic |
+| `checkpoint_files` | the sha256 of each file in `checkpoint/` |
 | `threshold` | the probability cut-off for a positive |
 | `repeat_tolerance` | 1e-6, absolute, per metric value |
 | `seeds` | the training and data seeds, threads, deterministic algorithms |
 | `config_sha256` | the sha256 of the config file |
 | `data_digest` | the digest of the rows used |
 | `data_source` | `generator` or `file` (`--data`) |
-| `eval_ids` | the ids of the held-out rows |
+| `eval_ids` | the ids of the validation rows |
 | `train_rows` | the number of training rows |
 | `step_losses` | the loss at each training step |
 | `model_identity` | the model id, the sha256 of each file in `[model].source`, and `weights_loaded` |
@@ -71,5 +96,5 @@ uv run --locked --offline python train.py --config config_ft1.toml --out <new di
 | `elapsed_s` | the elapsed time, in seconds |
 | `checkpoint_bytes` | the checkpoint size, in bytes |
 
-- **To check a repeat:** run twice with the same config into two new directories. Compare the two `metrics` blocks; every value must match within 1e-6.
+- **To check a repeat:** run twice with the same config into two new directories. The two hashes of `model.safetensors` in `checkpoint_files` must be equal, and every value in `metrics` must match within 1e-6. Two runs that score zero everywhere show nothing by their scores.
 - **Design and test map:** see `docs/ai-ml/L116-scored-finetune.md`.

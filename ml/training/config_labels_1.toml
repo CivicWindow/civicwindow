@@ -1,0 +1,35 @@
+# Fine-tune on the reviewed topic labels, settings 1 of 3: a pipeline run.
+# The three files differ only in epochs and lr. They were fixed before the first run
+# and are compared on the validation rows only.
+# No output directory and no data file here: the run takes --out and --data. The rows
+# come from ml/labelling/build_rows.py, which leaves out every held-out record.
+# ModernBERT-base is the loop's test vehicle, not the model choice.
+
+[model]
+id = "ModernBERT-base"
+# Relative to ml/; a local copy, not in git (as in config_ft1.toml).
+source = "checkpoints/L110/source/ModernBERT-base"
+class = "ModernBertForSequenceClassification"
+num_labels = 9
+
+[data]
+seed = 1116
+# Not used with --data, but every config has this key.
+size = 90
+# The validation rows: a fifth of the 200 training records, set before any count.
+eval_size = 40
+
+[train]
+seed = 1116
+epochs = 10
+batch_size = 8
+lr = 5.0e-5
+max_length = 128
+threads = 4
+# Pinned to the CPU, so that a repeat gives the same model.
+device = "cpu"
+# Mixed precision, used on CUDA only.
+fp16 = false
+
+[score]
+threshold = 0.5
