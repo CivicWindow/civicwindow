@@ -169,7 +169,7 @@ uv run ruff check ../connectors ../modules/data
 uv run ruff format --check ../connectors ../modules/data
 uv run pytest --cov --cov-branch --cov-report=term-missing
 uv run pytest ../scripts/validation/tests
-uv run pytest ../connectors ../modules/data
+uv run --locked --extra connectors pytest ../connectors ../modules/data
 ```
 
 Ruff checks style and format and pytest runs the tests. Open: confirmed at the first build: the coverage options of `uv run pytest --cov --cov-branch --cov-report=term-missing` and the command `uv run pytest ../scripts/validation/tests`. There is no coverage threshold.
