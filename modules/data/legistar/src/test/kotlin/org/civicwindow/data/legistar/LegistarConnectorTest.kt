@@ -22,7 +22,9 @@ class LegistarConnectorTest {
     private val parsed = mutableMapOf<String, ParsedReply>()
     private val requests = mutableListOf<Request>()
     private val pauses = mutableListOf<Double>()
-    private var now = Instant.parse("2030-01-01T00:00:00Z")
+
+    // Half a second in: a time printed with its fraction would not match the whole seconds.
+    private var now = Instant.parse("2030-01-01T00:00:00.500Z")
 
     // One shared time: a reply takes two seconds and a pause takes what it asks for.
     private val transport =
@@ -265,6 +267,17 @@ class LegistarConnectorTest {
         assertResult(result, emptyList(), 1, "http_500")
     }
 
+    @Test
+    fun anEntryThatAllowsTenRetriesIsUsable() {
+        repeat(11) { status(500) }
+
+        val result = collect(3, entry(HealthPolicy(maxRetries = 10, pageSize = 3)))
+
+        assertResult(result, emptyList(), 11, "http_500")
+        assertEquals(11, requests.size)
+        assertEquals(List(10) { 1.0 }, pauses)
+    }
+
     // The pause.
 
     @Test
@@ -283,6 +296,16 @@ class LegistarConnectorTest {
         collect(3)
 
         assertEquals(listOf(1.0, 1.0), pauses)
+    }
+
+    @Test
+    fun thePauseOfTheEntryIsUsedBeforeARetry() {
+        status(500)
+        page(9100001)
+
+        collect(1, entry(HealthPolicy(pauseSeconds = 2.0, pageSize = 3)))
+
+        assertEquals(listOf(2.0), pauses)
     }
 
     @Test
@@ -381,6 +404,42 @@ class LegistarConnectorTest {
     }
 
     @Test
+    fun everyRedirectStatusIsFollowedToItsTarget() {
+        for (code in listOf(301, 303, 307, 308)) {
+            requests.clear()
+            status(code, "/v1/moved")
+            page(9100001)
+
+            val result = collect(1)
+
+            assertResult(result, listOf("9100001"), 1, null)
+            assertEquals("status $code", 2, requests.size)
+            assertEquals("status $code", "https://example.invalid/v1/moved", requests[1].url)
+        }
+    }
+
+    @Test
+    fun aRedirectToAnotherHttpsHostIsFollowed() {
+        status(302, "https://other.invalid/v1/moved")
+        page(9100001)
+
+        val result = collect(1)
+
+        assertResult(result, listOf("9100001"), 1, null)
+        assertEquals("https://other.invalid/v1/moved", requests[1].url)
+        val link = "${entry().apiRoot}/${entry().client}/matters/9100001"
+        assertEquals(link, result.records.single().sourceLink)
+    }
+
+    @Test
+    fun aRedirectWithAnUnusableTargetIsItsStatus() {
+        status(302, "https://example.invalid/not a path")
+
+        assertResult(collect(3), emptyList(), 1, "http_302")
+        assertEquals(1, requests.size)
+    }
+
+    @Test
     fun aRedirectWithNoTargetIsItsStatus() {
         status(302)
 
@@ -402,6 +461,18 @@ class LegistarConnectorTest {
         val result = collect(3, entry(HealthPolicy(maxBodyBytes = 3)))
 
         assertResult(result, emptyList(), 1, "response_too_large")
+    }
+
+    @Test
+    fun aBodyOfExactlyTheCapIsAccepted() {
+        val body = "exactly-the-cap"
+        parsed[body] = ParsedReply.Page(listOf(ParsedItem.WholeMatterId(9100001)))
+        replies.add(TransportResult.Reply(200, body.toByteArray()))
+
+        val result =
+            collect(1, entry(HealthPolicy(maxBodyBytes = body.toByteArray().size, pageSize = 3)))
+
+        assertResult(result, listOf("9100001"), 1, null)
     }
 
     // The connector over the real parser.
@@ -489,12 +560,22 @@ class LegistarConnectorTest {
                 good.copy(client = ""),
                 good.copy(apiRoot = "http://example.invalid/v1"),
                 good.copy(municipality = " "),
+                good.copy(authority = " "),
+                good.copy(accessMethod = ""),
+                good.copy(version = " "),
+                good.copy(owner = ""),
                 entry(HealthPolicy(pageSize = 0)),
                 entry(HealthPolicy(pageSize = 1001)),
                 entry(HealthPolicy(maxRetries = -1)),
+                entry(HealthPolicy(maxRetries = 11)),
                 entry(HealthPolicy(pauseSeconds = 0.5)),
+                entry(HealthPolicy(pauseSeconds = Double.NaN)),
+                entry(HealthPolicy(pauseSeconds = Double.POSITIVE_INFINITY)),
                 entry(HealthPolicy(timeoutSeconds = 0.0)),
-                entry(HealthPolicy(maxBodyBytes = 0))
+                entry(HealthPolicy(timeoutSeconds = Double.NaN)),
+                entry(HealthPolicy(timeoutSeconds = Double.POSITIVE_INFINITY)),
+                entry(HealthPolicy(maxBodyBytes = 0)),
+                entry(HealthPolicy(maxBodyBytes = Int.MAX_VALUE))
             )
         for (candidate in unusable) {
             assertResult(collect(3, candidate), emptyList(), 0, "bad_entry")

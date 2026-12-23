@@ -1,6 +1,6 @@
 # Legistar connector in Kotlin (ticket L328)
 
-**Status:** Kotlin source written; nothing has been compiled or run. It follows the Python model `connectors/legistar_connector_model.py`.
+**Status:** Kotlin source written; `compileKotlin`, `compileTestKotlin` and `test` of `:modules:data:legistar` ran in job `android-unit-tests` of workflow run `51423178435`. It follows the Python model `connectors/legistar_connector_model.py`.
 
 ## 1. Requirements and constraints
 
@@ -39,7 +39,7 @@ RegistryEntry --> LegistarConnector --> LegistarResult(records, failure, attempt
 | Giving up at the timeout (`timeout`) | **the `LegistarTransport` contract** |
 | A cut reply (`incomplete_response`), no credential, no environment proxy, no redirect followed by the transport | **the `LegistarTransport` contract** |
 
-The rules marked as the contract are written down in `LegistarPorts.kt`. L362's `UrlConnectionTransport` is the class meant to keep them; its limits are in `TRANSPORT_DESIGN.md` section 3. It has not been compiled or run, so none of these rules is shown to hold yet.
+The rules marked as the contract are written down in `LegistarPorts.kt`. L362's `UrlConnectionTransport` is the class meant to keep them; its limits are in `TRANSPORT_DESIGN.md` section 3. It was compiled, and the module's tests ran, in job `android-unit-tests` of workflow run `51423178435`. Only the rules its passing tests check are shown to hold, and only for the cases those tests cover; the rest are not shown to hold yet.
 
 ## 4. Choices and trade-offs
 
@@ -66,17 +66,17 @@ One test per fixture (eleven; the one for `legistar_connector_empty_first_page.j
 
 **Gaps:** the connector's tests use fake ports, plus one test over L362's `JsonReplyParser`. The transport is tested in L362 (`TRANSPORT_DESIGN.md` section 6). `@Synchronized` is not tested.
 
-## 7. Not runnable now
+## 7. Open checks
 
 | ID | What | Unblocker |
 |---|---|---|
-| NR-1 | Compile and run the Kotlin and its tests | the module registered in the build |
-| NR-2 | ktlint | the same |
+| NR-1 | Compile and run the Kotlin and its tests | the module registered in the build. **Closed:** `compileKotlin`, `compileTestKotlin` and `test` of `:modules:data:legistar` ran in job `android-unit-tests` of workflow run `51423178435`. |
+| NR-2 | ktlint | the same. **Closed:** `ktlintMainSourceSetCheck` and `ktlintTestSourceSetCheck` ran in job `android-static-analysis` of workflow run `51423178435`. |
 | NR-3 | A JSON reply parser | done: L362 `JsonReplyParser.kt` |
 | NR-4 | A network transport | done: L362 `UrlConnectionTransport.kt` |
-| NR-5 | "At least 50 records per approved municipality" | the owner's live run, after L326 |
+| NR-5 | "At least 50 records per approved municipality" | a live run, after L326 |
 
-Syntax, imports and types were checked by reading only. A first compile may well need changes.
+The module was compiled and its tests ran in job `android-unit-tests` of workflow run `51423178435`.
 
 ## 8. What to revisit as it grows
 

@@ -20,6 +20,7 @@ data class HealthPolicy(
                 timeoutSeconds.isFinite() &&
                 timeoutSeconds > 0.0 &&
                 maxRetries >= 0 &&
+                maxRetries <= MAX_RETRIES &&
                 // Below Int.MAX_VALUE, so that "one byte more than the cap" can be asked for.
                 maxBodyBytes in 1 until Int.MAX_VALUE &&
                 pageSize in 1..REPLY_LIMIT
@@ -29,6 +30,9 @@ data class HealthPolicy(
 
         /** The most one reply may hold. */
         const val REPLY_LIMIT = 1000
+
+        /** The most retries of one page that the registry format allows. */
+        const val MAX_RETRIES = 10
     }
 }
 
