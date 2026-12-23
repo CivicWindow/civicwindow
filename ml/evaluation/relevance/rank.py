@@ -1,14 +1,14 @@
 """The ranking command: offline, seeded, with the model's hash in the output.
 
     python -m ml.evaluation.relevance.rank --judgments PRIMARY --second SECOND
-        [--review FILE] --seed 1 --out report.json
+        [--review FILE --batch-size N --batch-seed S] --seed 1 --out report.json
 
 The baseline is the unadapted embedding model, loaded by ``ml/conversion``'s own
-``load_gemma`` from its local source folder. Nothing is downloaded. This module
-needs it merged: ``load_baseline`` imports ``ml.conversion.convert_models``, so the
-command cannot run, and the part of the tests that loads a model cannot be written
-against a real model, until that merge. The judgment checks and the metrics do not
-need it.
+``load_gemma`` from its local source folder. Nothing is downloaded. To run, the
+command needs ``ml.conversion.convert_models``, which ``load_baseline`` imports, the
+packages of the optional ``conversion`` extra, which install on Linux only, and the
+model files in ``ml/checkpoints/L110/source/embeddinggemma-2/``. The judgment checks
+and the metrics do not need these.
 
 The second judge is required in every run and labels every pair. Without that judge's
 file the command stops before it loads the model, and a file that leaves out a pair is
@@ -20,9 +20,16 @@ record, so the command measures each text with that prompt on it, before it embe
 and refuses a run with a text over the model's limit. No text is cut. The limit is
 MAX_TOKENS, the context window that the model card states.
 
-The options --review-share, --interests, --pairs-per-interest, --min-pairs and
---min-near-match are only printed and written into the report, marked PROPOSED. They
-draw nothing and change no pair, and no pass or fail rides on them.
+The owner's review holds a random batch and every pair that the two judges labelled
+differently. The command works out both groups from the judges' files and from the
+size and the seed of the batch, and refuses a review with other pairs. The owner's
+label counts in both groups. The error rate comes from the batch alone, because the
+disagreements are not a random draw. The batch is drawn by the first judge's label
+(see ``ranking.owner_groups``), and the report also counts it by that label.
+
+The options --interests, --pairs-per-interest, --min-pairs and --min-near-match are
+only printed and written into the report, marked PROPOSED. They draw nothing and
+change no pair, and no pass or fail rides on them.
 """
 
 import argparse
@@ -44,7 +51,6 @@ MAX_TOKENS = 8192
 SIDES = ("interest_text", "record_text")
 # The proposed values: option name, type and default. The final values are not set.
 PROPOSED = (
-    ("review_share", float, 0.2),
     ("interests", int, 15),
     ("pairs_per_interest", int, 12),
     ("min_pairs", int, 150),
@@ -95,10 +101,14 @@ def run(
     embed: Embed,
     seed: int,
     fit: Fit | None = None,
+    batch: tuple[int, int] | None = None,
 ) -> dict:
     """Embed each text once, score every pair and compute the figures.
 
-    A text over the length limit is refused before any text is embedded.
+    A text over the length limit is refused before any text is embedded. ``batch`` is
+    the size and the seed of the owner's random batch: the review must then hold that
+    batch and every disagreement, and the error rate comes from the batch alone.
+    Without it, the whole review is taken as a random draw.
     """
     if not second:
         raise ValueError("the second judge's file is required")
@@ -106,6 +116,16 @@ def run(
     errors += judgments.second_errors(primary, second)
     if errors:
         raise ValueError("; ".join(errors))
+    drawn = {pair["pair_id"] for pair in review}
+    if batch:
+        ids, disputed = ranking.owner_groups(primary, second, *batch)
+        wanted = {*ids, *disputed}
+        if drawn != wanted:
+            raise ValueError(
+                f"the review lacks {len(wanted - drawn)} pairs of the two groups "
+                f"and has {len(drawn - wanted)} others"
+            )
+        drawn = set(ids)
     check = None
     if fit:
         texts = {pair[side] for pair in primary for side in SIDES}
@@ -130,7 +150,13 @@ def run(
     report["pairs"] = len(primary)
     report["near_match_pairs"] = sum(1 for v in labels.values() if v == "near_match")
     report["reviewed_pairs"] = len(review)
-    report["owner_review"] = ranking.owner_review(primary, review)
+    report["owner_batch"] = {"size": batch[0], "seed": batch[1]} if batch else None
+    report["owner_review"] = ranking.owner_review(
+        primary, [pair for pair in review if pair["pair_id"] in drawn]
+    )
+    report["owner_disagreements"] = ranking.settled_disagreements(
+        primary, second, review
+    )
     report["agreement"] = ranking.agreement(primary, second)
     report["flags"] = ranking.disagreement_flags(primary, second)
     report["judges"] = {
@@ -173,8 +199,20 @@ def summary_lines(report: dict) -> list[str]:
             f"owner review: {owner['errors']} errors in {owner['reviewed']}, "
             f"95% Wilson {low:.4f} to {high:.4f}"
         )
+        counts = ", ".join(
+            f"{label} {c['errors']} of {c['reviewed']}"
+            for label, c in owner["by_label"].items()
+        )
+        lines.append(f"owner gave another label, by the first judge's: {counts}")
     else:
         lines.append("owner review: none")
+    settled = report["owner_disagreements"]
+    if settled:
+        lines.append(
+            f"disagreements reviewed: {settled['reviewed']}, "
+            f"owner as primary {settled['as_primary']}, "
+            f"as second {settled['as_second']}, as neither {settled['as_neither']}"
+        )
     lines.append(f"interest format: {report['interest_format']}")
     plan = report.get("run_parameters", {})
     if plan:
@@ -189,18 +227,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--judgments", required=True)
     parser.add_argument("--second", required=True)
     parser.add_argument("--review")
+    parser.add_argument("--batch-size", type=int, help="the size of the owner's batch")
+    parser.add_argument("--batch-seed", type=int, help="the seed that drew the batch")
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--out", required=True)
     for name, kind, default in PROPOSED:
         option = "--" + name.replace("_", "-")
         parser.add_argument(option, type=kind, default=default, help="PROPOSED")
     args = parser.parse_args(argv)
+    batch = (args.batch_size, args.batch_seed)
+    if any((value is None) != (args.review is None) for value in batch):
+        parser.error("--review, --batch-size and --batch-seed go together")
     try:
         primary = judgments.load(args.judgments)
         review = judgments.load(args.review) if args.review else []
         second = judgments.load(args.second)
         embed, model, fit = load_baseline(args.seed)
-        report = run(primary, review, second, embed, args.seed, fit)
+        groups = batch if args.review else None
+        report = run(primary, review, second, embed, args.seed, fit, groups)
     except (OSError, ValueError, ImportError) as error:
         print(error, file=sys.stderr)
         return 1
