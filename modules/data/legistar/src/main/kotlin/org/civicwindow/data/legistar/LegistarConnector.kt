@@ -102,10 +102,9 @@ class LegistarConnector(
         return null
     }
 
-    private fun pageUrl(top: Int, skip: Int): String =
-        "${entry.apiRoot}/${entry.client}/matters" +
-            "?\$filter=MatterId%20gt%200&\$orderby=MatterId%20asc" +
-            "&\$top=$top&\$skip=$skip"
+    private fun pageUrl(top: Int, skip: Int): String = "${entry.apiRoot}/${entry.client}/matters" +
+        "?\$filter=MatterId%20gt%200&\$orderby=MatterId%20asc" +
+        "&\$top=$top&\$skip=$skip"
 
     /** Tries one page, again for a retried failure, up to the entry's limit. */
     private fun fetch(url: String, progress: Progress): Fetched {
@@ -163,21 +162,19 @@ class LegistarConnector(
         return transport.get(url, timeoutMillis, health.maxBodyBytes + 1)
     }
 
-    private fun resolve(base: String, location: String): String? =
-        try {
-            URI(base).resolve(location).toString()
-        } catch (_: IllegalArgumentException) {
-            null
-        } catch (_: java.net.URISyntaxException) {
-            null
-        }
+    private fun resolve(base: String, location: String): String? = try {
+        URI(base).resolve(location).toString()
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: java.net.URISyntaxException) {
+        null
+    }
 
-    private fun classOf(failure: TransportFailure): FailureClass =
-        when (failure) {
-            TransportFailure.TIMEOUT -> FailureClass.Timeout
-            TransportFailure.NETWORK_ERROR -> FailureClass.NetworkError
-            TransportFailure.INCOMPLETE_RESPONSE -> FailureClass.IncompleteResponse
-        }
+    private fun classOf(failure: TransportFailure): FailureClass = when (failure) {
+        TransportFailure.TIMEOUT -> FailureClass.Timeout
+        TransportFailure.NETWORK_ERROR -> FailureClass.NetworkError
+        TransportFailure.INCOMPLETE_RESPONSE -> FailureClass.IncompleteResponse
+    }
 
     private class Progress {
         val records = mutableListOf<LegistarRecord>()

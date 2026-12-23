@@ -39,17 +39,16 @@ class LegistarConnectorTest {
             now = now.plusMillis((seconds * 1000).toLong())
         }
 
-    private fun entry(health: HealthPolicy = HealthPolicy(pageSize = 3)) =
-        RegistryEntry(
-            client = "examplecity",
-            apiRoot = "https://example.invalid/v1",
-            municipality = "Synthetic Example City",
-            authority = "SYNTHETIC authority text",
-            accessMethod = "legistar-web-api-no-token",
-            version = "v0.1",
-            owner = "Data Integration/Platform",
-            healthPolicy = health
-        )
+    private fun entry(health: HealthPolicy = HealthPolicy(pageSize = 3)) = RegistryEntry(
+        client = "examplecity",
+        apiRoot = "https://example.invalid/v1",
+        municipality = "Synthetic Example City",
+        authority = "SYNTHETIC authority text",
+        accessMethod = "legistar-web-api-no-token",
+        version = "v0.1",
+        owner = "Data Integration/Platform",
+        healthPolicy = health
+    )
 
     private fun connector(entry: RegistryEntry = entry()) =
         LegistarConnector(entry, transport, parser, clock, pause)
