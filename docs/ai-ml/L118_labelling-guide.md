@@ -1,6 +1,6 @@
 # L118: labelling guide for matcher relevance
 
-**Status:** Draft. The interest fields are provisional until the interest-profile contract (L229) exists. The 15 made-up interests and their fields are defined in `ml/evaluation/relevance/interests.py`. No real record or real interest has been used. The ranking command (`rank.py`) waits on `ml/conversion` (L110's `load_gemma`) being merged; the judgment checks and the metrics do not. The tests ran on made-up rows only. No baseline has been run yet.
+**Status:** Draft. The interest fields are provisional until the interest-profile contract (L229) exists. The 15 made-up interests and their fields are defined in `ml/evaluation/relevance/interests.py`. No real record or real interest has been used. The ranking command (`rank.py`) and `top_list` load the model through `ml/conversion` (L110's `load_gemma`); the judgment checks and the metrics do not. The tests ran on made-up rows only. No baseline has been run yet.
 
 ## What is judged
 
@@ -26,20 +26,21 @@ Of a pair, the judge sees the pair id, the interest description, the municipalit
 
 ## Who judges
 
-Per the PM's ruling for L118 (`handoff\pm_rulings\PM_RULINGS_AI_L118_judges.md`), following the L117 route (G-T4). **Labels come from the primary judge and the owner's review only; no other judge is a label source.**
+The primary judge is an AI model, and the baseline report names it. The owner reviews a random batch of its labels. **Labels come from the primary judge and the owner's review only; no other judge is a label source.**
 
 1. **Primary:** an AI model judges every pair.
 2. **Second judge, required on the baseline:** a second AI model labels every pair, blind, with the same frozen prompt. A judge that has seen the ranking's output doesn't judge. **Blind, then compare:** the second judge never sees the primary's label; the ranking command compares the two blind labels pair by pair and lists every pair where they differ (`flags` in the report), and percent agreement and Cohen's kappa come from that same comparison, each with its count of pairs. Both files carry the same `prompt_sha256`; the checker refuses a second file on another prompt, with a pair outside the primary file, or with a pair of that file left out. The ranking command refuses a run without the second judge's file and writes the agreement and each file's `judge_id` values into its report.
-3. **Owner review:** the owner reviews a randomized batch. Where the owner's label differs, the owner's label counts. The report gives the primary judge's error rate against the owner (errors in reviewed pairs) with its own 95% Wilson interval, apart from the judge-to-judge figures.
+3. **Owner review:** the owner reviews a randomized batch and every pair that the two judges labelled differently, in one blind sheet that doesn't say which is which. Where the owner's label differs, the owner's label counts. The report gives the primary judge's error rate against the owner with its own 95% Wilson interval, apart from the judge-to-judge figures. It counts the randomized batch only, because the disagreements aren't a random draw. It also gives, for each of the primary judge's labels, how many pairs of the batch have it and in how many of them the owner gave another label, as counts, without a rate or an interval (`by_label`). How the owner settled the disagreements stands beside it (`owner_disagreements`).
 
-The second judge never changes a label. This draft has no optimized-track path; on that track another model may only flag disagreements, behind the licence gate (`PM_RULINGS_PM-BRIEF-001.md:17`), never on the baseline and never as a label source (`PM_RULINGS_OVERNIGHT_AI.md:13`). Record a neutral mark for each judge in `judge_id`, and keep the prompt used with the data.
-**The shares:** the second judge labels every pair. The owner's batch has at least 150 pairs, or all of them if there are fewer. Its exact size isn't decided, and no batch has been drawn. `rank.py --review-share` only records a share in the report (default 0.2, marked PROPOSED) and draws nothing. No agreement threshold is set, and nothing passes or fails on agreement or kappa. Disagreements are listed for the owner.
+The second judge never changes a label. This draft has no optimized-track path; on that track another model may only flag disagreements, behind the licence gate, never on the baseline and never as a label source. Record a neutral mark for each judge in `judge_id`, and keep the prompt used with the data.
+
+**The shares:** the second judge labels every pair. The owner's batch has 150 pairs, or all the kept pairs if there are fewer. It is drawn with a recorded seed, before the owner's review, and stratified by the primary judge's label: each label gets its share of the batch and at least 5 pairs, or all that it has. `owner_sheet make` draws it, with `--batch-size` and `--batch-seed`; if fewer than 150 pairs are kept, `--batch-size` is their number. No batch has been drawn. No agreement threshold is set, and nothing passes or fails on agreement or kappa. Every disagreement goes to the owner.
 
 **Privacy:** interest descriptions are written for this set; none comes from a person. Only such descriptions, and records whose source terms allow it, are given to a judge.
 
 ## Pairing plan
 
-At least 150 pairs and at least 30 near-matches (L118). **Proposal for T-022, not decided:** 15 interests with 12 records each (180 pairs). `rank.py --interests`, `--pairs-per-interest`, `--min-pairs` and `--min-near-match` only write these numbers into the report, marked PROPOSED:
+At least 150 pairs and at least 30 near-matches (L118). **Proposed, not decided:** 15 interests with 12 records each (180 pairs). `rank.py --interests`, `--pairs-per-interest`, `--min-pairs` and `--min-near-match` only write these numbers into the report, marked PROPOSED:
 
 | Per interest | How found |
 |---|---|
@@ -51,6 +52,8 @@ Labels come only from judging, never from how a pair was found. If fewer than 30
 
 `make_pairs` follows this plan. The model's top results and the near-match candidates come from two lists, with one JSON object per line that holds `interest_id` and `source_id`, best first. The random records are drawn by the seed. A record is used once for each interest. The `pair_id` comes from a hash and the pairs stand in its order, so neither tells how a pair was found. The pairs file holds record titles and is never committed: `make_pairs` refuses an `--out` inside the repository.
 
+Two commands write these lists, and both files hold ids only. `top_list` embeds every title of the corpus and lists the best records of each interest. `near_list` uses a fixed rule, so no person and no model picks a near-match candidate: the word rules of `ml/labelling` give the record the interest's topic, and either the record comes from another government, or the interest names a year and the title names other years only. Whoever judges the pairs doesn't see either list.
+
 ## Files and commands
 
 One JSON object per line; one judge per file (primary, second, owner review). Fields: `pair_id`, `interest_id`, `interest_text`, `municipality`, `source_id`, `source_link`, `record_text`, `label`, `near_match_reason` (null unless `near_match`), `judge_id`, `prompt_sha256` (the sha256 of the frozen judging prompt, 64 lowercase hex digits, one value per file). Any other field, such as a score or another judge's label, is refused. A text field holding a lone surrogate (U+D800 to U+DFFF, written as a `\u` escape) is refused as `text_not_scalar`. An `interest_text` or `record_text` with a space at either end, two spaces together, or any whitespace other than single spaces is refused.
@@ -58,8 +61,9 @@ One JSON object per line; one judge per file (primary, second, owner review). Fi
 ```
 python -m ml.evaluation.relevance.make_pairs --corpus corpus.jsonl --top top.jsonl --near near.jsonl --seed 31 --out DIR/pairs.jsonl
 python -m ml.evaluation.relevance.judgments DIR/primary.jsonl --second DIR/second.jsonl --min-pairs 150 --min-near-match 30
-python -m ml.evaluation.relevance.judgments DIR/primary.jsonl --sample-share 0.9 --seed 11
-python -m ml.evaluation.relevance.rank --judgments DIR/primary.jsonl --second DIR/second.jsonl --review DIR/owner.jsonl --seed 1 --out DIR/report.json
+python -m ml.evaluation.relevance.owner_sheet make --judgments DIR/primary.jsonl --second DIR/second.jsonl --batch-size 150 --batch-seed 51 --out-ids DIR/owner_ids.txt --out DIR/owner_sheet.csv
+python -m ml.evaluation.relevance.owner_sheet read --sheet DIR/owner_sheet_filled.csv --out DIR/owner_answers.jsonl
+python -m ml.evaluation.relevance.rank --judgments DIR/primary.jsonl --second DIR/second.jsonl --review DIR/owner.jsonl --batch-size 150 --batch-seed 51 --seed 1 --out DIR/report.json
 ```
 
 DIR is a folder outside the repository.
@@ -74,10 +78,30 @@ python -m ml.evaluation.relevance.sheet join --pairs DIR/pairs.jsonl --answers D
 ```
 
 - An answer holds `pair_id`, `label` and `near_match_reason` (null unless `near_match`), and nothing else.
-- For the owner's batch, give both commands `--ids` with the same file, one `pair_id` per line, as `--sample-share` prints them.
+- The owner gets a CSV sheet from `owner_sheet make`, and beside it the prompt with the rules. `owner_sheet read` turns the filled sheet into answers, and `join` takes them with `--ids` and the list of ids that `make` wrote.
 - `join` refuses a missing, unknown or repeated `pair_id`. It writes the sha256 of the prompt file to `prompt_sha256`.
 - Neither command overwrites a file or writes one inside the repository.
 - The judge sees the `pair_id`, so it must not tell how a pair was found. Don't number the pairs in the order of the pairing plan.
+
+## The public file
+
+The judgment files hold record titles and stay local. `public_pairs make` writes the file that is committed: one line for each pair and judge, with `pair_id`, `interest_id`, `source_id`, `source_link`, `label`, `near_match_reason`, `judge_id` and `prompt_sha256`. It refuses fewer than 150 pairs, fewer than 30 near-matches, and any `judge_id` but `judge_1`, `judge_2` and `owner`.
+
+`public_pairs restore` builds a judgment file again from the public file and the corpus. The ranking runs on the restored files, so everyone who restores them from the same corpus ranks the same bytes.
+
+```
+python -m ml.evaluation.relevance.top_list check --seed 1
+python -m ml.evaluation.relevance.top_list write --corpus corpus.jsonl --seed 1 --out DIR/top.jsonl
+python -m ml.evaluation.relevance.near_list --corpus corpus.jsonl --seed 41 --out DIR/near.jsonl
+python -m ml.evaluation.relevance.judge_record write --pairs DIR/pairs.jsonl --answers DIR/answers_1.jsonl --judge-id judge_1 --model-id ID --prompt prompt.txt --date YYYY-MM-DD --out DIR/record_1.jsonl
+python -m ml.evaluation.relevance.judge_record keep --first DIR/record_1.jsonl --second DIR/record_2.jsonl --out-ids DIR/kept_ids.txt --out-first DIR/kept_1.jsonl --out-second DIR/kept_2.jsonl
+python -m ml.evaluation.relevance.public_pairs make --judgments DIR/primary.jsonl --second DIR/second.jsonl --review DIR/owner.jsonl --out PUBLIC
+python -m ml.evaluation.relevance.public_pairs restore --public PUBLIC --corpus corpus.jsonl --judge judge_1 --out DIR/restored_primary.jsonl
+```
+
+A judge that refuses a pair answers with the label `refused`. `judge_record write` keeps that value next to the model, the prompt's sha256 and the date. `judge_record keep` then leaves the pair out for both judges, and `sheet join` takes its files with `--ids`. The baseline report says how many pairs were left out. Each judge's own report says why.
+
+From the folder `ml`, each command also runs as `python evaluation/run_relevance.py`, the command's name and its arguments.
 
 ## What the figures mean
 

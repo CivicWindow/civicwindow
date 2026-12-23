@@ -10,7 +10,7 @@ from array import array
 
 import pytest
 
-from ml.evaluation.relevance import rank, ranking
+from ml.evaluation.relevance import judgments, rank, ranking
 
 # Best first. The label at position K differs from the ones beside it.
 ORDERED = ["relevant", "near_match", "irrelevant"] * 2
@@ -223,6 +223,102 @@ def test_the_owner_review_has_its_own_interval_with_e_and_n():
     assert "owner review: 1 errors in 2, 95% Wilson" in printed
 
 
+# Fails on: the owner's batch drawn without regard to the labels.
+def test_the_batch_holds_five_pairs_of_a_rare_label():
+    """Check six irrelevant pairs of forty, in a batch of ten."""
+    many = [pair(n) for n in range(40)]
+    labels = ["relevant"] * 34 + ["irrelevant"] * 6
+    primary, second = relabel(many, labels, "a"), relabel(many, labels, "b")
+    batch, _ = ranking.owner_groups(primary, second, 10, 3)
+    assert len({p["pair_id"] for p in primary[34:]} & set(batch)) == 5
+
+
+# Fails on: no counts by the first judge's label, or counts by the owner's label.
+def test_the_owner_review_counts_by_the_first_judges_label():
+    """Check the counts of each label in the report and on the printed line."""
+    primary = [pair(n, label=v) for n, v in enumerate(MIXED)]
+    owner = ["relevant", "irrelevant", "irrelevant", "relevant", "irrelevant"]
+    review = relabel(primary, owner, "owner")
+    report = rank.run(primary, review, relabel(primary, MIXED, "b"), embed, seed=1)
+    assert report["owner_review"]["by_label"] == {
+        "relevant": {"reviewed": 2, "errors": 0},
+        "near_match": {"reviewed": 1, "errors": 1},
+        "irrelevant": {"reviewed": 2, "errors": 0},
+    }
+    line = "relevant 0 of 2, near_match 1 of 1, irrelevant 0 of 2"
+    assert line in "\n".join(rank.summary_lines(report))
+
+
+# Ten pairs, all relevant for the first judge, and the owner's random batch of four.
+TEN = [pair(n) for n in range(10)]
+DRAWN = judgments.draw_ids(TEN, 4, 3)
+OTHERS = [p["pair_id"] for p in TEN if p["pair_id"] not in DRAWN]
+
+
+def reviewed(second_labels, owner_labels):
+    """Return the second judge's file and the owner's; what isn't given is relevant.
+
+    The owner's file has the batch and every pair in ``second_labels``.
+    """
+    labels = [second_labels.get(p["pair_id"], "relevant") for p in TEN]
+    shown = [p for p in TEN if p["pair_id"] in {*DRAWN, *second_labels}]
+    owner = [owner_labels.get(p["pair_id"], "relevant") for p in shown]
+    return relabel(TEN, labels, "b"), relabel(shown, owner, "owner")
+
+
+# Fails on: a disagreement in the error rate, or one that keeps the judge's label.
+def test_a_disagreement_gets_the_owners_label_but_no_place_in_the_error_rate():
+    """Check two disagreements outside the batch, which the owner settles otherwise."""
+    one, two = OTHERS[:2]
+    second, review = reviewed(
+        {one: "near_match", two: "near_match"}, {one: "near_match", two: "irrelevant"}
+    )
+    report = rank.run(TEN, review, second, embed, seed=1, batch=(4, 3))
+    owner = report["owner_review"]
+    assert (owner["errors"], owner["reviewed"]) == (0, 4)
+    assert report["near_match_pairs"] == 1
+    assert report["owner_disagreements"] == {
+        "reviewed": 2,
+        "as_primary": 0,
+        "as_second": 1,
+        "as_neither": 1,
+    }
+    line = "owner as primary 0, as second 1, as neither 1"
+    assert line in "\n".join(rank.summary_lines(report))
+
+
+# Fails on: a disagreement taken out of the batch, which makes the error rate too low.
+def test_a_disagreement_that_the_batch_drew_counts_in_both_groups():
+    """Check one disagreement inside the batch."""
+    changed = {DRAWN[0]: "irrelevant"}
+    second, review = reviewed(changed, changed)
+    report = rank.run(TEN, review, second, embed, seed=1, batch=(4, 3))
+    owner = report["owner_review"]
+    assert (owner["errors"], owner["reviewed"]) == (1, 4)
+    assert report["owner_disagreements"]["as_second"] == 1
+
+
+def another(review):
+    """Add a pair to the review that is in neither group."""
+    extra = [p for p in TEN if p["pair_id"] == OTHERS[1]]
+    return review + relabel(extra, ["relevant"], "owner")
+
+
+# Fails on: a review that lacks a pair of the two groups, or has another one.
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda rows: rows[1:], "lacks 1 pairs of the two groups and has 0 others"),
+        (another, "lacks 0 pairs of the two groups and has 1 others"),
+    ],
+)
+def test_the_review_must_hold_both_groups_and_nothing_else(change, message):
+    """Check a pair too few and a pair too many."""
+    second, review = reviewed({OTHERS[0]: "irrelevant"}, {})
+    with pytest.raises(ValueError, match=message):
+        rank.run(TEN, change(review), second, embed, seed=1, batch=(4, 3))
+
+
 # Fails on: a flag missed, flags in the second file's order, or a label changed.
 def test_the_flags_list_each_disagreement_in_primary_order():
     """Check the flags: each differing pair, primary order, both labels, no change."""
@@ -414,18 +510,17 @@ def test_main_without_a_length_limit_writes_the_report(tmp_path, monkeypatch):
     assert report["length_check"] is None
 
 
-# Fails on: the shares or plan fixed in code, unprinted, or no headline.
+# Fails on: the plan fixed in code, unprinted, or no headline.
 def test_main_reads_and_prints_the_proposed_run_parameters(
     tmp_path, monkeypatch, capsys
 ):
     """Check the PROPOSED parameters are read, written and printed, headline first."""
     argv, out, _ = command(tmp_path, monkeypatch, None)
-    assert rank.main([*argv, "--review-share", "0.3"]) == 0
+    assert rank.main([*argv, "--interests", "14"]) == 0
     plan = json.loads(out.read_text(encoding="utf-8"))["run_parameters"]
     assert plan == {
         "status": "PROPOSED",
-        "review_share": 0.3,
-        "interests": 15,
+        "interests": 14,
         "pairs_per_interest": 12,
         "min_pairs": 150,
         "min_near_match": 30,
@@ -436,6 +531,31 @@ def test_main_reads_and_prints_the_proposed_run_parameters(
     assert "agreement: 1.0000 (n=5)" in printed
     assert "kappa: undefined (n=5)" in printed
     assert "owner review: none" in printed
+
+
+# Fails on: a review whose random batch is not named, so that every pair would count.
+def test_main_needs_the_batch_with_a_review(tmp_path, monkeypatch, capsys):
+    """Check that --review alone stops the command before the model loads."""
+    argv, out, loads = command(tmp_path, monkeypatch, None)
+    with pytest.raises(SystemExit) as stopped:
+        rank.main([*argv, "--review", str(tmp_path / "owner.jsonl")])
+    assert stopped.value.code == 2
+    assert loads == []
+    assert not out.exists()
+    assert "--batch-size and --batch-seed go together" in capsys.readouterr().err
+
+
+# Fails on: the batch not handed to the run, or left out of the report.
+def test_main_writes_the_batch_into_the_report(tmp_path, monkeypatch):
+    """Check a review of all five pairs."""
+    argv, out, _ = command(tmp_path, monkeypatch, None)
+    owner = relabel([pair(n) for n in range(5)], ["relevant"] * 5, "owner")
+    write_lines(tmp_path / "owner.jsonl", owner)
+    argv += ["--review", str(tmp_path / "owner.jsonl")]
+    assert rank.main([*argv, "--batch-size", "5", "--batch-seed", "3"]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["owner_batch"] == {"size": 5, "seed": 3}
+    assert report["owner_review"]["reviewed"] == 5
 
 
 # Fails on: a report written although the second judge left out a pair.
