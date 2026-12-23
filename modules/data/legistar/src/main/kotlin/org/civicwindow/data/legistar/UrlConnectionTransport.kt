@@ -11,12 +11,14 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.HttpsURLConnection
 
 /**
  * A [LegistarTransport] over [HttpURLConnection].
  *
  * It opens HTTPS addresses only, follows no redirect, uses no proxy, sends no credential and
- * keeps the platform's certificate checks. One deadline covers the whole request; one
+ * keeps the platform's certificate checks. It sends each request once: the second GET that Java
+ * sends by itself is refused (see [sendOnce]). One deadline covers the whole request; one
  * blocking step can still overrun it by at most that step's own timeout, and the name lookup
  * may not be bounded. Nothing is thrown. [open] and [nanoTime] are replaced in tests.
  */
@@ -30,6 +32,7 @@ class UrlConnectionTransport(
         var connection: HttpURLConnection? = null
         return try {
             connection = open(target)
+            if (connection is HttpsURLConnection) sendOnce(connection)
             exchange(connection, deadline, readLimit)
         } catch (_: SocketTimeoutException) {
             failed(TransportFailure.TIMEOUT)
