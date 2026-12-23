@@ -126,7 +126,7 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
 - **Hand-written CSV reader in Kotlin.**
   - For: no CSV library in the catalog.
   - Against: it covers RFC 4180 quoting only, and follows Python's non-strict reader by hand (§5).
-  - Revisit when the real file's headers are read (input 48).
+  - The real Wisconsin header line reads with it. Revisit if a bulk file needs more than RFC 4180.
 - **No retry.**
   - For: simple, and it matches "no retry of 429".
   - Against: one network fault ends the run.

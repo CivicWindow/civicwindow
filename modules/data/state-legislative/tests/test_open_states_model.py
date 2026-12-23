@@ -3,7 +3,7 @@
 The cases are the ticket's test list, run offline over synthetic fixtures. A green
 test shows only that the stated rules agree with the synthetic cases and that
 the mapped records pass the L327 checker's rules. It says nothing about the
-real API, the real bulk headers (input 48) or whether the Kotlin compiles.
+real API or whether the Kotlin compiles.
 No key is used: the value below is a placeholder, not key-shaped.
 """
 
