@@ -38,6 +38,7 @@ val allProjects = listOf(
     ":app",
     ":modules:android:discovery",
     ":contracts",
+    ":modules:ai:inference-runtime",
     ":modules:data:legistar",
     ":modules:data:local-storage",
     ":modules:data:normalization",

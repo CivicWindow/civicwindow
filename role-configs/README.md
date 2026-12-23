@@ -7,8 +7,8 @@ A role file is a Java `.properties` file that Gradle reads in `settings.gradle.k
 | role file | `projects` |
 |---|---|
 | [`android.properties`](android.properties) | `:app`, `:modules:android:discovery`, `:contracts` |
-| [`ai-ml.properties`](ai-ml.properties) | `:contracts` |
-| [`data-platform.properties`](data-platform.properties) | `:contracts` |
+| [`ai-ml.properties`](ai-ml.properties) | `:contracts`, `:modules:ai:inference-runtime` |
+| [`data-platform.properties`](data-platform.properties) | `:contracts` and the Data/Platform modules listed in [`data-platform.properties`](data-platform.properties) |
 
 The role file selects projects only. The rest of what a role needs (owned source, shared foundation, tools and exact check commands) is described in [build profiles](../docs/operations/BUILD_PROFILES.md) and [role onboarding](../docs/operations/ROLE_ONBOARDING.md). Verify each role from a fresh checkout with an empty cache; record sparse checkout paths separately.
 

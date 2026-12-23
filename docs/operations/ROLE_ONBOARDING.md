@@ -31,8 +31,8 @@ The three roles are written `android`, `ai-ml` and `data-platform`. The role nam
    | Role | Projects of the role build | What the role runs first |
    |---|---|---|
    | `android` | `:app`, `:modules:android:discovery`, `:contracts` | its own module and the app: build, unit tests, ktlint and Android Lint; then the device tests on a physical device ([Physical device setup](DEV_ENVIRONMENT.md#physical-device-setup)) |
-   | `ai-ml` | `:contracts` | `:contracts`, then the Python job of `ml/`, which this role owns (`python-checks`: the lock check, Ruff, and pytest, including the tests in `ml/tests`) |
-   | `data-platform` | `:contracts` | `:contracts`. Its own folders, `modules/data/` and `connectors/`, hold no build files yet, so their checks are added with the first module (open: confirmed at the first build) |
+   | `ai-ml` | `:contracts`, `:modules:ai:inference-runtime` | `:contracts`, then the Python job of `ml/`, which this role owns (`python-checks`: the lock check, Ruff, and pytest, including the tests in `ml/tests`) |
+   | `data-platform` | `:contracts` and the Data/Platform modules listed in [`data-platform.properties`](../../role-configs/data-platform.properties) | `:contracts`. The checks of its own modules are added here after their first passing build (open: confirmed at the first build) |
 
    `scripts/` is shared by every role (`.github/CODEOWNERS`); its checks run inside the same Python job.
 
