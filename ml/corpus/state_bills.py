@@ -8,10 +8,10 @@ are read, in memory: the one that ends in _bills.csv, and the one that ends in
 _bill_sources.csv, which gives the links. No other member is opened, because some hold
 people's names. The title follows the rule of build_corpus.py.
 
-The command prints counts, and for each zip its name, its state, its session and the
-names of its other columns. It never prints a title, an id or a link. A member that
-cannot be read stops the command; the message names the zip, the member and the line,
-or a column.
+The command prints counts, and for each zip its name, its state, its session, the
+file's jurisdiction and session_identifier, and the names of its other columns. It
+never prints a title, an id or a link. A member that cannot be read stops the command;
+the message names the zip and, where there is one, the member, the line or a column.
 
 Exit codes: 0 done; 2 a refused input; 3 a zip is not the file that SOURCES names.
 """
@@ -52,10 +52,13 @@ LINK_COUNTS = (
     "bills_with_several_links",
 )
 # Signs of a wrong encoding: the replacement character, a control character of the
-# range 0080 to 009F (0085 is whitespace in the title rule), or the pairs that UTF-8
-# text shows when it was read as Windows-1252.
+# range 0080 to 009F (0085 is whitespace in the title rule), or some of the pairs that
+# UTF-8 text shows when it was read as Windows-1252.
 SUSPECT = re.compile(
-    "[\ufffd\u0080-\u0084\u0086-\u009f]|\u00c3[\u0080-\u00bf]|\u00e2\u20ac"
+    "[\ufffd\u0080-\u0084\u0086-\u009f]"
+    "|\u00c2[\u00a0-\u00bf]"
+    "|\u00c3[\u0080-\u00bf\u0152-\u0192\u02c6\u02dc\u2013-\u2122]"
+    "|\u00e2\u20ac"
 )
 
 
@@ -200,6 +203,8 @@ def read_bills(content):
         values = {row[name] for _, row in rows}
         if len(values) != 1:
             raise BillsError(f"{BILLS} has {len(values)} values of {name}, not 1")
+        if not next(iter(values)).strip():
+            raise BillsError(f"{BILLS} has a blank {name}")
     bills, identifiers = {}, set()
     counts = dict.fromkeys(BILL_COUNTS, 0)
     for line, row in rows:
@@ -213,8 +218,9 @@ def read_bills(content):
         if row["id"] in bills:
             counts["repeated_id"] += 1
             continue
-        counts["repeated_identifier"] += row["identifier"] in identifiers
-        identifiers.add(row["identifier"])
+        number = row["identifier"]
+        counts["repeated_identifier"] += bool(number.strip()) and number in identifiers
+        identifiers.add(number)
         bills[row["id"]] = {**row, "title": title or None}
     counts["bills"] = len(bills)
     return bills, counts, others

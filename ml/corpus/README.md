@@ -26,4 +26,4 @@
 
 `python corpus/state_bills.py check --folder DIR`
 
-For each file, the command prints its name, its state and its session, the names of the columns that it doesn't use, and these counts: missing titles, repeated ids, repeated bill numbers, titles with signs of a wrong encoding, and bills without a link. It prints no title, id or link. The bulk files stay local and are never committed.
+For each file, the command prints its name, its state and its session, the names of the columns that it doesn't use, and these counts, among others: missing titles, repeated ids, repeated bill numbers, titles with signs of a wrong encoding, and bills without a link. It prints no title, id or link. The bulk files stay local and are never committed.

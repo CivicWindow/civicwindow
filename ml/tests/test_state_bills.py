@@ -92,6 +92,15 @@ def test_repeated_bills_are_counted():
     assert bills["ocd-bill/made-up-1"]["title"] == "First"
 
 
+# Fails on: two bills without a number counted as one number under two ids.
+def test_blank_bill_numbers_are_not_repeats():
+    """Check two empty bill numbers and two of whitespace only."""
+    blanks = ["", "", " ", " "]
+    data = content(*(bill(n, identifier=blank) for n, blank in enumerate(blanks)))
+    counts = state_bills.read_bills(data)[1]
+    assert (counts["bills"], counts["repeated_identifier"]) == (4, 0)
+
+
 # Fails on: a sign of a wrong encoding that is missed, or a correct accent counted.
 @pytest.mark.parametrize(
     ("title", "expected"),
@@ -100,11 +109,13 @@ def test_repeated_bills_are_counted():
         ("caf\u00c3\u00a9", 1),
         ("it\u00e2\u20ac\u2122s", 1),
         ("it\u0092s", 1),
+        ("\u00c2\u00a7 5", 1),
+        ("\u00c3\u2030cole", 1),
         ("caf\u00e9 \u2013 it\u2019s \u00c3", 0),
     ],
 )
 def test_signs_of_a_wrong_encoding_are_counted(title, expected):
-    """Check four damaged titles and a correct one."""
+    """Check six damaged titles and a correct one."""
     counts = state_bills.read_bills(content(bill(1, title)))[1]
     assert counts["suspect_text"] == expected
 
@@ -146,6 +157,7 @@ def test_links_join_their_bills():
             content(bill(1), bill(2, session_identifier="2021")),
             "2 values of session_identifier",
         ),
+        (content(bill(1, jurisdiction=" ")), "a blank jurisdiction"),
         (content(bill(1), bill(2, "Madeupword", id=" ")), "line 3: no id"),
         (content(bill(1), header=HEADER[1:]), "lacks ['id']"),
         (content(bill(1)) + b"Madeupword,two\r\n", "line 3: a ragged row"),
@@ -172,7 +184,7 @@ def folder(tmp_path, monkeypatch):
                 is_links = name.endswith("_bill_sources.csv")
                 data = links if is_links else content(bill(1, "Madeupword road"))
                 archive.writestr(name, data)
-            # Bytes that are no text: a command that opens this member stops.
+            # Bytes that are no text: a command that reads this member as a table stops.
             archive.writestr("a_vote_people.csv", b"\xff\xfe\xff")
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         source = state_bills.Source("state.zip", digest, "Example State", "2023")
