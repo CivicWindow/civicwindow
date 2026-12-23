@@ -92,7 +92,7 @@ A column is compared only where its name is a `Bill` field name; no other pairin
 
 **Limits on the zip:** at most 14 members and 22475102 unpacked bytes, the listed count and the sum of the listed sizes (`MEMBER_SIZES` in the script). A zip outside them is refused.
 
-How values are compared: a string stays as it is; `null` or an absent field is empty; any other value is compact JSON; a CSV cell is used as it is. A result is `same`, `differs`, `missing_in_bulk` or `missing_in_api`. In the API, `classification`, `subject` and `jurisdiction` hold list or object values. A difference of format shows as `differs`, and nothing is normalized. In the runs, `classification` and `jurisdiction` differ for all ten samples and `subject` is the same. The values are not kept here, so whether a difference is one of format or of content is not established.
+How values are compared: a string stays as it is; `null` or an absent field is empty; any other value is compact JSON; a CSV cell is used as it is. A result is `same`, `differs`, `missing_in_bulk` or `missing_in_api`. In the API, `classification`, `subject` and `jurisdiction` hold list or object values. A difference of format shows as `differs`, and nothing is normalized. In the Wisconsin runs (ticket L325), `classification` and `jurisdiction` differ for all ten samples and `subject` is the same. The values are not kept here, but in review the cause of these two differences was read from their hashes. See "Further states".
 
 Each entry of a run's `sample_comparison.json` holds exactly five keys: `identifier`, `field`, `result`, `live_sha256` (the sha256 of the API value) and `bulk_sha256` (the sha256 of the bulk cell, `null` when the bill is missing from the bulk data).
 
@@ -134,9 +134,9 @@ They hold identifiers, field names, results, counts and hashes. No bill title or
 
 The script holds one row per state (`STATES` in `connectors/validate_openstates.py`). Each of these five rows holds its own bulk file's size, sha256 and member sizes. The member read ends `_bills.csv`, except for Texas, where it ends `_88_bills.csv` because two Texas member names end `_bills.csv`. The columns are those under "Field mapping". Selection, retrieval and sample are as under "Retrieval", with each state's own name and session. A run passes the session step only where the bulk rows hold one `session_identifier` value and it equals the API session's identifier or name, with or without the state's name in front. The script has changed since the L325 runs, so the script sha256 under "Results" is the earlier script's.
 
-Each run was followed by a search for the API key, made by a program outside this repository, and in each of the ten runs that search could not read 1078 files.
+Each run was followed by a search for the API key, made by a program outside this repository. It covered the run's printed output, the run's own folder of raw answers, and the files of the working copy that had changed since the run began. It found the key in nothing that it read. In each of the ten runs it could not read 1078 files, so those were not checked. The program keeps only their number, so it is not known which files they are or of what kind. In review, a second search of the 45 run files that are kept here found no key.
 
-The `differs` counts below are given by field. The values are not kept here, so no cause is established.
+The `differs` counts below are given by field. The values are not kept here, but in review the cause for two fields was read from their hashes. For `classification` both sides hold the same list: the API text has double quotes and the bulk cell single quotes. For `jurisdiction` the API text is the whole object, and the bulk cell holds only the state's name. This was checked for every sample of the Wisconsin, Washington, Georgia, North Carolina, Texas and Florida runs. Where `subject` differs, no cause is established.
 
 The sessions are read from `openstates_session_csv_listing.html`. A settled session is preferred, as for Wisconsin above. No page read says that any of these sessions is finished, and the listing gives no end date and no bill count.
 
