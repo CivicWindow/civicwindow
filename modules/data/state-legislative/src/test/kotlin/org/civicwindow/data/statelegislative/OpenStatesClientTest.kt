@@ -211,6 +211,10 @@ class OpenStatesClientTest {
             listOf("ocd-bill/synthetic-0001" to "SYN1", "ocd-bill/synthetic-0002" to "SYN2"),
             result.records.map { it.sourceId to it.itemIdentifier }
         )
+        assertEquals(
+            listOf("A synthetic bill one", "A synthetic bill two"),
+            result.records.map { it.title }
+        )
     }
 
     /** A file without the mapped names is refused, never read by position. */
@@ -227,6 +231,7 @@ class OpenStatesClientTest {
     fun theSettledEntryIsAccepted() = runTest {
         val transport = FakeTransport(BILLS)
         val entry = OpenStatesEntry.WISCONSIN_2023_2024
+        assertEquals("Wisconsin", entry.stateName)
         OpenStatesClient(entry, { PLACEHOLDER }, transport, { CLOCK_TIME }).collect(1)
         val url = transport.calls.single().url
         assertTrue(url.contains("jurisdiction=Wisconsin"))

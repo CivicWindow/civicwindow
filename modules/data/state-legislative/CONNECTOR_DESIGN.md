@@ -80,7 +80,7 @@ Each address is checked before sending. It must be `https`, with host `v3.openst
 
 - The bulk file is a CSV per session.
 - **Headers:** `id`, `identifier` and `title`, in the member whose name ends `_bills.csv` (`docs/data/OPENSTATES_SOURCE_NOTES.md`, lines 82, 84 and 85). `BULK_COLUMNS` (Python) and `BulkColumns.OPEN_STATES_CSV` (Kotlin) hold them and are the default. A file without one of them fails `bulk_unmapped`.
-- The tests pass a synthetic column map with synthetic header names.
+- Most tests pass a synthetic column map with synthetic header names; the default-column tests pass none.
 - The first *wanted* rows are taken in file order.
 - **Malformed rows [P]:** read as the model's `csv.DictReader` reads them, in both the model and the Kotlin. The ticket has no rule for them, so the model's reading is taken:
   - an empty line is skipped;

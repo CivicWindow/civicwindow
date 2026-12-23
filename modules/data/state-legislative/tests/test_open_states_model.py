@@ -194,10 +194,10 @@ def test_the_default_columns_read_the_real_headers():
     made = model.Connector(ENTRY, lambda: PLACEHOLDER, pages, lambda: CLOCK_TIME)
     result = made.collect(10, bulk)
     assert (result.failure_class, result.path) == (None, "bulk")
-    pairs = [(r["source_id"], r["item_identifier"]) for r in result.records]
-    assert pairs == [
-        ("ocd-bill/synthetic-0001", "SYN1"),
-        ("ocd-bill/synthetic-0002", "SYN2"),
+    rows = [(r["source_id"], r["item_identifier"], r["title"]) for r in result.records]
+    assert rows == [
+        ("ocd-bill/synthetic-0001", "SYN1", "A synthetic bill one"),
+        ("ocd-bill/synthetic-0002", "SYN2", "A synthetic bill two"),
     ]
 
 
