@@ -29,6 +29,15 @@ hard links exits 1, also with nothing written.
 Outputs:
   items.jsonl       the reader's items, with text; it stays under handoff/local/
   join_header.json  input and code sha256s, counts, refused ids; no text
+
+A second command draws the held-out split of the 300 labelled records:
+  split --corpus corpus.jsonl --out DIR
+It reads only corpus.jsonl and writes split_300.csv, split_header.json and
+second_review_sheet.csv into DIR. The sheet holds 30 titles, so DIR is under
+handoff/local/ as for join. The draw is in held_out_split.py, which this file
+loads only for this command. The exit codes are join's: 2 for a refused input
+or a draw that cannot reach 100 held-out records, 1 for a file system without
+hard links; nothing is written in either case.
 """
 
 from __future__ import annotations
@@ -245,6 +254,36 @@ def run(weak_path, corpus_path, out, class_by_queue=False):
     return header
 
 
+def _load_held_out_split():
+    """Load ml/labelling/held_out_split.py once, from its path, under one name."""
+    name = "ml.labelling.held_out_split"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parents[1] / "labelling" / "held_out_split.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def run_split(corpus_path, out):
+    """Draw the held-out split of the corpus; write its three files; return counts."""
+    split = _load_held_out_split()
+    out = check_out(out)
+    try:
+        data = Path(corpus_path).read_bytes()
+    except OSError as err:
+        raise JoinError(f"cannot read the corpus: {type(err).__name__}") from None
+    try:
+        files, counts = split.draw_split(data)
+        split.write_split(out, files)
+    except split.SplitError as err:
+        failure = NoHardLinkError if err.exit_code == 1 else JoinError
+        raise failure(str(err)) from None
+    return counts
+
+
 def make_parser():
     """Return the command-line parser."""
     parser = argparse.ArgumentParser(
@@ -260,6 +299,11 @@ def make_parser():
         action="store_true",
         help="set each item's class to its queue reason",
     )
+    split_parser = commands.add_parser(
+        "split", help="draw the held-out split of the 300 labelled records"
+    )
+    split_parser.add_argument("--corpus", required=True, help="corpus.jsonl")
+    split_parser.add_argument("--out", required=True, help="under handoff/local/")
     return parser
 
 
@@ -267,11 +311,15 @@ def main(argv=None):
     """Run the command; return its exit code."""
     args = make_parser().parse_args(argv)
     try:
-        header = run(args.weak, args.corpus, args.out, args.class_by_queue)
+        if args.command == "split":
+            counts = run_split(args.corpus, args.out)
+        else:
+            header = run(args.weak, args.corpus, args.out, args.class_by_queue)
+            counts = header["counts"]
     except JoinError as err:
         print(f"join_items: {err}", file=sys.stderr)
         return err.exit_code
-    print(json.dumps(header["counts"], indent=2, sort_keys=True))
+    print(json.dumps(counts, indent=2, sort_keys=True))
     return 0
 
 
