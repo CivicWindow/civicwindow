@@ -28,11 +28,11 @@ The judge sees only the interest description, the municipality and the record te
 
 Per the PM's ruling for L118 (`handoff\pm_rulings\PM_RULINGS_AI_L118_judges.md`), following the L117 route (G-T4). **Labels come from the primary judge and the owner's review only; no other judge is a label source.**
 
-1. **Primary:** an Opus-class model judges every pair.
+1. **Primary:** an AI model judges every pair.
 2. **Second judge, required on the baseline:** the model named in the PM ruling above, in the same batch with the same frozen prompt, labels an overlap sample, blind, and flags disagreements with the primary. **Blind, then compare:** the second judge never sees the primary's label; the ranking command compares the two blind labels pair by pair and lists every pair where they differ (`flags` in the report), and percent agreement and Cohen's kappa come from that same comparison, each with its count of pairs. Both files carry the same `prompt_sha256`; the checker refuses a second file on another prompt or with a pair outside the primary file. The ranking command refuses a run without the second judge's file and writes the agreement and each file's `judge_id` values into its report.
 3. **Owner review:** the owner reviews a randomized batch. Where the owner's label differs, the owner's label counts. The report gives the primary judge's error rate against the owner (errors in reviewed pairs) with its own 95% Wilson interval, apart from the judge-to-judge figures.
 
-The second judge never changes a label. This draft has no optimized-track path; Qwen3-8B appears only as that track's disagreement flagger, behind the licence gate (`PM_RULINGS_PM-BRIEF-001.md:17`), never on the baseline and never as a label source (`PM_RULINGS_OVERNIGHT_AI.md:13`). Record each judge's exact model name or hash in `judge_id`, and keep the prompt used with the data.
+The second judge never changes a label. This draft has no optimized-track path; on that track another model may only flag disagreements, behind the licence gate (`PM_RULINGS_PM-BRIEF-001.md:17`), never on the baseline and never as a label source (`PM_RULINGS_OVERNIGHT_AI.md:13`). Record a neutral mark for each judge in `judge_id`, and keep the prompt used with the data. The team's own records name the model behind each mark.
 
 **Proposal for T-022, not decided:** overlap and owner batch are each 20% of the pairs (at least 30), drawn with different seeds. These are run parameters, not constants: `rank.py --overlap-share` and `--review-share` (defaults 0.2, marked PROPOSED in the report) until the PM sets them. No agreement threshold is set, and nothing passes or fails on agreement or kappa. Disagreements are listed for the owner.
 
@@ -61,6 +61,21 @@ python -m ml.evaluation.relevance.rank --judgments primary.jsonl --second second
 ```
 
 Add `--allow-truncated` only after reading the length list described below.
+
+## The judging sheet
+
+`make` writes what a judge sees: `pair_id`, `interest_text`, `municipality` and `record_text`, one JSON object per line, in a seeded order. `join` puts the judge's answers back on the pairs and writes the judgment file.
+
+```
+python -m ml.evaluation.relevance.sheet make --pairs pairs.jsonl --seed 21 --out sheet.jsonl
+python -m ml.evaluation.relevance.sheet join --pairs pairs.jsonl --answers answers.jsonl --judge-id NAME --prompt prompt.txt --out primary.jsonl
+```
+
+- An answer holds `pair_id`, `label` and `near_match_reason` (null unless `near_match`), and nothing else.
+- For an overlap sample or the owner's batch, give both commands `--ids` with the same file, one `pair_id` per line, as `--sample-share` prints them.
+- `join` refuses a missing, unknown or repeated `pair_id`. It writes the sha256 of the prompt file to `prompt_sha256`.
+- Neither command overwrites a file.
+- The judge sees the `pair_id`, so it must not tell how a pair was found. Don't number the pairs in the order of the pairing plan.
 
 ## What the figures mean
 
