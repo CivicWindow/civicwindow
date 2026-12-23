@@ -44,6 +44,7 @@ def fixture(name):
 
 BILLS = fixture("open_states_synthetic_bills.json")
 BULK = fixture("open_states_synthetic_bulk.json")
+BULK_I3 = fixture("open_states_synthetic_bulk_i3.json")
 ENTRY = BILLS["entry"]
 
 
@@ -186,13 +187,41 @@ def test_429_without_bulk_bytes_gives_the_429_class_and_path_none():
     )
 
 
-def test_bulk_waits_for_the_real_headers():
-    """WAITS input 48: with the empty column map the bulk path is refused."""
-    assert model.BULK_COLUMNS == {}
+def test_the_default_columns_read_the_real_headers():
+    """The module's own column map reads a file with the real headers."""
+    bulk = model.BulkFile(BULK_I3["csv_text"].encode("utf-8"), BULK_I3["obtained_at"])
+    pages = Pages(BILLS["bills"], model.Reply(429))
+    made = model.Connector(ENTRY, lambda: PLACEHOLDER, pages, lambda: CLOCK_TIME)
+    result = made.collect(10, bulk)
+    assert (result.failure_class, result.path) == (None, "bulk")
+    pairs = [(r["source_id"], r["item_identifier"]) for r in result.records]
+    assert pairs == [
+        ("ocd-bill/synthetic-0001", "SYN1"),
+        ("ocd-bill/synthetic-0002", "SYN2"),
+    ]
+
+
+def test_the_default_columns_refuse_other_headers():
+    """A file without the mapped names is refused, never read by position."""
     pages = Pages(BILLS["bills"], model.Reply(429))
     made = model.Connector(ENTRY, lambda: PLACEHOLDER, pages, lambda: CLOCK_TIME)
     result = made.collect(10, bulk_file())
     assert (result.records, result.failure_class) == ([], "bulk_unmapped")
+
+
+def test_the_settled_entry_is_complete():
+    """The Wisconsin entry passes the model's own check."""
+    model.check_entry(model.WISCONSIN_2023_2024)
+
+
+def test_kotlin_holds_the_same_entry_and_columns():
+    """The settled entry and the bulk columns are the same text in the Kotlin."""
+    text = (KOTLIN_DIR / "OpenStatesPorts.kt").read_text(encoding="utf-8")
+    entry = model.WISCONSIN_2023_2024
+    names = '", "'.join([entry["state_name"], entry["jurisdiction"], entry["session"]])
+    assert f'OpenStatesEntry("{names}", {entry["page_size"]})' in text
+    columns = '", "'.join(model.BULK_COLUMNS[field] for field in model.BULK_FIELDS)
+    assert f'BulkColumns("{columns}")' in text
 
 
 def test_fewer_bills_than_wanted_is_a_success():

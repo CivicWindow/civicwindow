@@ -188,11 +188,49 @@ class OpenStatesClientTest {
     }
 
     @Test
-    fun bulkWaitsForTheRealHeaders() = runTest {
+    fun anEmptyColumnMapIsRefused() = runTest {
         val transport = FakeTransport(BILLS, HttpReply(429, ByteArray(0)))
         val result = client(transport, columns = BulkColumns.EMPTY).collect(10, bulkFile())
         assertEquals("bulk_unmapped", result.failureClass)
         assertTrue(result.records.isEmpty())
+    }
+
+    /** The client's own column map reads a file with the real headers. */
+    @Test
+    fun theDefaultColumnsReadTheRealHeaders() = runTest {
+        val text = "id,identifier,title\r\n" +
+            "ocd-bill/synthetic-0001,SYN1,A synthetic bill one\r\n" +
+            "ocd-bill/synthetic-0002,SYN2,A synthetic bill two\r\n"
+        val bulk = BulkFile(text.toByteArray(Charsets.UTF_8), OBTAINED_AT)
+        val transport = FakeTransport(BILLS, HttpReply(429, ByteArray(0)))
+        val made = OpenStatesClient(ENTRY, { PLACEHOLDER }, transport, { CLOCK_TIME })
+        val result = made.collect(10, bulk)
+        assertNull(result.failureClass)
+        assertEquals(CollectPath.BULK, result.path)
+        assertEquals(
+            listOf("ocd-bill/synthetic-0001" to "SYN1", "ocd-bill/synthetic-0002" to "SYN2"),
+            result.records.map { it.sourceId to it.itemIdentifier }
+        )
+    }
+
+    /** A file without the mapped names is refused, never read by position. */
+    @Test
+    fun theDefaultColumnsRefuseOtherHeaders() = runTest {
+        val transport = FakeTransport(BILLS, HttpReply(429, ByteArray(0)))
+        val made = OpenStatesClient(ENTRY, { PLACEHOLDER }, transport, { CLOCK_TIME })
+        val result = made.collect(10, bulkFile())
+        assertEquals(OpenStatesResult(emptyList(), "bulk_unmapped", CollectPath.BULK), result)
+    }
+
+    /** The settled entry is accepted, and its values reach the address. */
+    @Test
+    fun theSettledEntryIsAccepted() = runTest {
+        val transport = FakeTransport(BILLS)
+        val entry = OpenStatesEntry.WISCONSIN_2023_2024
+        OpenStatesClient(entry, { PLACEHOLDER }, transport, { CLOCK_TIME }).collect(1)
+        val url = transport.calls.single().url
+        assertTrue(url.contains("jurisdiction=Wisconsin"))
+        assertTrue(url.contains("session=2023"))
     }
 
     @Test
