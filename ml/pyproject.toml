@@ -25,6 +25,38 @@ dependencies = []
 connectors = [
     "pypdf==7.2.0",
 ]
+# Model conversion only. Installed on Linux with "--extra conversion"; each direct requirement carries
+# a Linux marker, so other systems are not expected to install any of them.
+conversion = [
+    "torch==2.14.1; sys_platform == 'linux'",
+    "transformers==5.24.1; sys_platform == 'linux'",
+    "safetensors==0.8.0; sys_platform == 'linux'",
+    "tokenizers==0.23.3; sys_platform == 'linux'",
+    "sentence-transformers==6.3.0; sys_platform == 'linux'",
+    "onnx==1.23.2; sys_platform == 'linux'",
+    "onnxscript==0.7.2; sys_platform == 'linux'",
+    "onnxruntime==1.32.0; sys_platform == 'linux'",
+    "litert-torch==0.10.0; sys_platform == 'linux'",
+    "ai-edge-litert[model-utils]==2.3.0; sys_platform == 'linux'",
+]
+
+[tool.uv]
+# Wheels only: uv must not build any package from source.
+no-build = true
+exclude-newer = "2026-11-24T00:00:00Z"
+# Both pinned versions were uploaded after the date above.
+exclude-newer-package = { transformers = "2026-11-25T00:00:00Z", pypdf = "2026-11-27T00:00:00Z" }
+
+# The PyTorch CPU index, used for torch on Linux only. "explicit" keeps every other package off it.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+]
 
 [dependency-groups]
 # Development tools only. uv installs the "dev" group by default.
