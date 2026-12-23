@@ -295,11 +295,20 @@ private fun decimalOf(policy: JsonObject, key: String): Double =
 private fun wholeOf(policy: JsonObject, key: String): Int =
     numberOf(policy, key).toIntOrNull() ?: throw Stop(BAD_ENTRY)
 
+/** True when [folder] lies in a repository, as written or behind a link. It may not exist yet. */
+private fun isInRepo(folder: File): Boolean {
+    val given = folder.absoluteFile
+    val present = generateSequence(given) { it.parentFile }.firstOrNull { it.exists() }
+    val real = present?.toPath()?.toRealPath()?.toFile()
+    return listOfNotNull(given.normalize(), real).any { start ->
+        generateSequence(start) { it.parentFile }.any { File(it, SETTINGS_NAME).isFile }
+    }
+}
+
 /** Makes the output folder and shows that it can be written to, before any request. */
 private fun prepare(outDir: File) {
     if (outDir.exists() && !outDir.isDirectory) throw Stop(WRITE_FAILED)
-    val folders = generateSequence(outDir.absoluteFile.normalize()) { it.parentFile }
-    if (folders.any { File(it, SETTINGS_NAME).isFile }) throw Stop(OUT_DIR_IN_REPO)
+    if (isInRepo(outDir)) throw Stop(OUT_DIR_IN_REPO)
     if (!outDir.list().isNullOrEmpty()) throw Stop(OUT_DIR_NOT_EMPTY)
     Files.createDirectories(outDir.toPath())
     val probe = File(outDir, "probe.tmp")
@@ -423,7 +432,10 @@ private fun isMet(result: LegistarResult, stored: List<LegistarRecord>?): Boolea
     return complete && (stored == null || stored.take(records.size) == records)
 }
 
-/** Writes the city's records and its row, and ends the run if the transport says so. */
+/**
+ * Writes the city's records and its row, and ends the run if the transport names a reason other
+ * than a short reply.
+ */
 private fun finishCity(
     entry: RegistryEntry,
     result: LegistarResult,
@@ -459,7 +471,8 @@ private fun finishCity(
     writeRecords(File(options.outDir, entry.client), result.records)
     val returned = ids.size
     setup.print("client=${entry.client} returned=$returned met=$met failure_class=$failure")
-    transport.stop?.let { throw Stop(it) }
+    // A short city is not met, but the cities after it are still asked.
+    transport.stop?.takeIf { it != SHORT_REPLY }?.let { throw Stop(it) }
 }
 
 /** One file for each record, with the four names of the civic record schema. */

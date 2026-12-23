@@ -13,11 +13,15 @@ internal const val RATE_LIMITED = "rate_limited"
 internal const val TIME_LIMIT = "time_limit"
 internal const val UNEXPECTED_REQUEST = "unexpected_request"
 internal const val WRITE_FAILED = "write_failed"
+internal const val SHORT_REPLY = "short_reply"
 
 private const val OK = 200
 private const val TOO_MANY_REQUESTS = 429
 
-/** A transport of this program, for one city. [stop] names why the run has to end. */
+/**
+ * A transport of this program, for one city. [stop] names why the run has to end, or it is
+ * [SHORT_REPLY], which ends this city only.
+ */
 internal abstract class CheckTransport : LegistarTransport {
     var stop: String? = null
         protected set
@@ -88,15 +92,19 @@ internal class CountingTransport(
     var replySize: Int? = null
         private set
 
+    /** True once a reply with status 200 is stored. */
+    private var answered = false
+
     override fun get(url: String, timeoutMillis: Long, readLimit: Int): TransportResult {
         if (isTimeOver()) return refuse(TIME_LIMIT)
-        if (!counter.take(client)) return refuse(REQUEST_LIMIT)
+        if (!counter.take(client)) return refuse(if (answered) SHORT_REPLY else REQUEST_LIMIT)
         val result = real.get(url, timeoutMillis, readLimit)
         if (result !is TransportResult.Reply) return result
         replies++
         if (result.status == TOO_MANY_REQUESTS) stop = RATE_LIMITED
         if (result.status != OK) return result
-        return if (keep(result.body)) result else refuse(WRITE_FAILED)
+        answered = keep(result.body)
+        return if (answered) result else refuse(WRITE_FAILED)
     }
 
     private fun keep(body: ByteArray): Boolean = try {
