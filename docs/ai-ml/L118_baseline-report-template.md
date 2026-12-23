@@ -47,3 +47,25 @@ Per interest: `<table, or the JSON report's path and sha256>`
 - Each interest ranks only its judged records.
 - The pool leans on the baseline's own top results.
 - `<records' sources and terms>`
+
+## How to build the files with the titles again
+
+The files with record titles are not in the repository. These commands build them from the public file and the corpus:
+
+```
+python -m ml.evaluation.relevance.public_pairs restore --public <public file> --corpus <corpus.jsonl> --judge judge_1 --out <primary>
+python -m ml.evaluation.relevance.public_pairs restore --public <public file> --corpus <corpus.jsonl> --judge judge_2 --out <second>
+```
+
+| File | sha256 |
+|---|---|
+| Public file, `<path>` | `<sha256>` |
+| `corpus.jsonl`, `<n>` records | `<sha256>` |
+| Restored file of `judge_1` | `<sha256>` |
+| Restored file of `judge_2` | `<sha256>` |
+| Frozen prompt, `<path>` | `<sha256>` |
+| Model weights | `<sha256>` |
+
+The ranking command and its seed: `<command>`
+
+Pairs left out because a judge refused them: `<n>` of `<n>`, `<reasons>`

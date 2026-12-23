@@ -51,6 +51,8 @@ Labels come only from judging, never from how a pair was found. If fewer than 30
 
 `make_pairs` follows this plan. The model's top results and the near-match candidates come from two lists, with one JSON object per line that holds `interest_id` and `source_id`, best first. The random records are drawn by the seed. A record is used once for each interest. The `pair_id` comes from a hash and the pairs stand in its order, so neither tells how a pair was found. The pairs file holds record titles and is never committed: `make_pairs` refuses an `--out` inside the repository.
 
+Two commands write these lists, and both files hold ids only. `top_list` embeds every title of the corpus and lists the best records of each interest. `near_list` uses a fixed rule, so no person and no model picks a near-match candidate: the word rules of `ml/labelling` give the record the interest's topic, and either the record comes from another government, or the interest names a year and the title names other years only. Whoever judges the pairs doesn't see either list.
+
 ## Files and commands
 
 One JSON object per line; one judge per file (primary, second, owner review). Fields: `pair_id`, `interest_id`, `interest_text`, `municipality`, `source_id`, `source_link`, `record_text`, `label`, `near_match_reason` (null unless `near_match`), `judge_id`, `prompt_sha256` (the sha256 of the frozen judging prompt, 64 lowercase hex digits, one value per file). Any other field, such as a score or another judge's label, is refused. A text field holding a lone surrogate (U+D800 to U+DFFF, written as a `\u` escape) is refused as `text_not_scalar`. An `interest_text` or `record_text` with a space at either end, two spaces together, or any whitespace other than single spaces is refused.
@@ -78,6 +80,26 @@ python -m ml.evaluation.relevance.sheet join --pairs DIR/pairs.jsonl --answers D
 - `join` refuses a missing, unknown or repeated `pair_id`. It writes the sha256 of the prompt file to `prompt_sha256`.
 - Neither command overwrites a file or writes one inside the repository.
 - The judge sees the `pair_id`, so it must not tell how a pair was found. Don't number the pairs in the order of the pairing plan.
+
+## The public file
+
+The judgment files hold record titles and stay local. `public_pairs make` writes the file that is committed: one line for each pair and judge, with `pair_id`, `interest_id`, `source_id`, `source_link`, `label`, `near_match_reason`, `judge_id` and `prompt_sha256`. It refuses fewer than 150 pairs, fewer than 30 near-matches, and any `judge_id` but `judge_1`, `judge_2` and `owner`.
+
+`public_pairs restore` builds a judgment file again from the public file and the corpus. The ranking runs on the restored files, so everyone who restores them from the same corpus ranks the same bytes.
+
+```
+python -m ml.evaluation.relevance.top_list check --seed 1
+python -m ml.evaluation.relevance.top_list write --corpus corpus.jsonl --seed 1 --out DIR/top.jsonl
+python -m ml.evaluation.relevance.near_list --corpus corpus.jsonl --seed 41 --out DIR/near.jsonl
+python -m ml.evaluation.relevance.judge_record write --pairs DIR/pairs.jsonl --answers DIR/answers_1.jsonl --judge-id judge_1 --model-id ID --prompt prompt.txt --date YYYY-MM-DD --out DIR/record_1.jsonl
+python -m ml.evaluation.relevance.judge_record keep --first DIR/record_1.jsonl --second DIR/record_2.jsonl --out-ids DIR/kept_ids.txt --out-first DIR/kept_1.jsonl --out-second DIR/kept_2.jsonl
+python -m ml.evaluation.relevance.public_pairs make --judgments DIR/primary.jsonl --second DIR/second.jsonl --out PUBLIC
+python -m ml.evaluation.relevance.public_pairs restore --public PUBLIC --corpus corpus.jsonl --judge judge_1 --out DIR/restored_primary.jsonl
+```
+
+A judge that refuses a pair answers with the label `refused`. `judge_record write` keeps that value next to the model, the prompt's sha256 and the date. `judge_record keep` then leaves the pair out for both judges, and `sheet join` takes its files with `--ids`. The report says how many pairs were left out and why.
+
+From the folder `ml`, each command also runs as `python evaluation/run_relevance.py`, the command's name and its arguments.
 
 ## What the figures mean
 
