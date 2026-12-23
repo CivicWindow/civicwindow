@@ -1,0 +1,10 @@
+{
+  "api_bills": 50,
+  "ids_sha256": "f294ff7e2b59eff5f006ef0690bbb64a367c58ce91a5ee4446633d0323cbbd09",
+  "sample_bills": 10,
+  "sample_missing_in_bulk": [],
+  "result_counts": {
+    "differs": 30,
+    "same": 20
+  }
+}
