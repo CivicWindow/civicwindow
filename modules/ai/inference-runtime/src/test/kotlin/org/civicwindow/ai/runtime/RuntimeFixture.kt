@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 internal const val SHA_ABC = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 internal const val SHA_HELLO = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
 
-/* The published SHA-256 of the empty input. */
+// The published SHA-256 of the empty input.
 internal const val SHA_EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 /*
