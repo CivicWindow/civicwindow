@@ -4,11 +4,11 @@
         [--review FILE --batch-size N --batch-seed S] --seed 1 --out report.json
 
 The baseline is the unadapted embedding model, loaded by ``ml/conversion``'s own
-``load_gemma`` from its local source folder. Nothing is downloaded. This module
-needs it merged: ``load_baseline`` imports ``ml.conversion.convert_models``, so the
-command cannot run, and the part of the tests that loads a model cannot be written
-against a real model, until that merge. The judgment checks and the metrics do not
-need it.
+``load_gemma`` from its local source folder. Nothing is downloaded. To run, the
+command needs ``ml.conversion.convert_models``, which ``load_baseline`` imports, the
+packages of the optional ``conversion`` extra, which install on Linux only, and the
+model files in ``ml/checkpoints/L110/source/embeddinggemma-2/``. The judgment checks
+and the metrics do not need these.
 
 The second judge is required in every run and labels every pair. Without that judge's
 file the command stops before it loads the model, and a file that leaves out a pair is

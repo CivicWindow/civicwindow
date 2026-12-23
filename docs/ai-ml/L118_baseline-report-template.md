@@ -1,6 +1,6 @@
 # L118: matcher baseline report
 
-**Status:** TEMPLATE. No figure here has been measured. Fill each `<…>` from the ranking command's output, or from the judges' reports and the hashes where the line names them.
+**Status:** TEMPLATE. No figure here has been measured. Fill each `<…>` with what its line names; the figures come from the ranking command's output.
 
 ## Inputs
 
