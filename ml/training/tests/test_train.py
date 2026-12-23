@@ -1259,6 +1259,7 @@ def test_t31_texts_of_numbers_only_or_signs_only() -> None:
     rows = [_split_row(i, text, "housing") for i, text in enumerate(texts)]
     assert data.text_groups(rows) == [[0, 1], [0, 1], [2, 4], [3], [2, 4]]
     assert data.near_key("June 1st") == data.near_key("June 2nd")
+    assert not data.near(data.near_key("June 1st"), data.near_key("May 1st"))
 
 
 def test_t31_two_texts_go_together_by_way_of_a_third() -> None:
@@ -1332,6 +1333,7 @@ def test_t32_split_only_prints_counts_and_writes_nothing(
     }
     assert not out.exists()
     assert "syn-" not in printed and "notice" not in printed
+    assert train.split_only(tiny_config)["eval"] == size
 
 
 def test_t32_the_counts_see_a_text_on_both_sides() -> None:
@@ -1348,3 +1350,141 @@ def test_t32_the_counts_see_a_text_on_both_sides() -> None:
         "eval_rows_exact_in_train": 1,
         "eval_rows_near_in_train": 2,
     }
+
+
+# T-33: --show-sample.
+
+SAMPLE_FIELDS = {
+    "text",
+    "label",
+    "confidence",
+    "probabilities",
+    "threshold",
+    "topics",
+    "model_sha256",
+}
+
+
+def _sample_argv(config: Path, out: Path) -> list[str]:
+    """Return the call that shows the sample record of the run in ``out``."""
+    return ["--config", str(config), "--out", str(out), "--show-sample"]
+
+
+def _tree(folder: Path) -> tuple[list[str], dict[str, str]]:
+    """Return every name under ``folder`` and the hash of each file."""
+    names = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*"))
+    return names, train.file_hashes(folder)
+
+
+def test_t33_a_finished_run_shows_the_sample_record(
+    tiny_config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Check one JSON line from the run's checkpoint, the same twice, and no write."""
+    out, other = tmp_path / "run", tmp_path / "other"
+    record = _tiny_run(tiny_config, out)
+    _tiny_run(tiny_config, other, train_seed=8)
+    before = _tree(out)
+    capsys.readouterr()
+    lines = []
+    for folder in (out, out, other):
+        assert train.main(_sample_argv(tiny_config, folder)) == 0
+        lines.append(capsys.readouterr().out)
+    assert lines[0] == lines[1]
+    assert lines[0].count("\n") == 1
+    shown = json.loads(lines[0])
+    assert set(shown) == SAMPLE_FIELDS
+    assert shown["text"] == synthetic.SAMPLE_TEXT
+    probabilities = shown["probabilities"]
+    assert set(probabilities) == set(LABELS) and len(probabilities) == 13
+    assert all(0.0 <= p <= 1.0 for p in probabilities.values())
+    assert probabilities[shown["label"]] == max(probabilities.values())
+    assert shown["confidence"] == probabilities[shown["label"]]
+    assert shown["threshold"] == 0.5
+    assert shown["topics"] == [t for t in LABELS if probabilities[t] >= 0.5]
+    assert shown["model_sha256"] == record["checkpoint_files"]["model.safetensors"]
+    assert json.loads(lines[2])["probabilities"] != probabilities
+    assert _tree(out) == before
+
+
+def test_t33_a_tie_goes_to_the_first_topic(
+    tiny_config: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check a tie names the first topic, and a label stands with no topic reached."""
+    checkpoint = tmp_path / "checkpoint"
+    checkpoint.mkdir()
+    (checkpoint / "model.safetensors").write_bytes(b"")
+    probs = [0.1] * len(LABELS)
+    probs[2] = probs[5] = 0.4
+
+    def no_weights(config: dict, folder: Path) -> tuple[torch.nn.Module, None]:
+        return torch.nn.Identity(), None
+
+    monkeypatch.setattr(train, "checkpoint_model", no_weights)
+    monkeypatch.setattr(train, "predict", lambda *args: [probs])
+    shown = train.show_sample(tiny_config, tmp_path)
+    assert (shown["label"], shown["confidence"]) == (LABELS[2], 0.4)
+    assert shown["topics"] == []
+
+
+@pytest.mark.parametrize("made", [False, True], ids=["no_folder", "no_checkpoint"])
+def test_t33_a_folder_without_a_checkpoint_is_refused(
+    tiny_config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], made: bool
+) -> None:
+    """Check exit 2 and one line, and nothing written, with no model to load."""
+    out = tmp_path / "run"
+    if made:
+        out.mkdir()
+    assert train.main(_sample_argv(tiny_config, out)) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("refused: no checkpoint model file: ")
+    assert captured.err.count("\n") == 1
+    assert out.exists() == made
+    assert not made or not list(out.iterdir())
+
+
+@pytest.mark.parametrize(
+    "names",
+    [(LABELS[1], LABELS[0], *LABELS[2:]), LABELS[:9]],
+    ids=["two_swapped", "the_nine_of_v0"],
+)
+def test_t33_a_checkpoint_with_other_labels_is_refused(
+    tiny_config: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    names: tuple[str, ...],
+) -> None:
+    """Check label ids that are not LABEL_IDS, in that order, are refused."""
+    out = tmp_path / "run"
+    _tiny_run(tiny_config, out)
+    path = out / "checkpoint" / "config.json"
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    saved["id2label"] = {str(i): name for i, name in enumerate(names)}
+    saved["label2id"] = {name: i for i, name in enumerate(names)}
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    capsys.readouterr()
+    assert train.main(_sample_argv(tiny_config, out)) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    refusal = "refused: the checkpoint's label ids are not those of LABEL_IDS"
+    assert captured.err.endswith(refusal + "\n")
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [["--data", "rows.jsonl"], ["--train-seed", "8"], ["--split-only"]],
+    ids=["data", "train_seed", "split_only"],
+)
+def test_t33_show_sample_goes_with_config_and_out_only(
+    tiny_config: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    extra: list[str],
+) -> None:
+    """Check another argument is refused before any file of the run is looked at."""
+    out = tmp_path / "run"
+    assert train.main([*_sample_argv(tiny_config, out), *extra]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "refused: --show-sample takes only --config and --out\n"
+    assert not out.exists()

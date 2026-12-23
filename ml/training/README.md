@@ -56,6 +56,14 @@ uv run --locked --offline python train.py --config config_ft1.toml --out <new di
   - `checkpoint/`.
 - **Never commit anything from `--out`.**
 
+**One sample record** from a finished run:
+
+```
+uv run --locked --offline python train.py --config <its settings file> --out <its directory> --show-sample
+```
+
+It loads the checkpoint offline, trains and writes nothing, and prints one JSON line: a made-up record, its `label` (the topic with the highest probability), its `confidence` (that probability), each topic's probability, the threshold, the topics that reach it (there may be none) and the sha256 of the model file. The output shows that the checkpoint works, not how good the model is.
+
 ### Fine-tune on the reviewed labels
 
 Three settings files are for the rows that `ml/labelling/build_rows.py` makes from the reviewed labels. They differ only in the epochs and the learning rate:

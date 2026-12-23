@@ -1,5 +1,5 @@
 # Enforcement: ml/training/tests/test_train.py tests this file (T-1, T-5 to T-8b,
-# T-10 to T-32); Ruff checks it in the python-checks job of CI.
+# T-10 to T-33); Ruff checks it in the python-checks job of CI.
 # T-9, the real fine-tune, is a separate run, not a test. A CUDA device mismatch is
 # shown only by the GPU smoke run, not by a CPU test.
 """Scored first fine-tune on the synthetic set.
@@ -8,11 +8,14 @@
     python train.py --config config_ft1.toml --out <dir> --data <rows.jsonl>
     python train.py --config config_ft1.toml --out <dir> --train-seed <n>
     python train.py --config config_ft1.toml --out <dir> --data <rows> --split-only
+    python train.py --config config_ft1.toml --out <finished run> --show-sample
 
 A plain torch loop: no Trainer and no accelerate, so the locked training environment
 is unchanged. The model loads from the local copy in ``[model].source`` with
 ``local_files_only=True``; nothing is downloaded. Every write goes under ``--out``,
 which must not exist yet and must lie outside the clone.
+``--show-sample`` trains and writes nothing: its ``--out`` is the folder of a
+finished run, whose ``checkpoint/`` it loads.
 
 ``[train].device`` is ``"auto"``, ``"cpu"`` or ``"cuda"``. It is resolved once, at
 the start of the run, and the resolved device is passed down to every tensor site.
@@ -213,6 +216,21 @@ def model_source(config: dict[str, Any]) -> Path:
     return (ML_DIR / config["model"]["source"]).resolve()
 
 
+def _padded(tokenizer: Any) -> Tokenize:
+    """Return the tokenize function of a run: padded and cut to ``max_length``."""
+
+    def tokenize(texts: list[str], max_length: int) -> dict[str, torch.Tensor]:
+        return tokenizer(
+            texts,
+            padding="max_length",
+            truncation=True,
+            max_length=max_length,
+            return_tensors="pt",
+        )
+
+    return tokenize
+
+
 def local_model(
     config: dict[str, Any],
 ) -> tuple[torch.nn.Module, Tokenize, Any, dict[str, Any]]:
@@ -231,21 +249,12 @@ def local_model(
         label2id={label: i for i, label in enumerate(LABEL_IDS)},
     )
 
-    def tokenize(texts: list[str], max_length: int) -> dict[str, torch.Tensor]:
-        return tokenizer(
-            texts,
-            padding="max_length",
-            truncation=True,
-            max_length=max_length,
-            return_tensors="pt",
-        )
-
     identity = {
         "id": config["model"]["id"],
         "source_files": file_hashes(source),
         "weights_loaded": True,
     }
-    return model, tokenize, tokenizer, identity
+    return model, _padded(tokenizer), tokenizer, identity
 
 
 def _targets(rows: Sequence[dict[str, Any]], device: torch.device) -> torch.Tensor:
@@ -497,6 +506,63 @@ def split_only(config_path: Path, data_path: Path | None = None) -> dict[str, in
     return data.split_counts(*data.split(rows, table["seed"], table["eval_size"]))
 
 
+def checkpoint_model(
+    config: dict[str, Any], checkpoint: Path
+) -> tuple[torch.nn.Module, Tokenize]:
+    """Load model and tokenizer from a run's ``checkpoint/``; no download.
+
+    The label names are the checkpoint's own: they are checked before any weight is
+    read, and none is handed in.
+    """
+    saved = transformers.AutoConfig.from_pretrained(checkpoint, local_files_only=True)
+    names = {int(key): value for key, value in saved.id2label.items()}
+    if names != dict(enumerate(LABEL_IDS)):
+        raise ValueError("the checkpoint's label ids are not those of LABEL_IDS")
+    tokenizer = transformers.AutoTokenizer.from_pretrained(
+        checkpoint, local_files_only=True
+    )
+    model_class = getattr(transformers, config["model"]["class"])
+    model = model_class.from_pretrained(checkpoint, local_files_only=True)
+    return model, _padded(tokenizer)
+
+
+def show_sample(config_path: Path, out: Path) -> dict[str, Any]:
+    """Return what the checkpoint of a finished run says on one made-up record.
+
+    ``out`` is that run's ``--out``. Nothing is trained and nothing is written.
+    ``label`` is the topic with the highest probability, on a tie the first one in
+    LABEL_IDS, and ``confidence`` is that probability. ``topics`` are those at or
+    above the threshold, and there may be none. The result shows that the checkpoint
+    works, not how good the model is.
+    """
+    config, _ = load_config(config_path)
+    train_cfg = config["train"]
+    checkpoint = out / "checkpoint"
+    model_file = checkpoint / "model.safetensors"
+    if not model_file.is_file():
+        raise FileNotFoundError(f"no checkpoint model file: {model_file}")
+    device = resolve_device(train_cfg["device"])
+    fp16 = train_cfg["fp16"] and device.type == "cuda"
+    fix_seeds(train_cfg["seed"], train_cfg["threads"])
+    model, tokenize = checkpoint_model(config, checkpoint)
+    model.to(device)
+    rows = [{"text": synthetic.SAMPLE_TEXT}]
+    probs = predict(model, tokenize, rows, 1, train_cfg["max_length"], device, fp16)[0]
+    threshold = config["score"]["threshold"]
+    by_topic = dict(zip(LABEL_IDS, probs, strict=True))
+    top = max(LABEL_IDS, key=by_topic.__getitem__)
+    model_sha = file_hashes(checkpoint, [model_file.name])[model_file.name]
+    return {
+        "text": synthetic.SAMPLE_TEXT,
+        "label": top,
+        "confidence": by_topic[top],
+        "probabilities": by_topic,
+        "threshold": threshold,
+        "topics": [label for label in LABEL_IDS if by_topic[label] >= threshold],
+        "model_sha256": model_sha,
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse the arguments, run the fine-tune and return the exit code."""
     parser = argparse.ArgumentParser(description="Scored first fine-tune")
@@ -505,8 +571,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--data", type=Path, default=None)
     parser.add_argument("--train-seed", type=int, default=None)
     parser.add_argument("--split-only", action="store_true")
+    parser.add_argument("--show-sample", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.show_sample:
+            if args.split_only or args.data is not None or args.train_seed is not None:
+                raise ValueError("--show-sample takes only --config and --out")
+            print(json.dumps(show_sample(args.config, args.out), sort_keys=True))
+            return 0
         if args.split_only:
             print(json.dumps(split_only(args.config, args.data), sort_keys=True))
             return 0
