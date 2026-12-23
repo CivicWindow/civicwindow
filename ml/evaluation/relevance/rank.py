@@ -10,8 +10,9 @@ command cannot run, and the part of the tests that loads a model cannot be writt
 against a real model, until that merge. The judgment checks and the metrics do not
 need it.
 
-The second judge is required in every run: without that judge's file the command stops
-before it loads the model, and it writes no report. The second judge only flags
+The second judge is required in every run and labels every pair. Without that judge's
+file the command stops before it loads the model, and a file that leaves out a pair is
+refused; no report is written in either case. The second judge only flags
 disagreements and is never a label source; its agreement with the primary judge is
 always in the report. The judge is a value in each file's ``judge_id``, not a name in
 this code. The embedding model's default prompt is put on both the interest and the
@@ -19,7 +20,7 @@ record, so the command measures each text with that prompt on it and refuses a r
 where any text is longer than the model's limit, unless ``--allow-truncated`` is given;
 the over-length texts are then listed in the report.
 
-The shares and the pairing plan are run parameters, PROPOSED until their final values
+The review share and the pairing plan are run parameters, PROPOSED until their values
 are set. They are command options, printed and written into the report, and no
 pass or fail rides on them.
 """
@@ -40,7 +41,6 @@ Embed = Callable[[str], Sequence[float]]
 Fit = tuple[Callable[[str], int], int, int]
 # The proposed values: option name, type and default. The final values are not set.
 PROPOSED = (
-    ("overlap_share", float, 0.2),
     ("review_share", float, 0.2),
     ("interests", int, 15),
     ("pairs_per_interest", int, 12),
@@ -162,6 +162,8 @@ def summary_lines(report: dict) -> list[str]:
             f"owner review: {owner['errors']} errors in {owner['reviewed']}, "
             f"95% Wilson {low:.4f} to {high:.4f}"
         )
+    else:
+        lines.append("owner review: none")
     plan = report.get("run_parameters", {})
     if plan:
         values = " ".join(f"{k}={v}" for k, v in plan.items() if k != "status")

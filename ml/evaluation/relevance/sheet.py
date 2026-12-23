@@ -9,9 +9,9 @@ record text, in a seeded order. The sheet holds no link, label or score.
         --judge-id NAME --prompt PROMPT --out JUDGMENTS [--ids FILE]
 
 PAIRS is a file as pair_loop.write_pairs() writes it. An answer line holds pair_id,
-label and near_match_reason. --ids names a file with one pair_id a line, for an
-overlap sample or a review batch; both steps get the same one. The sheet shows the
-pair_id, so a pair_id must not tell how its pair was found.
+label and near_match_reason. --ids names a file with one pair_id a line, for a review
+batch; both steps get the same one. The sheet shows the pair_id, so a pair_id must
+not tell how its pair was found.
 """
 
 import argparse

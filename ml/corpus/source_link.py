@@ -2,9 +2,10 @@
 
 No field in the held matters records holds a link, so the link is derived
 from the record's client and ids. The URL pattern is one constant,
-SOURCE_LINK_PATTERN. It is not set yet: until it is set,
-source_link() raises PatternPendingError and no link is written. judgments.py
-refuses a source_link that is not an http(s) link, so there is no
+SOURCE_LINK_PATTERN: the record's address in the Legistar web API, which is what
+schemas/civic_record means by source_link. It is not a public web page. If the
+constant is None, source_link() raises PatternPendingError and no link is written.
+judgments.py refuses a source_link that is not an http(s) link, so there is no
 non-link placeholder.
 
 Each input is checked against a strict form before it goes into the pattern:
@@ -22,11 +23,11 @@ import re
 import string
 from urllib.parse import quote
 
-# Not set yet: the URL pattern for source_link. Set it to the client's public
-# Legistar detail-page pattern, using only the fields {client}, {matter_id}
-# and {matter_guid}. Until then it is None, and no link is built. Setting the
-# pattern changes only this line.
-SOURCE_LINK_PATTERN = None
+# The record's address in the Legistar web API, in the form that
+# connectors/validate_legistar.py requests. That form was checked for the clients
+# madison and seattle only. A pattern may use the fields {client}, {matter_id} and
+# {matter_guid}, and no other.
+SOURCE_LINK_PATTERN = "https://webapi.legistar.com/v1/{client}/matters/{matter_id}"
 
 FIELDS = frozenset({"client", "matter_id", "matter_guid"})
 
@@ -57,7 +58,7 @@ class SourceLinkError(ValueError):
 
 
 class PatternPendingError(SourceLinkError):
-    """SOURCE_LINK_PATTERN is not set yet; no link is built."""
+    """SOURCE_LINK_PATTERN is None; no link is built."""
 
 
 def check_pattern(pattern):
@@ -92,9 +93,9 @@ def check_pattern(pattern):
 def source_link(client, matter_id, matter_guid, pattern=None):
     """Return the record's source_link; ``pattern`` defaults to SOURCE_LINK_PATTERN.
 
-    The inputs are checked first, so a bad record is refused even while the
-    pattern is pending. Raise SourceLinkError for a refused input or pattern,
-    and PatternPendingError while the pattern is unconfirmed.
+    The inputs are checked first, so a bad record is refused even when no pattern
+    is set. Raise SourceLinkError for a refused input or pattern, and
+    PatternPendingError when the pattern is None.
     """
     if not isinstance(client, str) or client not in KNOWN_CLIENTS:
         raise SourceLinkError("unknown client")

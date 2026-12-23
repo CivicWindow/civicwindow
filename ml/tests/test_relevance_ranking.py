@@ -115,7 +115,7 @@ def test_the_owner_review_replaces_a_label_and_the_second_judge_does_not():
     """Check that the owner's label is used and the second judge's is not."""
     primary = [pair(n, label="relevant") for n in range(5)]
     review = [dict(primary[0], label="irrelevant", judge_id="owner")]
-    second = [dict(primary[1], label="irrelevant", judge_id="b")]
+    second = relabel(primary, ["irrelevant"] * 5, "b")
     report = rank.run(primary, review, second, embed, seed=1)
     assert report["mean"]["strict"]["p@5"] == pytest.approx(4 / 5)
     assert report["reviewed_pairs"] == 1
@@ -266,7 +266,7 @@ def test_a_run_without_the_second_judge_is_refused():
 def test_the_report_names_each_judge():
     """Check that the report records each file's judge_id."""
     primary = [pair(n) for n in range(5)]
-    second = [dict(primary[0], judge_id="synthetic-judge-s")]
+    second = relabel(primary, ["relevant"] * 5, "synthetic-judge-s")
     report = rank.run(primary, [], second, embed, seed=1)
     assert report["judges"] == {"primary": ["a"], "second": ["synthetic-judge-s"]}
 
@@ -310,7 +310,7 @@ def test_a_prompt_that_fills_the_limit_is_an_error():
 def test_the_run_puts_the_length_check_in_the_report():
     """Check that the run writes the length check into the report."""
     primary = [pair(n) for n in range(5)]
-    second = [dict(primary[0], judge_id="synthetic-judge-s")]
+    second = relabel(primary, ["relevant"] * 5, "synthetic-judge-s")
     fit = (words_plus_prompt, 3, 4)  # "query" is 4 tokens: fits; "text N" is 5: over
     report = rank.run(primary, [], second, embed, seed=1, fit=fit)
     over = report["length_check"]["over_length"]
@@ -321,7 +321,7 @@ def test_the_run_puts_the_length_check_in_the_report():
 def test_a_run_without_a_limit_has_no_length_check():
     """Check that a run with no limit has no length check."""
     primary = [pair(n) for n in range(5)]
-    second = [dict(primary[0], judge_id="synthetic-judge-s")]
+    second = relabel(primary, ["relevant"] * 5, "synthetic-judge-s")
     report = rank.run(primary, [], second, embed, seed=1)
     assert report["length_check"] is None
 
@@ -339,8 +339,8 @@ def command(tmp_path, monkeypatch, fit, second_pairs="default"):
     primary = [pair(n) for n in range(5)]
     write_lines(tmp_path / "primary.jsonl", primary)
     if second_pairs == "default":
-        second = dict(primary[0], judge_id="synthetic-judge-s")
-        write_lines(tmp_path / "second.jsonl", [second])
+        second = relabel(primary, ["relevant"] * 5, "synthetic-judge-s")
+        write_lines(tmp_path / "second.jsonl", second)
     else:
         (tmp_path / "second.jsonl").write_text(second_pairs, encoding="utf-8")
     loads = []
@@ -407,12 +407,11 @@ def test_main_reads_and_prints_the_proposed_run_parameters(
 ):
     """Check the PROPOSED parameters are read, written and printed, headline first."""
     argv, out, _ = command(tmp_path, monkeypatch, None)
-    assert rank.main([*argv, "--overlap-share", "0.3"]) == 0
+    assert rank.main([*argv, "--review-share", "0.3"]) == 0
     plan = json.loads(out.read_text(encoding="utf-8"))["run_parameters"]
     assert plan == {
         "status": "PROPOSED",
-        "overlap_share": 0.3,
-        "review_share": 0.2,
+        "review_share": 0.3,
         "interests": 15,
         "pairs_per_interest": 12,
         "min_pairs": 150,
@@ -421,8 +420,19 @@ def test_main_reads_and_prints_the_proposed_run_parameters(
     printed = capsys.readouterr().out.splitlines()
     assert printed[0].startswith("headline: strict p@3=")
     assert any(line.startswith("run parameters (PROPOSED): ") for line in printed)
-    assert "agreement: 1.0000 (n=1)" in printed
-    assert "kappa: undefined (n=1)" in printed
+    assert "agreement: 1.0000 (n=5)" in printed
+    assert "kappa: undefined (n=5)" in printed
+    assert "owner review: none" in printed
+
+
+# Fails on: a report written although the second judge left out a pair.
+def test_main_refuses_a_partial_second_file(tmp_path, monkeypatch, capsys):
+    """Check that main exits 1 with no report when the second file is partial."""
+    line = json.dumps(dict(pair(0), judge_id="synthetic-judge-s")) + "\n"
+    argv, out, _ = command(tmp_path, monkeypatch, None, second_pairs=line)
+    assert rank.main(argv) == 1
+    assert not out.exists()
+    assert "4 of 5 pairs are not in the second file" in capsys.readouterr().err
 
 
 # Fails on: the model loaded before an empty second file is found.

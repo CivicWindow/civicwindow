@@ -163,17 +163,24 @@ def overlap_errors(primary: list[dict], other: list[dict]) -> list[str]:
 
 
 def second_errors(primary: list[dict], second: list[dict]) -> list[str]:
-    """Return the overlap errors, and refuse a second file with another prompt.
+    """Return the overlap errors, and refuse another prompt or a pair left out.
 
-    The second judge labels the same batch with the same frozen prompt.
-    A row that carries a primary label field is already refused by ``parse`` as an
-    unknown field.
+    The second judge labels every pair of the primary file with the same frozen
+    prompt. A row that carries a primary label field is already refused by ``parse``
+    as an unknown field.
     """
     errors = overlap_errors(primary, second)
     prompts = {pair["prompt_sha256"] for pair in primary}
     for pair in second:
         if pair["prompt_sha256"] not in prompts:
             errors.append(f"{pair['pair_id']}: another prompt than the primary")
+    given = {pair["pair_id"] for pair in second}
+    left_out = [pair["pair_id"] for pair in primary if pair["pair_id"] not in given]
+    if left_out:
+        errors.append(
+            f"{len(left_out)} of {len(primary)} pairs are not in the second file, "
+            f"the first is {left_out[0]}"
+        )
     return errors
 
 
