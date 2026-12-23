@@ -269,6 +269,28 @@ def test_lead_labels_takes_blank_cells_beside_the_answer(folder):
     assert len(path.read_bytes().splitlines()) == 100
 
 
+def add_line(folder, name, *lines):
+    """Put whole lines under the first row of a filled sheet."""
+    path = folder / f"{name}.csv"
+    header, first, rest = path.read_bytes().decode().split("\n", 2)
+    path.write_bytes("\n".join([header, first, *lines, rest]).encode())
+
+
+def test_lead_labels_refuses_text_on_a_line_without_a_record(folder, capsys):
+    """Check that an answer typed alone on a new line is not lost without a word."""
+    add_line(folder, "second", B)
+    message = assert_refused(capsys, *run_labels(folder))
+    assert "the second sheet line 3: text on a line without a record" in message
+
+
+def test_lead_labels_skips_an_empty_line_and_a_line_of_commas(folder):
+    """Check that a line without any text is still no fault."""
+    add_line(folder, "second", "", ",,,,")
+    code, path = run_labels(folder)
+    assert code == 0
+    assert len(path.read_bytes().splitlines()) == 100
+
+
 @pytest.mark.parametrize("time", ["2026-12-25", "2026-13-01T00:00:00Z", "today"])
 def test_lead_labels_refuses_a_bad_time(folder, capsys, time):
     """Check that the time of a review must be a full UTC time."""
