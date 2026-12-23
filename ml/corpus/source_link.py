@@ -24,9 +24,9 @@ import string
 from urllib.parse import quote
 
 # The record's address in the Legistar web API, in the form that
-# connectors/validate_legistar.py requests. That form was checked for the clients
-# madison and seattle only. A pattern may use the fields {client}, {matter_id} and
-# {matter_guid}, and no other.
+# connectors/validate_legistar.py requests. One such link was checked for each of the
+# clients madison, seattle, charlottenc and austintexas, and for no other. A pattern
+# may use the fields {client}, {matter_id} and {matter_guid}, and no other.
 SOURCE_LINK_PATTERN = "https://webapi.legistar.com/v1/{client}/matters/{matter_id}"
 
 FIELDS = frozenset({"client", "matter_id", "matter_guid"})
