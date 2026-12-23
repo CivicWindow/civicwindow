@@ -15,13 +15,13 @@ The [Software Design Document](../design/SOFTWARE_DESIGN_DOCUMENT.md), line 159,
 The release objective is four to six municipalities plus one state legislative source, as the pitch's objective states, conditional on connector validation. The supported set is not yet fixed: it is to be fixed during feasibility planning, from the research pool, and it should cover at least two publishing patterns, such as Legistar plus a PDF, RSS or HTML source. The state source is the Open States API or its bulk data.
 ```
 
-The same line names the research pool (Madison, Seattle, Austin, Raleigh, Atlanta, Charlotte, Miami, Houston, New York City and Washington, DC) and says "These are integration candidates, not confirmed supported jurisdictions." The owner's set of 2026-12-13 (rule 6) counts all 11 Legistar candidate feeds; [Legistar source terms](../data/LEGISTAR_SOURCE_TERMS.md), line 27, records the candidates. So the set also counts clients outside this pool: Orange County, FL (Comptroller) (`occompt`), Seminole County, Harris County, Houston ISD, and two county clients where the pool names a city, Wake County (`wake`, for Raleigh) and Miami-Dade County (`miamidade`, for Miami). The Software Design Document also says what counts:
+The same line names the research pool (Madison, Seattle, Austin, Raleigh, Atlanta, Charlotte, Miami, Houston, New York City and Washington, DC) and says "These are integration candidates, not confirmed supported jurisdictions." The owner's set of 2026-12-13 (rule 6) counts all 11 Legistar candidate feeds; [Legistar source terms](../data/LEGISTAR_SOURCE_TERMS.md), line 27, records the candidates. So the set also counts clients outside this pool: Florida's Orange County Comptroller (`occompt`), Seminole County, Harris County, Houston ISD, and two county clients where the pool names a city, Wake County (`wake`, for Raleigh) and Miami-Dade County (`miamidade`, for Miami). The Software Design Document also says what counts:
 
 ```text
 A source counts as supported only after validation of its access terms, authentication requirements, rate limits, supported formats and repeatable retrieval.
 ```
 
-This record uses two words. An entry is **counted** when it is in the owner's set, which is the product scope; being counted says nothing about whether its source works or may be used. An entry is **supported** only after its validation passes, which this record measures by rule 1. The entries the Decision outcome table marks Validated are the supported ones today. Only supported Legistar entries go on the connector's approved-municipality list.
+This record uses two words. An entry is **counted** when it is in the owner's set, which is the product scope; being counted says nothing about whether its source works or may be used. An entry is **supported** only after its validation passes, which this record measures by rule 1. The entries the Decision outcome table marks Validated are the supported ones today. The count covers the 11 Legistar feeds and Houston's PDF agenda archive (rule 6). The state sources stand beside it, and of these only Wisconsin is validated. Only supported Legistar entries go on the connector's approved-municipality list.
 
 This record proposes the set and fixes the rule each entry must meet. Five entries have a rule 1 result: Madison and Seattle (validated by L323), Charlotte and Austin (L361), and Houston's PDF agenda archive (readability verdict recorded by L324). The other seven Legistar feeds do not meet rule 1 yet. A proposed set is not an approved decision ([decision records](README.md)).
 
@@ -52,7 +52,7 @@ Some counted clients are not cities. `wake` is labelled "Raleigh (Wake County)" 
 
 ## Decision outcome
 
-**Option B, proposed, with the owner's set:** the 11 Legistar feeds, Houston's PDF agenda archive, and state sources for Wisconsin (validated) and the five states the owner added on 2026-12-13.
+**Option B, proposed:** the owner's set (the 11 Legistar feeds and Houston's PDF agenda archive), plus state sources for Wisconsin (validated) and the five states the owner added on 2026-12-13.
 
 | Entry | Pattern | Validation state | Terms status |
 |---|---|---|---|
@@ -93,7 +93,7 @@ The sources read do not say why a probe answered 500 or 403 (line 25 of the Legi
 
 ## Consequences
 
-- Good: the owner fixes the count, so a result changes only what an entry's row reports, never what counts.
+- Good: the owner fixes the count, so a result never changes what counts. It changes what an entry's row reports and whether the entry is supported.
 - Good: two publishing patterns are covered, as the Software Design Document asks.
 - Bad: seven of the 12 counted entries do not meet rule 1 yet (no second retrieval of 50 matters with the same IDs, and no terms row), so they are not supported and the approved list does not take them. Two of them, `atlantaga` and `miamidade`, have old newest records and events below 50, for an unknown cause. The count is the owner's to change.
 - Bad: no terms of use were found for the Legistar Web API, so reuse and redistribution rest on no stated permission. Raw records stay outside the repository. Counting a feed gives no permission to reuse its text, and the seven feeds that do not meet rule 1 have no terms row.
@@ -107,7 +107,7 @@ The sources read do not say why a probe answered 500 or 403 (line 25 of the Legi
 
 ## Enforcement
 
-A source joins the supported set only through this record, and only when it meets rule 1. The approved-municipality list used by the Legistar connector takes only the supported Legistar entries of the Decision outcome table, not every counted entry (today Madison, Seattle, Charlotte and Austin), and review checks that the two agree. Until this record is Accepted, no list is final.
+A source joins the supported set only through this record, and only when it meets rule 1. The approved-municipality list used by the Legistar connector takes only the supported Legistar entries of the Decision outcome table (today Madison, Seattle, Charlotte and Austin), not every counted entry, and review checks that the two agree. Until this record is Accepted, no list is final.
 
 ## More information
 
