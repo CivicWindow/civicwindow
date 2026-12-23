@@ -1,6 +1,6 @@
 # Examples and source categories for civic topic taxonomy v0
 
-Three example records for each of the nine topics of [civic topic taxonomy v0](civic-topics-v0.md). The topic ids and their definitions are in that file. This page only shows what kind of record each topic covers.
+Three example records for each of the nine topics of [civic topic taxonomy v0](civic-topics-v0.md). The topic ids and their definitions are in that file. This page shows what kind of record each topic covers and which source categories the label rules tie to it.
 
 | field | value |
 |---|---|
