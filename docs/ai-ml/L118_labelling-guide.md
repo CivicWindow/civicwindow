@@ -26,21 +26,21 @@ Of a pair, the judge sees the pair id, the interest description, the municipalit
 
 ## Who judges
 
-Per the PM's ruling for L118 (`handoff\pm_rulings\PM_RULINGS_AI_L118_judges.md`), following the L117 route (G-T4). **Labels come from the primary judge and the owner's review only; no other judge is a label source.**
+The primary judge is an AI model, and the baseline report names it. The owner reviews a random batch of its labels. **Labels come from the primary judge and the owner's review only; no other judge is a label source.**
 
 1. **Primary:** an AI model judges every pair.
 2. **Second judge, required on the baseline:** a second AI model labels every pair, blind, with the same frozen prompt. A judge that has seen the ranking's output doesn't judge. **Blind, then compare:** the second judge never sees the primary's label; the ranking command compares the two blind labels pair by pair and lists every pair where they differ (`flags` in the report), and percent agreement and Cohen's kappa come from that same comparison, each with its count of pairs. Both files carry the same `prompt_sha256`; the checker refuses a second file on another prompt, with a pair outside the primary file, or with a pair of that file left out. The ranking command refuses a run without the second judge's file and writes the agreement and each file's `judge_id` values into its report.
-3. **Owner review:** the owner reviews a randomized batch and every pair that the two judges labelled differently, in one blind sheet that doesn't say which is which. Where the owner's label differs, the owner's label counts. The report gives the primary judge's error rate against the owner with its own 95% Wilson interval, apart from the judge-to-judge figures. It counts the randomized batch only, because the disagreements aren't a random draw. How the owner settled the disagreements stands beside it (`owner_disagreements`).
+3. **Owner review:** the owner reviews a randomized batch and every pair that the two judges labelled differently, in one blind sheet that doesn't say which is which. Where the owner's label differs, the owner's label counts. The report gives the primary judge's error rate against the owner with its own 95% Wilson interval, apart from the judge-to-judge figures. It counts the randomized batch only, because the disagreements aren't a random draw. It also gives, for each of the primary judge's labels, how many pairs of the batch have it and in how many of them the owner gave another label, as counts, without a rate or an interval (`by_label`). How the owner settled the disagreements stands beside it (`owner_disagreements`).
 
-The second judge never changes a label. This draft has no optimized-track path; on that track another model may only flag disagreements, behind the licence gate (`PM_RULINGS_PM-BRIEF-001.md:17`), never on the baseline and never as a label source (`PM_RULINGS_OVERNIGHT_AI.md:13`). Record a neutral mark for each judge in `judge_id`, and keep the prompt used with the data.
+The second judge never changes a label. This draft has no optimized-track path; on that track another model may only flag disagreements, behind the licence gate, never on the baseline and never as a label source. Record a neutral mark for each judge in `judge_id`, and keep the prompt used with the data.
 
-**The shares:** the second judge labels every pair. The owner's batch has at least 150 pairs, or all of them if there are fewer. Its exact size isn't decided, and no batch has been drawn. `owner_sheet make --batch-size` draws it. No agreement threshold is set, and nothing passes or fails on agreement or kappa. Every disagreement goes to the owner.
+**The shares:** the second judge labels every pair. The owner's batch has 150 pairs, or all the kept pairs if there are fewer. It is drawn with a recorded seed, before the owner's review, and stratified by the primary judge's label: each label gets its share of the batch and at least 5 pairs, or all that it has. `owner_sheet make` draws it, with `--batch-size` and `--batch-seed`; if fewer than 150 pairs are kept, `--batch-size` is their number. No batch has been drawn. No agreement threshold is set, and nothing passes or fails on agreement or kappa. Every disagreement goes to the owner.
 
 **Privacy:** interest descriptions are written for this set; none comes from a person. Only such descriptions, and records whose source terms allow it, are given to a judge.
 
 ## Pairing plan
 
-At least 150 pairs and at least 30 near-matches (L118). **Proposal for T-022, not decided:** 15 interests with 12 records each (180 pairs). `rank.py --interests`, `--pairs-per-interest`, `--min-pairs` and `--min-near-match` only write these numbers into the report, marked PROPOSED:
+At least 150 pairs and at least 30 near-matches (L118). **Proposed, not decided:** 15 interests with 12 records each (180 pairs). `rank.py --interests`, `--pairs-per-interest`, `--min-pairs` and `--min-near-match` only write these numbers into the report, marked PROPOSED:
 
 | Per interest | How found |
 |---|---|
