@@ -71,3 +71,21 @@ One JSON object with exactly these five keys. Each value is a full sha256, taken
 - `build_rows.py` reads `taxonomy_sha256` and stops if it isn't v0's. The other four are for tracing.
 - If the labels change after the header is written, write the header again.
 - `select_sample.py` never replaces an earlier `selection.csv`. If its out folder already holds one, it exits 1 and changes nothing. Use a new folder for a new selection.
+
+## After the labels: split, compare, publish
+
+Three more commands work on the 300 selected records. Each writes new files only: it exits 2 and writes nothing if an output already exists, and 1 if the out folder's file system cannot make hard links. No message holds an id or a title; a fault in a row names its line.
+
+**`join_items.py split --corpus corpus.jsonl --out DIR`** reads the local corpus only. It draws the 300 records from the titled ones with the method and seed of `select_sample.py` (300, seed 115), then draws the held-out 100 and the second-review 30. It writes three files into a new folder under `handoff/local/`:
+
+- `split_300.csv`: the columns `client,id,split,second_review`. `split` is `held_out` for 100 records and `train` for 200. `second_review` is `yes` for 30 of the held-out records and `no` for the rest.
+- `split_header.json`: the method, the seeds, the Python version, and the sha256 of `corpus.jsonl` (`corpus_sha256`), of the selection and of `split_300.csv`.
+- `second_review_sheet.csv`: the 30 records for the second review, numbered, with their client, id and title and an empty `labels` column.
+
+Records whose simplified titles are equal go to the same side, except a title with no letter or digit, which is a group of its own. Simplifying ignores case, reads each number as 0 and each punctuation mark as a space. Titles that say the same thing in other words are not found. `corpus_sha256` must equal the one in the join's `join_header.json`. The sheet holds titles, so it stays under `handoff/local/` and is never committed.
+
+**`check_labels.py compare --labels FILE --second FILE --taxonomy civic-topics-v0.md --out FILE`** reads two labels files that must hold the same ids. The second file's rows with no labels carry `none_code`, one of the two `none_fits` codes; its rows with labels carry none. It writes `id`, `client`, `first`, `second` (sorted topic ids) and `same` for each record, sorted by client and id, and prints how many records agree, how many differ, and for each topic how often only one side gave it.
+
+**`check_labels.py publish --labels FILE --split split_300.csv --taxonomy civic-topics-v0.md --model NAME [--model NAME ...] --person ai_ml_lead --out FILE`** writes the published rows: `id`, `client`, `labels` (sorted), `split` and `reviewed_by`. `reviewed_by` lists the models in the order given and, for the 30 `second_review` rows, ends with the person. The decision, reason code and title are left out. It refuses a split without exactly 100 `held_out` rows and 30 `second_review` rows, a `second_review` row that is not `held_out`, and any repeated name.
+
+`split` prints counts only; its sha256 values are in `split_header.json`. `compare` and `publish` print counts and the sha256 of each file they read or wrote, taken from the bytes themselves. Use those values for the dataset manifest; do not retype them. For the taxonomy, the manifest wants the sha256 of the file with LF line ends.

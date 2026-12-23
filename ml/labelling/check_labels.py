@@ -29,12 +29,34 @@ Each topic gets two counts: all rows, and the rows without the stale clients. A
 topic is covered only when its second count is above 0.
 
 The report holds counts, client names and input hashes. No message or report
-holds a record id: a message names a file and a line. The command opens only the
-five inputs and the report, none of which holds record text, and makes no network
-call.
+holds a record id. The command opens only the five inputs and the report, none of
+which holds record text, and makes no network call.
 
 Exit codes: 0 every check passed and the report was written; 1 a check failed;
 2 a refused input or report path. No report is written on 1 or 2.
+
+Two more commands read the labels of the 300 records and write one new file each:
+  compare --labels FILE --second FILE --taxonomy civic-topics-v0.md --out FILE
+  publish --labels FILE --split split_300.csv --taxonomy civic-topics-v0.md
+          --model NAME [--model NAME ...] --person ai_ml_lead --out FILE
+
+compare reads id, client and labels from both files, and none_code from the
+second only. It writes one row per record, sorted by client and id, with id,
+client, first, second (each a sorted list of topic ids) and same. It prints how
+many rows are the same, how many differ, and for each topic how often only one
+side gave it. publish writes the five fields id, client, labels, split and
+reviewed_by of each record, sorted by client and id. reviewed_by lists the models
+in the order given, and for the 30 second-review rows it ends with the person.
+Neither command writes a decision, a reason code or a title.
+
+Both exit with 2 and write nothing on a refused input: an id that is missing,
+extra or repeated, a client that differs between the files, a label that is not a
+topic of taxonomy v0, and, for compare, a none_code on a row with labels or none
+on a row without. publish also refuses a split without exactly 100 held_out rows
+and 30 second_review rows, a second_review row that is not held_out, a person
+other than ai_ml_lead, a repeated name, and a call without a model. The out path
+must be a new file. A file system without hard links exits 1. No message holds a
+record's id; a fault in a row names its file and line.
 """
 
 from __future__ import annotations
@@ -42,6 +64,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import importlib.util
 import io
 import json
 import re
@@ -363,6 +386,243 @@ def check(selection, labels, weak_labels, taxonomy, join_header, stale_clients, 
     return {"inputs": inputs, "taxonomy_version": TAXONOMY_VERSION, **counts}, []
 
 
+# ------------------------------------------------------- compare and publish
+
+NONE_CODES = REASON_CODES["none_fits"]
+PERSON = "ai_ml_lead"
+HELD_OUT = "held_out"
+SPLIT_SIDES = (HELD_OUT, "train")
+SPLIT_COLUMNS = ["client", "id", "split", "second_review"]
+HELD_OUT_COUNT = 100
+SECOND_REVIEW_COUNT = 30
+
+
+class NoHardLinkError(InputError):
+    """The out folder's file system cannot make hard links. The command exits 1."""
+
+
+def _load_atomic_write():
+    """Load ml/labelling/_atomic_write.py once, from its path, under one name."""
+    name = "ml.labelling._atomic_write"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parents[1] / "labelling" / "_atomic_write.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def write_new_file(path, data):
+    """Write `data` to a new file at `path`: all or none, never over a file.
+
+    The write goes through ml/labelling/_atomic_write.py, which refuses a name that
+    exists and leaves nothing behind after a failure. The folder is made if it is
+    absent. A file system without hard links raises NoHardLinkError.
+    """
+    atomic_write = _load_atomic_write()
+    out = Path(path)
+    try:
+        atomic_write.write_all(out.parent, {out.name: data})
+    except atomic_write.LinkUnsupportedError as err:
+        raise NoHardLinkError(f"cannot write the output: {err}") from None
+    except (OSError, ValueError) as err:
+        raise InputError(f"cannot write the output: {type(err).__name__}") from None
+
+
+def json_line(row):
+    """Return one JSON line: keys in the order given, compact, ASCII only."""
+    text = json.dumps(row, separators=(",", ":"), ensure_ascii=True)
+    return text + "\n"
+
+
+def read_label_rows(path, name, topics, second=False):
+    """Return ({id: (line number, client, set of labels)}, sha256) of one file.
+
+    Only id, client and labels are read, and none_code too when `second` is set. A
+    message names the file and the line, never an id.
+    """
+    rows, digest = read_jsonl(path, name)
+    found = {}
+    for number, row in rows:
+        where = f"{name} line {number}"
+        record_id, client, labels = row.get("id"), row.get("client"), row.get("labels")
+        if not is_text(record_id) or not is_text(client) or not is_label_list(labels):
+            raise InputError(f"{where}: needs an id, a client and a list of labels")
+        if record_id in found:
+            raise InputError(f"{where}: a repeated id")
+        if not set(labels) <= set(topics):
+            raise InputError(f"{where}: a label outside the taxonomy")
+        if second:
+            code = row.get("none_code")
+            if labels and code is not None:
+                raise InputError(f"{where}: a none_code on a row with labels")
+            if not labels and code not in NONE_CODES:
+                raise InputError(f"{where}: no none_code on a row without labels")
+        found[record_id] = (number, client, set(labels))
+    return found, digest
+
+
+def same_ids(first, second, names):
+    """Refuse two files whose ids or clients differ; `names` gives their names.
+
+    Each file maps an id to a tuple that starts with its line number and client.
+    The first fault found is the one given, and the message names a file and a
+    line, never an id.
+    """
+    left, right = names
+    for record_id, row in first.items():
+        number, client = row[:2]
+        if record_id not in second:
+            raise InputError(f"{left} line {number}: the id is not in {right}")
+        if second[record_id][1] != client:
+            raise InputError(f"{left} line {number}: the client differs from {right}")
+    for record_id, row in second.items():
+        if record_id not in first:
+            raise InputError(f"{right} line {row[0]}: the id is not in {left}")
+
+
+def compare(labels, second, taxonomy, out):
+    """Compare two labels files, write the comparison and return the counts."""
+    topics, taxonomy_sha256 = read_taxonomy(taxonomy)
+    first, first_sha256 = read_label_rows(labels, "the labels", topics)
+    other, second_sha256 = read_label_rows(second, "the second labels", topics, True)
+    if not first:
+        raise InputError("the labels hold no row")
+    same_ids(first, other, ("the labels", "the second labels"))
+    only = {topic: {"first": 0, "second": 0} for topic in topics}
+    lines, differ = [], 0
+    for record_id in sorted(first, key=lambda key: (first[key][1], key)):
+        _, client, mine = first[record_id]
+        theirs = other[record_id][2]
+        row = {
+            "id": record_id,
+            "client": client,
+            "first": sorted(mine),
+            "second": sorted(theirs),
+            "same": mine == theirs,
+        }
+        lines.append(json_line(row))
+        differ += mine != theirs
+        for topic in mine - theirs:
+            only[topic]["first"] += 1
+        for topic in theirs - mine:
+            only[topic]["second"] += 1
+    data = "".join(lines).encode("utf-8")
+    write_new_file(out, data)
+    return {
+        "rows": len(lines),
+        "same": len(lines) - differ,
+        "different": differ,
+        "only_one_side": only,
+        "inputs": {
+            "labels_sha256": first_sha256,
+            "second_labels_sha256": second_sha256,
+            "taxonomy_sha256": taxonomy_sha256,
+        },
+        "comparison_sha256": hashlib.sha256(data).hexdigest(),
+    }
+
+
+def read_split(path):
+    """Return ({id: (line number, client, side, second review)}, sha256).
+
+    The side is "held_out" or "train"; the second review is True or False.
+    """
+    text, digest = read_input(path, "the split")
+    reader = csv.reader(io.StringIO(text, newline=""))
+    sides = {}
+    try:
+        if next(reader, None) != SPLIT_COLUMNS:
+            columns = ",".join(SPLIT_COLUMNS)
+            raise InputError(f"the split: the columns must be {columns}")
+        for row in reader:
+            where = f"the split line {reader.line_num}"
+            if len(row) != len(SPLIT_COLUMNS) or not all(map(is_text, row)):
+                raise InputError(f"{where}: needs {len(SPLIT_COLUMNS)} values")
+            client, record_id, side, review = row
+            if side not in SPLIT_SIDES or review not in ("yes", "no"):
+                raise InputError(f"{where}: a bad split or second_review value")
+            if record_id in sides:
+                raise InputError(f"{where}: a repeated id")
+            sides[record_id] = (reader.line_num, client, side, review == "yes")
+    except csv.Error:
+        raise InputError(f"the split line {reader.line_num}: not valid CSV") from None
+    return sides, digest
+
+
+def check_split(sides):
+    """Refuse a split without 100 held_out rows and 30 second_review rows."""
+    held = sum(1 for _, _, side, _ in sides.values() if side == HELD_OUT)
+    asked = [row for row in sides.values() if row[3]]
+    if held != HELD_OUT_COUNT:
+        raise InputError(f"the split has {held} held_out rows, not {HELD_OUT_COUNT}")
+    if len(asked) != SECOND_REVIEW_COUNT:
+        message = f"the split has {len(asked)} second_review rows"
+        raise InputError(f"{message}, not {SECOND_REVIEW_COUNT}")
+    for number, _, side, _ in asked:
+        if side != HELD_OUT:
+            where = f"the split line {number}"
+            raise InputError(f"{where}: a second_review row that is not held_out")
+
+
+def check_reviewers(models, person):
+    """Refuse a call without a model, a person other than PERSON, or a repeat."""
+    if not models:
+        raise InputError("publish needs at least one --model")
+    if person != PERSON:
+        raise InputError(f"--person must be {PERSON}")
+    names = [*models, person]
+    if not all(map(is_text, names)):
+        raise InputError("a model name is blank")
+    if len(set(names)) != len(names):
+        raise InputError("a model or person name is repeated")
+
+
+def publish(labels, split, taxonomy, models, person, out):
+    """Write the published labels file and return the counts."""
+    check_reviewers(models, person)
+    topics, taxonomy_sha256 = read_taxonomy(taxonomy)
+    marks, labels_sha256 = read_label_rows(labels, "the labels", topics)
+    sides, split_sha256 = read_split(split)
+    check_split(sides)
+    same_ids(marks, sides, ("the labels", "the split"))
+    per_topic = dict.fromkeys(topics, 0)
+    lines = []
+    for record_id in sorted(marks, key=lambda key: (marks[key][1], key)):
+        _, client, label_set = marks[record_id]
+        _, _, side, asked = sides[record_id]
+        row = {
+            "id": record_id,
+            "client": client,
+            "labels": sorted(label_set),
+            "split": side,
+            "reviewed_by": [*models, person] if asked else list(models),
+        }
+        lines.append(json_line(row))
+        for topic in label_set:
+            per_topic[topic] += 1
+    data = "".join(lines).encode("utf-8")
+    write_new_file(out, data)
+    held = sum(1 for _, _, side, _ in sides.values() if side == HELD_OUT)
+    return {
+        "rows": len(lines),
+        "held_out": held,
+        "train": len(lines) - held,
+        "second_review": SECOND_REVIEW_COUNT,
+        "models": list(models),
+        "person": person,
+        "topics": per_topic,
+        "inputs": {
+            "labels_sha256": labels_sha256,
+            "split_sha256": split_sha256,
+            "taxonomy_sha256": taxonomy_sha256,
+        },
+        "published_sha256": hashlib.sha256(data).hexdigest(),
+    }
+
+
 # --------------------------------------------------------------------- CLI
 
 
@@ -395,12 +655,61 @@ def make_parser():
     )
     check_parser.add_argument("--out", required=True, help="a new report file")
     check_parser.add_argument("--n", type=int, default=300, help="the row count")
+    compare_parser = commands.add_parser("compare", help="compare two labels files")
+    compare_parser.add_argument("--labels", required=True, help="the first file")
+    compare_parser.add_argument("--second", required=True, help="the second file")
+    compare_parser.add_argument("--taxonomy", required=True, help="the v0 file")
+    compare_parser.add_argument("--out", required=True, help="a new comparison file")
+    publish_parser = commands.add_parser("publish", help="write the published labels")
+    publish_parser.add_argument("--labels", required=True, help="the reviewed labels")
+    publish_parser.add_argument("--split", required=True, help="split_300.csv")
+    publish_parser.add_argument("--taxonomy", required=True, help="the v0 file")
+    publish_parser.add_argument(
+        "--model",
+        required=True,
+        action="append",
+        help="a model that labelled every row; repeat for each model, in order",
+    )
+    publish_parser.add_argument(
+        "--person", required=True, help="who reviewed the second-review rows"
+    )
+    publish_parser.add_argument("--out", required=True, help="a new labels file")
     return parser
+
+
+def run_command(args):
+    """Run compare or publish; return its exit code.
+
+    0: the file was written. 1: a file system without hard links. 2: a refused
+    input or out path. Nothing is written on 1 or 2.
+    """
+    try:
+        if args.command == "compare":
+            summary = compare(args.labels, args.second, args.taxonomy, args.out)
+        else:
+            summary = publish(
+                args.labels,
+                args.split,
+                args.taxonomy,
+                args.model,
+                args.person,
+                args.out,
+            )
+    except NoHardLinkError as err:
+        print(f"check_labels: {err}", file=sys.stderr)
+        return 1
+    except InputError as err:
+        print(f"check_labels: {err}", file=sys.stderr)
+        return 2
+    print(json.dumps(summary, indent=2, sort_keys=True))
+    return 0
 
 
 def main(argv=None):
     """Run the command; return its exit code."""
     args = make_parser().parse_args(argv)
+    if args.command in ("compare", "publish"):
+        return run_command(args)
     try:
         report, problems = check(
             args.selection,

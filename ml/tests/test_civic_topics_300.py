@@ -1,0 +1,754 @@
+"""Check the two files of the 300 labelled records, once they are committed.
+
+The files are ml/datasets/topic_labels/civic_topics_300_v0.jsonl and
+ml/datasets/manifests/civic_topics_300_v0.json. Until both exist the test on the
+real files is skipped; if only one of them exists it fails. The checks themselves
+are plain functions, and the tests below run them on made-up rows first.
+
+The labels file has one row per record, sorted by client and id, with exactly the
+keys id, client, labels, split and reviewed_by. It has 300 rows and 100 of them
+are held_out. Every mark is the two models in order; 30 held_out rows add
+ai_ml_lead. Every label is a topic of taxonomy v0.
+
+The manifest is one JSON object with exactly these keys:
+
+    sha256            labels, taxonomy, corpus, selection, split: full sha256
+                      values. labels and taxonomy are the files in this repo, hashed
+                      with CRLF turned into LF. The other three are files that are
+                      not in the repo, so only their form is checked.
+    seeds             selection, groups, second_review: the seeds of
+                      held_out_split.py.
+    method            text.
+    counts            rows, by_topic, by_client and by_split, counted from the
+                      rows. A count of zero may be listed or left out.
+    reviewed          by_ai_models (300) and by_person (30).
+    ai_reviews        two objects in the order of the marks, each with model,
+                      instructions_sha256 and date (YYYY-MM-DD).
+    ai_reviews_agreed_on
+                      how many of the 300 records the two reviews agreed on.
+    person_review_agreement
+                      agreed and of (30): how often the models' final labels and
+                      the person's labels agree on the 30.
+    who_reviewed_what text that holds the sentence "Two AI models reviewed all 300
+                      records. A person reviewed 30 of them." and neither "by
+                      hand" nor "human-reviewed".
+    source            statement (text) and terms_pointer
+                      (docs/ai-ml/source_terms.md).
+
+No text in the manifest names a seat, a ticket or a ledger entry. No test connects
+a socket.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import re
+import socket
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+from ml.labelling import check_labels, held_out_split
+
+ML = Path(__file__).resolve().parents[1]
+LABELS_FILE = ML / "datasets" / "topic_labels" / "civic_topics_300_v0.jsonl"
+MANIFEST_FILE = ML / "datasets" / "manifests" / "civic_topics_300_v0.json"
+TAXONOMY_FILE = ML / "taxonomy" / "civic-topics-v0.md"
+
+ROW_COUNT = 300
+HELD_OUT_COUNT = 100
+PERSON_COUNT = 30
+KEYS = ["id", "client", "labels", "split", "reviewed_by"]
+SIDES = ("held_out", "train")
+MODELS = ["ai-review-1", "ai-review-2"]
+PERSON = "ai_ml_lead"
+MANIFEST_KEYS = {
+    "sha256",
+    "seeds",
+    "method",
+    "counts",
+    "reviewed",
+    "ai_reviews",
+    "ai_reviews_agreed_on",
+    "person_review_agreement",
+    "who_reviewed_what",
+    "source",
+}
+SHA_KEYS = {"labels", "taxonomy", "corpus", "selection", "split"}
+REVIEW_KEYS = {"model", "instructions_sha256", "date"}
+PLAIN_WORDS = "Two AI models reviewed all 300 records. A person reviewed 30 of them."
+TERMS_POINTER = "docs/ai-ml/source_terms.md"
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+NAMES_A_SEAT = re.compile(r"(?i:exec_\d|conductor|auditor|planner)|\b[TEA]-\d{3,4}\b")
+
+TOPICS = ("housing", "zoning", "transportation")
+LABELS_SHA = "1" * 64
+TAXONOMY_SHA = "2" * 64
+
+
+class NetworkBlockedError(AssertionError):
+    """A test tried to open a network connection."""
+
+
+def _refuse(*args, **kwargs):
+    """Raise NetworkBlockedError instead of connecting."""
+    raise NetworkBlockedError("a test must not connect a socket")
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Refuse every socket connection during a test."""
+    monkeypatch.setattr(socket.socket, "connect", _refuse)
+
+
+# ------------------------------------------------------------------ hashing
+
+# The taxonomy is hashed in two ways on purpose. build_rows.py does not hash the
+# taxonomy file: it pins TAXONOMY_V0_SHA256 and compares it with the
+# taxonomy_sha256 in the labels header. The raw hash of the file comes from
+# check_labels.read_input, which hashes the exact bytes it reads. This test
+# needs the content that is committed, and Git may write a Windows working copy
+# with CRLF line ends, so it turns CRLF into LF before it hashes. The manifest's
+# value is the committed (LF) one. The same holds for the labels file.
+
+
+def lf_digest(data):
+    """Return the sha256 of `data` with every CRLF turned into LF."""
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def lf_sha256(path):
+    """Return the sha256 of a file's bytes with every CRLF turned into LF."""
+    return lf_digest(Path(path).read_bytes())
+
+
+def parse_rows(data):
+    """Return the rows of a JSONL file's bytes, CRLF counting as LF.
+
+    Raises ValueError for a blank line, a bad line or a missing last line end.
+    """
+    lines = data.replace(b"\r\n", b"\n").decode("utf-8").split("\n")
+    if lines[-1] != "":
+        raise ValueError("the file does not end with a line end")
+    return [json.loads(line) for line in lines[:-1]]
+
+
+# --------------------------------------------------------------- the checks
+
+
+def is_text(value):
+    """Return True for a string that is not blank."""
+    return isinstance(value, str) and bool(value.strip())
+
+
+def bad_labels(labels, topics):
+    """Return True unless `labels` is a sorted list of topics with no repeat."""
+    if not isinstance(labels, list) or not all(map(is_text, labels)):
+        return True
+    return labels != sorted(set(labels)) or not set(labels) <= set(topics)
+
+
+def row_problems(rows, topics):
+    """Return the faults of the published rows; no text names an id or a title."""
+    problems = []
+    if len(rows) != ROW_COUNT:
+        problems.append(f"{len(rows)} rows, not {ROW_COUNT}")
+    seen, held, asked, keys = set(), 0, 0, []
+    for number, row in enumerate(rows, start=1):
+        where = f"row {number}"
+        if not isinstance(row, dict) or list(row) != KEYS:
+            problems.append(f"{where}: the keys are not {KEYS}")
+            continue
+        if not is_text(row["id"]) or not is_text(row["client"]):
+            problems.append(f"{where}: needs an id and a client")
+            continue
+        if row["id"] in seen:
+            problems.append(f"{where}: a repeated id")
+        seen.add(row["id"])
+        keys.append((row["client"], row["id"]))
+        if bad_labels(row["labels"], topics):
+            problems.append(f"{where}: labels must be a sorted topic list, no repeat")
+        if row["split"] not in SIDES:
+            problems.append(f"{where}: split must be held_out or train")
+        held += row["split"] == "held_out"
+        if row["reviewed_by"] == [*MODELS, PERSON]:
+            asked += 1
+            if row["split"] != "held_out":
+                problems.append(f"{where}: the person's mark on a training record")
+        elif row["reviewed_by"] != MODELS:
+            problems.append(f"{where}: reviewed_by must be the models, then the person")
+    if held != HELD_OUT_COUNT:
+        problems.append(f"{held} held_out rows, not {HELD_OUT_COUNT}")
+    if asked != PERSON_COUNT:
+        problems.append(f"{asked} rows with the person's mark, not {PERSON_COUNT}")
+    if keys != sorted(keys):
+        problems.append("the rows are not sorted by client and id")
+    return problems
+
+
+def is_count(value, top):
+    """Return True for an integer from 0 to `top`; a bool is not one."""
+    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= top
+
+
+def sha_problems(shas, labels_sha, taxonomy_sha):
+    """Return the faults of the manifest's sha256 object."""
+    if not isinstance(shas, dict) or set(shas) != SHA_KEYS:
+        return [f"sha256 must hold exactly {sorted(SHA_KEYS)}"]
+    problems = [
+        f"sha256 {name} is not a sha256"
+        for name, value in shas.items()
+        if not (isinstance(value, str) and SHA256.match(value))
+    ]
+    if shas["labels"] != labels_sha:
+        problems.append("sha256 labels is not the hash of the labels file")
+    if shas["taxonomy"] != taxonomy_sha:
+        problems.append("sha256 taxonomy is not the hash of the taxonomy file")
+    return problems
+
+
+def count_problems(counts, rows):
+    """Return the faults of the manifest's counts, compared with the rows."""
+    expected = {
+        "by_topic": dict(Counter(topic for row in rows for topic in row["labels"])),
+        "by_client": dict(Counter(row["client"] for row in rows)),
+        "by_split": dict(Counter(row["split"] for row in rows)),
+    }
+    names = {"rows", *expected}
+    if not isinstance(counts, dict) or set(counts) != names:
+        return [f"counts must hold exactly {sorted(names)}"]
+    problems = []
+    if counts["rows"] != len(rows):
+        problems.append("counts rows is not the number of rows")
+    for name, wanted in expected.items():
+        given = counts[name]
+        if not isinstance(given, dict):
+            problems.append(f"counts {name} must be an object")
+        elif {key: n for key, n in given.items() if n != 0} != wanted:
+            problems.append(f"counts {name} do not match the rows")
+    return problems
+
+
+def review_models(reviews):
+    """Return the model of each AI review; None for an entry that is no object."""
+    if not isinstance(reviews, list):
+        return None
+    return [r.get("model") if isinstance(r, dict) else None for r in reviews]
+
+
+def review_problems(manifest, rows):
+    """Return the faults of the manifest's review entries."""
+    problems = []
+    asked = sum(1 for row in rows if PERSON in row["reviewed_by"])
+    if manifest["reviewed"] != {"by_ai_models": len(rows), "by_person": asked}:
+        problems.append("reviewed must give the AI and the person counts of the rows")
+    reviews = manifest["ai_reviews"]
+    if review_models(reviews) != MODELS:
+        problems.append("ai_reviews must list the two models in order")
+    else:
+        for review in reviews:
+            if set(review) != REVIEW_KEYS:
+                problems.append(f"ai_reviews must hold exactly {sorted(REVIEW_KEYS)}")
+            elif not SHA256.match(str(review["instructions_sha256"])):
+                problems.append("ai_reviews instructions_sha256 is not a sha256")
+            elif not DATE.match(str(review["date"])):
+                problems.append("ai_reviews date must be YYYY-MM-DD")
+    if not is_count(manifest["ai_reviews_agreed_on"], ROW_COUNT):
+        problems.append("ai_reviews_agreed_on must be a count of the 300 rows")
+    person = manifest["person_review_agreement"]
+    if (
+        not isinstance(person, dict)
+        or set(person) != {"agreed", "of"}
+        or person["of"] != PERSON_COUNT
+        or not is_count(person["agreed"], PERSON_COUNT)
+    ):
+        problems.append("person_review_agreement must be agreed and of 30")
+    return problems
+
+
+def text_problems(manifest):
+    """Return the faults of the manifest's plain-words fields."""
+    problems = []
+    said = manifest["who_reviewed_what"]
+    if not isinstance(said, str) or PLAIN_WORDS not in said:
+        problems.append(f"who_reviewed_what must say: {PLAIN_WORDS}")
+    elif "by hand" in said.lower() or "human-reviewed" in said.lower():
+        problems.append("who_reviewed_what must not say by hand or human-reviewed")
+    source = manifest["source"]
+    if (
+        not isinstance(source, dict)
+        or set(source) != {"statement", "terms_pointer"}
+        or not is_text(source["statement"])
+        or source["terms_pointer"] != TERMS_POINTER
+    ):
+        problems.append("source must hold a statement and the terms pointer")
+    if NAMES_A_SEAT.search(json.dumps(manifest)):
+        problems.append("the manifest names a seat, a ticket or a ledger entry")
+    return problems
+
+
+def manifest_problems(manifest, rows, labels_sha, taxonomy_sha):
+    """Return the faults of the manifest; `rows` already passed row_problems."""
+    if not isinstance(manifest, dict) or set(manifest) != MANIFEST_KEYS:
+        return [f"the manifest keys must be exactly {sorted(MANIFEST_KEYS)}"]
+    problems = sha_problems(manifest["sha256"], labels_sha, taxonomy_sha)
+    seeds = {
+        "selection": held_out_split.SELECTION_SEED,
+        "groups": held_out_split.GROUP_SEED,
+        "second_review": held_out_split.SECOND_REVIEW_SEED,
+    }
+    if manifest["seeds"] != seeds:
+        problems.append("seeds are not the seeds of the split")
+    if not is_text(manifest["method"]):
+        problems.append("method must be text")
+    problems += count_problems(manifest["counts"], rows)
+    problems += review_problems(manifest, rows)
+    return problems + text_problems(manifest)
+
+
+# ---------------------------------------------------------- made-up fixtures
+
+
+def make_pairs():
+    """Return 300 made-up (client, id) pairs, sorted: 150, 100 and 50 by client."""
+    pairs = []
+    for client, count in (("synth_a", 150), ("synth_b", 100), ("synth_c", 50)):
+        pairs.extend((client, f"{client}-{n}") for n in range(count))
+    return sorted(pairs)
+
+
+def label_list(index):
+    """Return the sorted made-up labels of the record at `index`; some have none."""
+    topics = {TOPICS[index % 3]}
+    if index % 7 == 0:
+        topics.add(TOPICS[(index + 1) % 3])
+    if index % 11 == 0:
+        topics = set()
+    return sorted(topics)
+
+
+def good_rows():
+    """Return 300 made-up rows that pass every row check."""
+    rows = []
+    for index, (client, record_id) in enumerate(make_pairs()):
+        held = index < HELD_OUT_COUNT
+        asked = held and index % 10 in (0, 4, 8)
+        rows.append(
+            {
+                "id": record_id,
+                "client": client,
+                "labels": label_list(index),
+                "split": "held_out" if held else "train",
+                "reviewed_by": [*MODELS, PERSON] if asked else list(MODELS),
+            }
+        )
+    return rows
+
+
+def good_manifest(rows):
+    """Return a made-up manifest that passes every manifest check."""
+    return {
+        "sha256": {
+            "labels": LABELS_SHA,
+            "taxonomy": TAXONOMY_SHA,
+            "corpus": "3" * 64,
+            "selection": "4" * 64,
+            "split": "5" * 64,
+        },
+        "seeds": {
+            "selection": held_out_split.SELECTION_SEED,
+            "groups": held_out_split.GROUP_SEED,
+            "second_review": held_out_split.SECOND_REVIEW_SEED,
+        },
+        "method": "a made-up method text",
+        "counts": {
+            "rows": len(rows),
+            "by_topic": dict(Counter(t for row in rows for t in row["labels"])),
+            "by_client": dict(Counter(row["client"] for row in rows)),
+            "by_split": dict(Counter(row["split"] for row in rows)),
+        },
+        "reviewed": {"by_ai_models": ROW_COUNT, "by_person": PERSON_COUNT},
+        "ai_reviews": [
+            {"model": model, "instructions_sha256": "6" * 64, "date": "2026-12-20"}
+            for model in MODELS
+        ],
+        "ai_reviews_agreed_on": 250,
+        "person_review_agreement": {"agreed": 27, "of": PERSON_COUNT},
+        "who_reviewed_what": PLAIN_WORDS,
+        "source": {"statement": "made up", "terms_pointer": TERMS_POINTER},
+    }
+
+
+# -------------------------------------------------------- hashing and parsing
+
+
+def test_lf_and_crlf_copies_hash_alike_and_a_changed_byte_fails(tmp_path):
+    """Check that LF, CRLF and mixed copies hash alike and one changed byte fails."""
+    text = b"one\ntwo\nthree\n"
+    accepted = hashlib.sha256(text).hexdigest()
+    copies = {
+        "lf": text,
+        "crlf": b"one\r\ntwo\r\nthree\r\n",
+        "mixed": b"one\r\ntwo\nthree\r\n",
+    }
+    for name, data in copies.items():
+        path = tmp_path / f"{name}.txt"
+        path.write_bytes(data)
+        assert lf_sha256(path) == accepted
+    changed = tmp_path / "changed.txt"
+    changed.write_bytes(b"one\ntwo\nthrew\n")
+    assert lf_sha256(changed) != accepted
+    crlf_changed = tmp_path / "crlf_changed.txt"
+    crlf_changed.write_bytes(b"one\r\ntwo\r\nthrew\r\n")
+    assert lf_sha256(crlf_changed) != accepted
+    # The raw hash of the CRLF copy is not the accepted one: the conversion matters.
+    assert hashlib.sha256(copies["crlf"]).hexdigest() != accepted
+
+
+def test_only_crlf_is_changed_not_a_lone_carriage_return():
+    """Check that a lone CR still changes the hash, and a CR before a CRLF stays."""
+    assert lf_digest(b"a\rb\n") != lf_digest(b"a\nb\n")
+    assert lf_digest(b"a\r\r\nb\n") == hashlib.sha256(b"a\r\nb\n").hexdigest()
+
+
+def test_parse_rows_reads_crlf_like_lf():
+    """Check that a CRLF file gives the same rows as its LF copy."""
+    rows = good_rows()[:3]
+    lf = "".join(json.dumps(row) + "\n" for row in rows).encode("utf-8")
+    assert parse_rows(lf) == rows
+    assert parse_rows(lf.replace(b"\n", b"\r\n")) == rows
+
+
+@pytest.mark.parametrize(
+    "data",
+    [b'{"id": "a"}', b'{"id": "a"}\n\n{"id": "b"}\n', b"not json\n"],
+    ids=["no-last-line-end", "blank-line", "not-json"],
+)
+def test_parse_rows_refuses_a_bad_file(data):
+    """Check that a missing last line end, a blank line and a bad line are refused."""
+    with pytest.raises(ValueError):
+        parse_rows(data)
+
+
+# --------------------------------------------------------------- row checks
+
+
+def test_good_rows_pass():
+    """Check that the made-up rows have no fault."""
+    assert row_problems(good_rows(), TOPICS) == []
+
+
+def drop_row(rows):
+    """Remove one row."""
+    del rows[10]
+
+
+def reverse_keys(rows):
+    """Put the keys of one row in another order."""
+    rows[0] = {key: rows[0][key] for key in reversed(KEYS)}
+
+
+def add_title(rows):
+    """Add a sixth key to one row."""
+    rows[0]["title"] = "zzmark"
+
+
+def repeat_id(rows):
+    """Give two rows the same id."""
+    rows[5]["id"] = rows[4]["id"]
+
+
+def label_outside(rows):
+    """Give one row a label that taxonomy v0 does not have."""
+    rows[0]["labels"] = ["sewage"]
+
+
+def labels_unsorted(rows):
+    """Put the labels of one row out of order."""
+    rows[1]["labels"] = ["zoning", "housing"]
+
+
+def label_repeated(rows):
+    """Repeat a label inside one row."""
+    rows[1]["labels"] = ["housing", "housing"]
+
+
+def bad_split(rows):
+    """Give one row a split that is neither held_out nor train."""
+    rows[0]["split"] = "test"
+
+
+def held_out_short(rows):
+    """Move one held_out row without the person's mark to train."""
+    rows[1]["split"] = "train"
+
+
+def held_out_more(rows):
+    """Move one train row to held_out."""
+    rows[150]["split"] = "held_out"
+
+
+def person_short(rows):
+    """Take the person's mark from one row."""
+    rows[0]["reviewed_by"] = list(MODELS)
+
+
+def person_more(rows):
+    """Add the person's mark to one more held_out row."""
+    rows[1]["reviewed_by"] = [*MODELS, PERSON]
+
+
+def person_on_train(rows):
+    """Put the person's mark on a train row."""
+    rows[150]["reviewed_by"] = [*MODELS, PERSON]
+
+
+def models_reversed(rows):
+    """List the two models in the other order."""
+    rows[2]["reviewed_by"] = list(reversed(MODELS))
+
+
+def one_model(rows):
+    """List only one model."""
+    rows[2]["reviewed_by"] = [MODELS[0]]
+
+
+def other_person(rows):
+    """Name another person in the mark."""
+    rows[0]["reviewed_by"] = [*MODELS, "someone_else"]
+
+
+def swap_rows(rows):
+    """Put two rows out of order."""
+    rows[20], rows[21] = rows[21], rows[20]
+
+
+ROW_FAULTS = {
+    "row-missing": (drop_row, "299 rows, not 300"),
+    "keys-reversed": (reverse_keys, "the keys are not"),
+    "sixth-key": (add_title, "the keys are not"),
+    "repeated-id": (repeat_id, "a repeated id"),
+    "label-outside": (label_outside, "labels must be a sorted topic list"),
+    "labels-unsorted": (labels_unsorted, "labels must be a sorted topic list"),
+    "label-repeated": (label_repeated, "labels must be a sorted topic list"),
+    "bad-split": (bad_split, "split must be held_out or train"),
+    "held-out-99": (held_out_short, "99 held_out rows, not 100"),
+    "held-out-101": (held_out_more, "101 held_out rows, not 100"),
+    "person-29": (person_short, "29 rows with the person's mark, not 30"),
+    "person-31": (person_more, "31 rows with the person's mark, not 30"),
+    "person-on-train": (person_on_train, "on a training record"),
+    "models-reversed": (models_reversed, "reviewed_by must be"),
+    "one-model": (one_model, "reviewed_by must be"),
+    "other-person": (other_person, "reviewed_by must be"),
+    "rows-unsorted": (swap_rows, "not sorted by client and id"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(ROW_FAULTS))
+def test_each_row_fault_is_found(name):
+    """Check that each fault of the rows is reported."""
+    fault, fragment = ROW_FAULTS[name]
+    rows = good_rows()
+    fault(rows)
+    problems = row_problems(rows, TOPICS)
+    assert any(fragment in problem for problem in problems), problems
+
+
+# ----------------------------------------------------------- manifest checks
+
+
+def check_good(manifest, rows):
+    """Return the manifest's faults against the made-up hashes."""
+    return manifest_problems(manifest, rows, LABELS_SHA, TAXONOMY_SHA)
+
+
+def test_a_good_manifest_passes():
+    """Check that the made-up manifest has no fault."""
+    rows = good_rows()
+    assert check_good(good_manifest(rows), rows) == []
+
+
+def test_a_topic_with_no_row_may_be_listed_with_zero_or_left_out():
+    """Check that a zero count is accepted whether it is listed or not."""
+    rows = good_rows()
+    for row in rows:
+        row["labels"] = [topic for topic in row["labels"] if topic != "transportation"]
+    manifest = good_manifest(rows)
+    assert "transportation" not in manifest["counts"]["by_topic"]
+    assert check_good(manifest, rows) == []
+    manifest["counts"]["by_topic"]["transportation"] = 0
+    assert check_good(manifest, rows) == []
+
+
+def add_key(manifest):
+    """Add a key the manifest does not have."""
+    manifest["title"] = "zzmark"
+
+
+def drop_source(manifest):
+    """Remove the source."""
+    del manifest["source"]
+
+
+def short_sha(manifest):
+    """Give the corpus a value that is not a sha256."""
+    manifest["sha256"]["corpus"] = "abc"
+
+
+def other_labels_sha(manifest):
+    """Give the labels a hash that is not the file's."""
+    manifest["sha256"]["labels"] = "0" * 64
+
+
+def other_taxonomy_sha(manifest):
+    """Give the taxonomy a hash that is not the file's."""
+    manifest["sha256"]["taxonomy"] = "0" * 64
+
+
+def other_seed(manifest):
+    """Change the selection seed."""
+    manifest["seeds"]["selection"] += 1
+
+
+def empty_method(manifest):
+    """Blank the method."""
+    manifest["method"] = " "
+
+
+def count_rows(manifest):
+    """Change the row count."""
+    manifest["counts"]["rows"] = 299
+
+
+def count_topic(manifest):
+    """Change one topic count."""
+    manifest["counts"]["by_topic"]["housing"] += 1
+
+
+def count_client(manifest):
+    """Change one client count."""
+    manifest["counts"]["by_client"]["synth_a"] -= 1
+
+
+def count_split(manifest):
+    """Change one split count."""
+    manifest["counts"]["by_split"]["held_out"] = 99
+
+
+def reviewed_person(manifest):
+    """Change the person's count."""
+    manifest["reviewed"]["by_person"] = 29
+
+
+def reviews_reversed(manifest):
+    """List the AI reviews in the other order."""
+    manifest["ai_reviews"].reverse()
+
+
+def review_sha(manifest):
+    """Give one review a bad instructions hash."""
+    manifest["ai_reviews"][0]["instructions_sha256"] = "x"
+
+
+def review_date(manifest):
+    """Give one review a bad date."""
+    manifest["ai_reviews"][1]["date"] = "20 December 2026"
+
+
+def agreed_too_many(manifest):
+    """Give the two AI reviews more agreements than there are records."""
+    manifest["ai_reviews_agreed_on"] = 301
+
+
+def person_agreed_too_many(manifest):
+    """Give the person more agreements than the 30."""
+    manifest["person_review_agreement"]["agreed"] = 31
+
+
+def person_of_wrong(manifest):
+    """Change the 30 the person reviewed."""
+    manifest["person_review_agreement"]["of"] = 29
+
+
+def words_by_hand(manifest):
+    """Say the set was reviewed by hand."""
+    manifest["who_reviewed_what"] = f"{PLAIN_WORDS} All of it was reviewed by hand."
+
+
+def words_missing(manifest):
+    """Leave out the plain sentence."""
+    manifest["who_reviewed_what"] = "Reviewed."
+
+
+def other_pointer(manifest):
+    """Point the source at another file."""
+    manifest["source"]["terms_pointer"] = "docs/other.md"
+
+
+def names_a_seat(manifest):
+    """Name a seat in the method."""
+    manifest["method"] = "drawn by exec_0"
+
+
+def names_a_ticket(manifest):
+    """Name a ticket in the source statement."""
+    manifest["source"]["statement"] = "see T-000"
+
+
+MANIFEST_FAULTS = {
+    "extra-key": (add_key, "the manifest keys must be exactly"),
+    "missing-key": (drop_source, "the manifest keys must be exactly"),
+    "sha-form": (short_sha, "sha256 corpus is not a sha256"),
+    "labels-hash": (other_labels_sha, "sha256 labels is not the hash"),
+    "taxonomy-hash": (other_taxonomy_sha, "sha256 taxonomy is not the hash"),
+    "seed": (other_seed, "seeds are not the seeds of the split"),
+    "method": (empty_method, "method must be text"),
+    "count-rows": (count_rows, "counts rows is not"),
+    "count-topic": (count_topic, "counts by_topic do not match"),
+    "count-client": (count_client, "counts by_client do not match"),
+    "count-split": (count_split, "counts by_split do not match"),
+    "reviewed": (reviewed_person, "reviewed must give"),
+    "reviews-reversed": (reviews_reversed, "ai_reviews must list the two models"),
+    "review-sha": (review_sha, "instructions_sha256 is not a sha256"),
+    "review-date": (review_date, "ai_reviews date must be"),
+    "agreed-301": (agreed_too_many, "ai_reviews_agreed_on must be"),
+    "person-agreed-31": (person_agreed_too_many, "person_review_agreement must be"),
+    "person-of-29": (person_of_wrong, "person_review_agreement must be"),
+    "by-hand": (words_by_hand, "must not say by hand"),
+    "plain-words-missing": (words_missing, "who_reviewed_what must say"),
+    "terms-pointer": (other_pointer, "source must hold"),
+    "names-a-seat": (names_a_seat, "names a seat, a ticket"),
+    "names-a-ticket": (names_a_ticket, "names a seat, a ticket"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(MANIFEST_FAULTS))
+def test_each_manifest_fault_is_found(name):
+    """Check that each fault of the manifest is reported."""
+    fault, fragment = MANIFEST_FAULTS[name]
+    rows = good_rows()
+    manifest = copy.deepcopy(good_manifest(rows))
+    fault(manifest)
+    problems = check_good(manifest, rows)
+    assert any(fragment in problem for problem in problems), problems
+
+
+# ----------------------------------------------------- the two committed files
+
+
+def test_the_committed_files_pass():
+    """Check the real labels file and manifest once they are committed."""
+    present = [LABELS_FILE.is_file(), MANIFEST_FILE.is_file()]
+    if not any(present):
+        pytest.skip("the labels file and its manifest are not committed yet")
+    assert all(present), "only one of the labels file and the manifest exists"
+    rows = parse_rows(LABELS_FILE.read_bytes())
+    topics, _ = check_labels.read_taxonomy(TAXONOMY_FILE)
+    assert row_problems(rows, topics) == []
+    manifest = json.loads(MANIFEST_FILE.read_text(encoding="utf-8"))
+    labels_sha, taxonomy_sha = lf_sha256(LABELS_FILE), lf_sha256(TAXONOMY_FILE)
+    assert manifest_problems(manifest, rows, labels_sha, taxonomy_sha) == []
