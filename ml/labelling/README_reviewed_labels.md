@@ -82,7 +82,7 @@ Three more commands work on the 300 selected records. Each writes new files only
 - `split_header.json`: the method, the seeds, the Python version, and the sha256 of `corpus.jsonl` (`corpus_sha256`), of the selection and of `split_300.csv`.
 - `second_review_sheet.csv`: the 30 records for the second review, numbered, with their client, id and title and an empty `labels` column.
 
-Records whose titles are the same after case, punctuation and digits are ignored go to the same side: each number counts as 0 and each punctuation mark as a space. Titles that say the same thing in other words are not found. `corpus_sha256` must equal the one in the join's `join_header.json`. The sheet holds titles, so it stays under `handoff/local/` and is never committed.
+Records whose simplified titles are equal go to the same side, except a title with no letter or digit, which is a group of its own. Simplifying ignores case, reads each number as 0 and each punctuation mark as a space. Titles that say the same thing in other words are not found. `corpus_sha256` must equal the one in the join's `join_header.json`. The sheet holds titles, so it stays under `handoff/local/` and is never committed.
 
 **`check_labels.py compare --labels FILE --second FILE --taxonomy civic-topics-v0.md --out FILE`** reads two labels files that must hold the same ids. The second file's rows with no labels carry `none_code`, one of the two `none_fits` codes; its rows with labels carry none. It writes `id`, `client`, `first`, `second` (sorted topic ids) and `same` for each record, sorted by client and id, and prints how many records agree, how many differ, and for each topic how often only one side gave it.
 

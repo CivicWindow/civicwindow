@@ -29,9 +29,8 @@ Each topic gets two counts: all rows, and the rows without the stale clients. A
 topic is covered only when its second count is above 0.
 
 The report holds counts, client names and input hashes. No message or report
-holds a record id: a message names a file and a line. The command opens only the
-five inputs and the report, none of which holds record text, and makes no network
-call.
+holds a record id. The command opens only the five inputs and the report, none of
+which holds record text, and makes no network call.
 
 Exit codes: 0 every check passed and the report was written; 1 a check failed;
 2 a refused input or report path. No report is written on 1 or 2.
