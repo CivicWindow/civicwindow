@@ -1,6 +1,6 @@
 # state-legislative
 
-**Owner:** Data Integration/Platform lead. **Status:** Draft connector (L331). It isn't run against the live API by any seat.
+**Owner:** Data Integration/Platform lead. **Status:** Draft connector (L331). Its real-data check ran once against the live API, on 2026-12-23, and passed.
 
 **Purpose:** Retrieves a validated state legislative source with explicit access and status handling.
 
@@ -13,4 +13,4 @@ Before accepting work, define the real inputs/outputs, approved contract version
 - **State:** Wisconsin, 2023-2024 Regular Session (docs/adr/0010-supported-jurisdiction-set.md, the Wisconsin row of its table), held as `WISCONSIN_2023_2024`. The caller still passes the entry.
 - **Bulk headers:** `id`, `identifier` and `title` (docs/data/OPENSTATES_SOURCE_NOTES.md:82-85). A file without one of them returns `bulk_unmapped`.
 - **Tests:** `tests/test_open_states_model.py` (offline, synthetic fixtures in `fixtures/`, no network). The Kotlin tests are in `src/test/kotlin/`.
-- **Not claimed:** at least 50 real bills, and the ten-identifier comparison on real data. Both need the owner's run (HA-20).
+- **Real-data check:** one run on 2026-12-23, at commit b8356d18, passed. It sent 5 requests for Wisconsin, session 2023, and collected 50 bills. Ten of them were compared with the bulk file, and all ten have the same identifiers. The run's report isn't in this repository.
