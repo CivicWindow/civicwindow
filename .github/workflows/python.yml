@@ -16,7 +16,7 @@ name: Python
 
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [dev, main, role/ai-ml, role/data-platform]
   push:
     branches: [dev, main]
   workflow_dispatch:
