@@ -10,9 +10,9 @@ an interest if the word rules of ml/labelling give it the interest's topic, and
 - it comes from that government, the interest names a year, and the title names other
   years only.
 
-A judge sees the government and the title, so the rule uses nothing else that a judge
-would not see. The records of the two kinds stand in turn, each in an order set by the
-seed. The labels come from judging, never from this rule.
+The word rules also read fields that a judge does not see, such as the type of the
+matter. The records of the two kinds stand in turn, each in an order set by the seed.
+The labels come from judging, never from this rule.
 
 The list holds ids and no title. It tells how a pair was found, so nobody who judges
 the pairs may see it.
