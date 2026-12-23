@@ -1,6 +1,6 @@
 # ZIP lookup file format (draft, ticket L376)
 
-**Status:** Draft, version v0.1 of the lookup format (`civicwindow-zip-lookup`) and of the supported-set input format (`civicwindow-zip-supported-set`). Not approved. Every value in the examples below is made up: no real Census row and no real place is copied here. The real lookup file, `zip_lookup.json`, and its input, `zip_lookup_supported.json`, now sit beside this note. They were built from two Census relationship files kept outside this repository, and the Census files are not in it. They name the eleven supported places (five cities and six states) of the decision record `docs/adr/0010-supported-jurisdiction-set.md`, whose status line (line 3) reads `Proposed`, so the real file is as provisional as that record. The Kotlin function and reader that this note describes follow in a later commit. **[P]** marks the drafter's proposal.
+**Status:** Draft, version v0.1 of the lookup format (`civicwindow-zip-lookup`) and of the supported-set input format (`civicwindow-zip-supported-set`). Not approved. Every value in the examples below is made up: no real Census row and no real place is copied here. The real lookup file, `zip_lookup.json`, and its input, `zip_lookup_supported.json`, now sit beside this note. They were built from two Census relationship files kept outside this repository, and the Census files are not in it. They name the eleven supported places (five cities and six states) of the decision record `docs/adr/0010-supported-jurisdiction-set.md`, whose status line (line 3) reads `Proposed`, so the real file is as provisional as that record. The Kotlin function that this note describes is `ZipLookup` in `modules/data/local-storage`. A Kotlin reader of the file follows in a later commit. **[P]** marks the drafter's proposal.
 
 **What it is for.** A person types a ZIP code. The app finds the supported places that may cover that ZIP code and shows them as a list. The person picks one. The match runs on the device, from the file that ships in the app: it makes no network call and writes no log.
 
@@ -79,7 +79,7 @@ The function takes the typed text and the lookup. It returns a list of matches o
 
 The two cuts are fixed, and the list has no cap: a ZIP code with many places shows them all, and the person picks one.
 
-The Python twin (`connectors/zip_lookup_match.py`) follows this rule now and reads the shared cases, `contracts/src/test/resources/zip_lookup_cases.tsv`. The Kotlin function follows in a later commit, is to follow the same rule and read the same cases, and so the two cannot drift apart.
+The Python twin (`connectors/zip_lookup_match.py`) follows this rule now and reads the shared cases, `contracts/src/test/resources/zip_lookup_cases.tsv`. The Kotlin function, `ZipLookup` in `modules/data/local-storage`, follows the same rule, and its tests read the same cases, so the two cannot drift apart.
 
 ## What an entry never holds
 
