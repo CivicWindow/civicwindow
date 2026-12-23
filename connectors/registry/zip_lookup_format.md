@@ -104,7 +104,8 @@ It holds exactly these keys:
 
 Each item of `entries` holds exactly: `key`, `name`, `kind`, `state`, `geoid` and `source_line`.
 
-- `geoid` is the Census place code (seven digits) for a city, or the two-digit state code for a `state` entry. Each value cites its source line in `source_line`.
+- `geoid` is the Census place code (seven digits) for a city, or the two-digit state code for a `state` entry.
+- `source_line` says where the place comes from: the record's path and the first cell of the place's row, as `<path>, row: <cell>`. It holds no line number, because lines move when the record changes.
 - Keys are unique. Names are unique when compared without regard to case. Codes are unique. A state has at most one `state` entry.
 
 Each of `census_files.place` and `census_files.county` holds `author`, `title`, `file`, `product`, `vintage`, `url`, `accessed` and `layout_url`, and may hold `credit` if it equals the built credit line. It holds no `sha256`: the builder computes that.
@@ -178,7 +179,7 @@ A supported-set input file:
       "kind": "city",
       "state": "SA",
       "geoid": "9101001",
-      "source_line": "docs/adr/synthetic-record.md:1"
+      "source_line": "docs/adr/synthetic-record.md, row: Synthetic City A"
     },
     {
       "key": "synthetic-city-b",
@@ -186,7 +187,7 @@ A supported-set input file:
       "kind": "city",
       "state": "SA",
       "geoid": "9101002",
-      "source_line": "docs/adr/synthetic-record.md:2"
+      "source_line": "docs/adr/synthetic-record.md, row: Synthetic City B"
     },
     {
       "key": "synthetic-state-sa",
@@ -194,7 +195,7 @@ A supported-set input file:
       "kind": "state",
       "state": "SA",
       "geoid": "91",
-      "source_line": "docs/adr/synthetic-record.md:3"
+      "source_line": "docs/adr/synthetic-record.md, row: Synthetic State SA"
     }
   ]
 }

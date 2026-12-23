@@ -536,7 +536,7 @@ def test_an_empty_lookup_cannot_be_made_directly():
 
 # --- The builder: made-up input files
 
-SOURCE_LINE = "docs/adr/synthetic-record.md:1"
+SOURCE_LINE = "docs/adr/synthetic-record.md, row: Synthetic City A"
 ADR_RECORD = {
     "record": "docs/adr/synthetic-record.md",
     "blob": "a" * 40,
@@ -1166,14 +1166,14 @@ ADR_TEXT = """\
 |---|---|---|
 | Synthetic City A | a pattern | **Validated.** |
 | Synthetic City B | a pattern | **Validated.** |
-| Synthetic City C | a pattern | **Validated (X).** |
+| Synthetic City C | a pattern | **Validated (L900).** |
 | State source: Synthetic Source, Synthetic State SA 2023-2024 | x | **Validated.** |
 
 **Count today:** four.
 """
 ROW_A = "| Synthetic City A | a pattern | **Validated.** |\n"
 ROW_B = "| Synthetic City B | a pattern | **Validated.** |\n"
-ROW_C = "| Synthetic City C | a pattern | **Validated (X).** |\n"
+ROW_C = "| Synthetic City C | a pattern | **Validated (L900).** |\n"
 ROW_SA = (
     "| State source: Synthetic Source, Synthetic State SA 2023-2024 | x |"
     " **Validated.** |\n"
@@ -1229,6 +1229,17 @@ def test_agreement_passes_on_the_matching_table(tmp_path):
         (
             ROW_B,
             ROW_B.replace("**Validated.**", "Validated."),
+            ["adr_state_unknown: row 2", "file_only: synthetic-city-b"],
+        ),
+        # Only the whole label counts: more words in it make the state unknown.
+        (
+            ROW_B,
+            ROW_B.replace("**Validated.**", "**Validated, then withdrawn.**"),
+            ["adr_state_unknown: row 2", "file_only: synthetic-city-b"],
+        ),
+        (
+            ROW_B,
+            ROW_B.replace("**Validated.**", "**Validated (withdrawn).**"),
             ["adr_state_unknown: row 2", "file_only: synthetic-city-b"],
         ),
         ("| Validation state |", "| State |", ["adr_table_not_found"]),

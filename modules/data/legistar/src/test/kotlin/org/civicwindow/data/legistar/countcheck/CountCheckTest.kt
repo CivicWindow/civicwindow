@@ -1,6 +1,7 @@
 package org.civicwindow.data.legistar.countcheck
 
 import java.io.File
+import java.nio.file.Files
 import java.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -238,6 +239,36 @@ class CountCheckTest {
     }
 
     @Test
+    fun anOutputFolderBehindALinkIntoARepoSendsNothing() {
+        val repo = folder.newFolder()
+        File(repo, "settings.gradle.kts").writeText("")
+        val inside = File(repo, "empty").apply { mkdir() }
+        val link = linkTo(inside)
+        val source = Fake { _ -> page(50) }
+
+        for (out in listOf(link, File(link, "new"))) {
+            assertStop("out_dir_in_repo", networkArgs(list(entry("alpha")), out, 1), setup(source))
+        }
+
+        assertEquals(0, source.urls.size)
+        assertEquals(0, inside.list().orEmpty().size)
+    }
+
+    /** A link to [target]: on Windows a junction, because a symbolic link needs extra rights. */
+    private fun linkTo(target: File): File {
+        val link = File(folder.newFolder(), "link")
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            val command = listOf("cmd", "/c", "mklink", "/J", link.path, target.path)
+            val process = ProcessBuilder(command).redirectErrorStream(true).start()
+            val said = process.inputStream.bufferedReader().readText()
+            check(process.waitFor() == 0) { said }
+        } else {
+            Files.createSymbolicLink(link.toPath(), target.toPath())
+        }
+        return link
+    }
+
+    @Test
     fun theTimeLimitStopsTheNextCityOfANetworkRun() {
         val out = outDir()
         val source = Fake { _ ->
@@ -334,16 +365,53 @@ class CountCheckTest {
     }
 
     @Test
-    fun fortyNineInAReplyEndsTheRunAtTheRequestLimit() {
+    fun aShortCityIsMarkedAndTheNextCityIsAsked() {
         val out = outDir()
+        val cities = list(entry("alpha"), entry("bravo"), entry("charlie"))
+        val source = Fake { request -> if (request == 2) page(49) else page(50) }
+
+        val code = runCountCheck(networkArgs(cities, out, 3), setup(source))
+
+        assertEquals(1, code)
+        assertEquals(3, source.urls.size)
+        assertEquals("failed", result(out).text("outcome"))
+        assertEquals("3", result(out).text("requests_sent"))
+        assertEquals("short_reply", city(out, 1).text("failure_class"))
+        assertEquals("49", city(out, 1).text("returned"))
+        assertEquals("false", city(out, 1).text("met"))
+        assertEquals("true", city(out, 2).text("met"))
+        assertEquals(49, File(out, "bravo").list().orEmpty().size)
+        for (client in listOf("alpha", "bravo", "charlie")) {
+            assertTrue(File(out, "raw/$client.json").isFile)
+        }
+    }
+
+    @Test
+    fun fourShortCitiesGetFourRequestsInAll() {
+        val out = outDir()
+        val cities = list(entry("alpha"), entry("bravo"), entry("charlie"), entry("delta"))
         val source = Fake { _ -> page(49) }
 
-        assertStop("request_limit", networkArgs(twoCities(), out, 2), setup(source))
+        assertEquals(1, runCountCheck(networkArgs(cities, out, 4), setup(source)))
 
-        assertEquals(1, source.urls.size)
-        assertEquals("49", city(out, 0).text("returned"))
-        assertEquals("1", result(out).text("requests_sent"))
-        assertTrue(File(out, "raw/alpha.json").isFile)
+        assertEquals(4, source.urls.size)
+        assertEquals("4", result(out).text("requests_sent"))
+        for (at in 0..3) assertEquals("short_reply", city(out, at).text("failure_class"))
+    }
+
+    @Test
+    fun tooManyRequestsStillEndsTheRunAfterAShortCity() {
+        val out = outDir()
+        val cities = list(entry("alpha"), entry("bravo"), entry("charlie"))
+        val source = Fake { request ->
+            if (request == 1) page(49) else TransportResult.Reply(429)
+        }
+
+        assertStop("rate_limited", networkArgs(cities, out, 3), setup(source))
+
+        assertEquals(2, source.urls.size)
+        assertEquals("2", result(out).text("requests_sent"))
+        assertEquals("short_reply", city(out, 0).text("failure_class"))
     }
 
     @Test

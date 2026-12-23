@@ -35,7 +35,7 @@
       "kind": "city",
       "state": "WI",
       "geoid": "5548000",
-      "source_line": "docs/adr/0010-supported-jurisdiction-set.md:57"
+      "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: Madison"
     },
     {
       "key": "seattle-wa",
@@ -43,7 +43,7 @@
       "kind": "city",
       "state": "WA",
       "geoid": "5363000",
-      "source_line": "docs/adr/0010-supported-jurisdiction-set.md:58"
+      "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: Seattle"
     },
     {
       "key": "houston-tx",
@@ -51,7 +51,7 @@
       "kind": "city",
       "state": "TX",
       "geoid": "4835000",
-      "source_line": "docs/adr/0010-supported-jurisdiction-set.md:59"
+      "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: Houston"
     },
     {
       "key": "charlotte-nc",
@@ -59,7 +59,7 @@
       "kind": "city",
       "state": "NC",
       "geoid": "3712000",
-      "source_line": "docs/adr/0010-supported-jurisdiction-set.md:60"
+      "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: Charlotte"
     },
     {
       "key": "austin-tx",
@@ -67,7 +67,7 @@
       "kind": "city",
       "state": "TX",
       "geoid": "4805000",
-      "source_line": "docs/adr/0010-supported-jurisdiction-set.md:61"
+      "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: Austin"
     },
     {
       "key": "wisconsin",
@@ -75,7 +75,7 @@
       "kind": "state",
       "state": "WI",
       "geoid": "55",
-      "source_line": "docs/adr/0010-supported-jurisdiction-set.md:62"
+      "source_line": "docs/adr/0010-supported-jurisdiction-set.md, row: State source: Open States, Wisconsin 2023-2024"
     }
   ]
 }

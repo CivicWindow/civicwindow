@@ -258,6 +258,17 @@ def test_supported_set_block_is_the_same_in_both_files(lookup_data, supported_da
     assert lookup_data["supported_set"] == supported_data["supported_set"]
 
 
+def test_each_entry_names_its_own_row(adr_text, supported_data):
+    """Check that each entry names its own row of the decision record."""
+    lines = adr_text.splitlines()
+    rows = {line.split("|")[1].strip() for line in lines if line.startswith("| ")}
+    for entry in supported_data["entries"]:
+        record, _, row = entry["source_line"].partition(", row: ")
+        assert record == DECISION_RECORD_PATH, entry["key"]
+        assert row in rows, entry["key"]
+        assert entry["name"] in row, entry["key"]
+
+
 def test_every_supported_place_has_a_zip_code(lookup_data):
     """Check that each place of the lookup is found in at least one ZIP code."""
     used = {item["j"] for items in lookup_data["zips"].values() for item in items}

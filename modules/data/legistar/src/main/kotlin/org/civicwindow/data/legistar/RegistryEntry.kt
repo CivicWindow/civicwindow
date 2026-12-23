@@ -57,6 +57,8 @@ data class RegistryEntry(
         val usable =
             CLIENT_PATTERN.matches(client) &&
                 apiRoot.startsWith("https://") &&
+                // The connector puts the slash after it.
+                !apiRoot.endsWith("/") &&
                 texts.all { it.isNotBlank() } &&
                 healthPolicy.isUsable
         return if (usable) null else FailureClass.BadEntry
