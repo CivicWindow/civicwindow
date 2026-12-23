@@ -1,4 +1,4 @@
-// DRAFT: not compiled.
+// DRAFT: not reviewed yet.
 package org.civicwindow.contracts.ml
 
 import java.io.File

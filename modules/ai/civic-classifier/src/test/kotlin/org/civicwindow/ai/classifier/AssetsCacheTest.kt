@@ -1,4 +1,4 @@
-// DRAFT: not compiled.
+// DRAFT: not reviewed yet.
 package org.civicwindow.ai.classifier
 
 import java.io.File

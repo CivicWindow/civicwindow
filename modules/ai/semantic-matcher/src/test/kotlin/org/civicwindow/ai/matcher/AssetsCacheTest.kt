@@ -1,4 +1,4 @@
-// DRAFT: not compiled.
+// DRAFT: not reviewed yet.
 package org.civicwindow.ai.matcher
 
 import java.io.File
