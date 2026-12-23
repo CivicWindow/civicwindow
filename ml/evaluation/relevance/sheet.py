@@ -12,6 +12,8 @@ PAIRS is a file as pair_loop.write_pairs() writes it. An answer line holds pair_
 label and near_match_reason. --ids names a file with one pair_id a line, for a review
 batch; both steps get the same one. The sheet shows the pair_id, so a pair_id must
 not tell how its pair was found.
+
+Both steps refuse an --out inside the repository, because their files hold record texts.
 """
 
 import argparse
@@ -26,6 +28,7 @@ from ml.evaluation.relevance import judgments, pair_loop
 PAIR_FIELDS = ("pair_id", *judgments.SHOWN_FIELDS)
 SHEET_FIELDS = ("pair_id", "interest_text", "municipality", "record_text")
 ANSWER_FIELDS = ("pair_id", "label", "near_match_reason")
+REPO_ROOT = Path(__file__).resolve().parents[3]
 # Fills a pair up to a judgment line, so that judgments.parse() can check it.
 STAND_IN = {
     "label": "irrelevant",
@@ -33,6 +36,12 @@ STAND_IN = {
     "judge_id": "stand-in",
     "prompt_sha256": "0" * 64,
 }
+
+
+def refuse_repo_path(out: str | Path) -> None:
+    """Refuse an output inside the repository: the file would hold record texts."""
+    if Path(out).resolve().is_relative_to(REPO_ROOT):
+        raise ValueError("--out is inside the repository, and the file holds titles")
 
 
 def read_rows(path: str | Path, fields: tuple[str, ...]) -> list[dict]:
@@ -152,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     join.add_argument("--prompt", required=True)
     args = parser.parse_args(argv)
     try:
+        refuse_repo_path(args.out)
         ids = read_ids(args.ids) if args.ids else None
         pairs = pick(load_pairs(args.pairs), ids)
         if args.step == "make":

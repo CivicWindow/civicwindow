@@ -1,7 +1,7 @@
 """The ranking command: offline, seeded, with the model's hash in the output.
 
     python -m ml.evaluation.relevance.rank --judgments PRIMARY --second SECOND
-        [--review FILE] --seed 1 --out report.json [--allow-truncated]
+        [--review FILE] --seed 1 --out report.json
 
 The baseline is the unadapted embedding model, loaded by ``ml/conversion``'s own
 ``load_gemma`` from its local source folder. Nothing is downloaded. This module
@@ -16,13 +16,13 @@ refused; no report is written in either case. The second judge only flags
 disagreements and is never a label source; its agreement with the primary judge is
 always in the report. The judge is a value in each file's ``judge_id``, not a name in
 this code. The embedding model's default prompt is put on both the interest and the
-record, so the command measures each text with that prompt on it and refuses a run
-where any text is longer than the model's limit, unless ``--allow-truncated`` is given;
-the over-length texts are then listed in the report.
+record, so the command measures each text with that prompt on it, before it embeds any,
+and refuses a run with a text over the model's limit. No text is cut. The limit is
+MAX_TOKENS, the context window that the model card states.
 
-The review share and the pairing plan are run parameters, PROPOSED until their values
-are set. They are command options, printed and written into the report, and no
-pass or fail rides on them.
+The options --review-share, --interests, --pairs-per-interest, --min-pairs and
+--min-near-match are only printed and written into the report, marked PROPOSED. They
+draw nothing and change no pair, and no pass or fail rides on them.
 """
 
 import argparse
@@ -39,6 +39,9 @@ Embed = Callable[[str], Sequence[float]]
 # What identifies the length limit: tokens of a text with the default prompt on it, the
 # tokens of the prompt alone, and the model's limit.
 Fit = tuple[Callable[[str], int], int, int]
+# The Context Window row in the card of the pinned model, README.md in its folder.
+MAX_TOKENS = 8192
+SIDES = ("interest_text", "record_text")
 # The proposed values: option name, type and default. The final values are not set.
 PROPOSED = (
     ("review_share", float, 0.2),
@@ -81,7 +84,7 @@ def load_baseline(seed: int) -> tuple[Embed, dict, Fit]:
         "sha256": sha256_file(weights),
         "prompt_name": name,
     }
-    fit = (with_prompt, with_prompt(""), int(encoder.max_seq_length))
+    fit = (with_prompt, with_prompt(""), MAX_TOKENS)
     return (lambda text: encoder.encode(text).tolist()), model, fit
 
 
@@ -93,13 +96,20 @@ def run(
     seed: int,
     fit: Fit | None = None,
 ) -> dict:
-    """Embed each text once, score every pair and compute the figures."""
+    """Embed each text once, score every pair and compute the figures.
+
+    A text over the length limit is refused before any text is embedded.
+    """
     if not second:
         raise ValueError("the second judge's file is required")
     errors = judgments.overlap_errors(primary, review)
     errors += judgments.second_errors(primary, second)
     if errors:
         raise ValueError("; ".join(errors))
+    check = None
+    if fit:
+        texts = {pair[side] for pair in primary for side in SIDES}
+        check = ranking.length_check(sorted(texts), *fit)
     vectors: dict[str, Sequence[float]] = {}
 
     def vector(text: str) -> Sequence[float]:
@@ -132,7 +142,7 @@ def run(
         )
         if pairs
     }
-    report["length_check"] = ranking.length_check(primary, *fit) if fit else None
+    report["length_check"] = check
     report["scores"] = scores
     return report
 
@@ -181,7 +191,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--review")
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--out", required=True)
-    parser.add_argument("--allow-truncated", action="store_true")
     for name, kind, default in PROPOSED:
         option = "--" + name.replace("_", "-")
         parser.add_argument(option, type=kind, default=default, help="PROPOSED")
@@ -194,16 +203,6 @@ def main(argv: list[str] | None = None) -> int:
         report = run(primary, review, second, embed, args.seed, fit)
     except (OSError, ValueError, ImportError) as error:
         print(error, file=sys.stderr)
-        return 1
-    check = report["length_check"]
-    if check and check["over_length"] and not args.allow_truncated:
-        print(
-            f"{len(check['over_length'])} texts are longer than {check['max_tokens']} "
-            "tokens with the default prompt "
-            f"({check['prompt_tokens']} tokens) on them; "
-            "shorten them, or run again with --allow-truncated",
-            file=sys.stderr,
-        )
         return 1
     report["model"] = model
     plan = {name: getattr(args, name) for name, _, _ in PROPOSED}

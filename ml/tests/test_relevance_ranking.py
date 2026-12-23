@@ -1,9 +1,12 @@
 """The metrics and the run, on synthetic fixtures. No model is loaded."""
 
+import hashlib
 import json
 import os
 import subprocess
 import sys
+import types
+from array import array
 
 import pytest
 
@@ -286,45 +289,54 @@ def words_plus_prompt(text):
     return 3 + len(text.split())
 
 
-# Fails on: the prompt left out of the count, a text exactly at the limit refused, or a
-# text over the limit not named with its side.
-def test_length_check_counts_the_prompt_and_names_the_side():
-    """Check the limit is inclusive, counts the prompt and names the side."""
-    short, edge, long = pair(1), pair(2), pair(3)
-    edge["record_text"] = "w " * 7  # 3 + 7 = 10, at the limit
-    long["record_text"] = "w " * 8  # 3 + 8 = 11, over the limit
-    result = ranking.length_check([short, edge, long], words_plus_prompt, 3, 10)
-    expected = {"pair_id": "p3", "side": "record_text", "tokens": 11}
-    assert result["over_length"] == [expected]
-    assert result["prompt_tokens"] == 3
-    assert result["max_tokens"] == 10
+# Fails on: the prompt left out of the count, or a text exactly at the limit refused.
+def test_length_check_counts_the_prompt_and_allows_the_limit():
+    """Check the limit is inclusive and the longest count has the prompt in it."""
+    texts = ["one", "w " * 7]  # 3 + 7 = 10, at the limit
+    result = ranking.length_check(texts, words_plus_prompt, 3, 10)
+    assert result == {"max_tokens": 10, "prompt_tokens": 3, "longest_tokens": 10}
 
 
-# Fails on: the interest side not measured.
-def test_length_check_measures_the_interest_too():
-    """Check that the interest text is measured too."""
-    item = pair(1)
-    item["interest_text"] = "w " * 9
-    result = ranking.length_check([item], words_plus_prompt, 3, 10)
-    assert [o["side"] for o in result["over_length"]] == ["interest_text"]
+# Fails on: a text over the limit let through, or shown in the message.
+def test_length_check_refuses_a_long_text_by_counts_only():
+    """Check the message gives the counts, the limit and the longest, and no text."""
+    texts = ["one", "w " * 8, "madeupword " * 9]
+    with pytest.raises(ValueError, match="2 of 3 texts are longer than 10") as refused:
+        ranking.length_check(texts, words_plus_prompt, 3, 10)
+    assert str(refused.value).endswith("the longest has 12")
+    assert "madeupword" not in str(refused.value)
 
 
 # Fails on: a prompt that fills the whole limit passing the check.
 def test_a_prompt_that_fills_the_limit_is_an_error():
     """Check that a prompt filling the limit is an error."""
     with pytest.raises(ValueError, match="prompt alone"):
-        ranking.length_check([pair(1)], words_plus_prompt, 10, 10)
+        ranking.length_check(["text"], words_plus_prompt, 10, 10)
 
 
 # Fails on: the check not reaching the report.
 def test_the_run_puts_the_length_check_in_the_report():
-    """Check that the run writes the length check into the report."""
+    """Check that the run writes the three numbers into the report."""
     primary = [pair(n) for n in range(5)]
-    second = relabel(primary, ["relevant"] * 5, "synthetic-judge-s")
-    fit = (words_plus_prompt, 3, 4)  # "query" is 4 tokens: fits; "text N" is 5: over
+    second = relabel(primary, ["relevant"] * 5, "b")
+    fit = (words_plus_prompt, 3, 5)  # "query" is 4 tokens and "text N" is 5
     report = rank.run(primary, [], second, embed, seed=1, fit=fit)
-    over = report["length_check"]["over_length"]
-    assert [o["side"] for o in over] == ["record_text"] * 5
+    expected = {"max_tokens": 5, "prompt_tokens": 3, "longest_tokens": 5}
+    assert report["length_check"] == expected
+
+
+# Fails on: one side of a pair not measured, or a text embedded before the check.
+@pytest.mark.parametrize("side", ["interest_text", "record_text"])
+def test_the_run_refuses_a_long_text_before_it_embeds_any(side):
+    """Check that a long text on either side stops the run with nothing embedded."""
+    primary = [pair(n) for n in range(5)]
+    primary[4][side] = "w " * 8
+    second = relabel(primary, ["relevant"] * 5, "b")
+    embedded = []
+    fit = (words_plus_prompt, 3, 10)
+    with pytest.raises(ValueError, match="1 of . texts are longer than 10 tokens"):
+        rank.run(primary, [], second, embedded.append, seed=1, fit=fit)
+    assert embedded == []
 
 
 # Fails on: a run with no length limit breaking, or inventing a check.
@@ -372,23 +384,15 @@ def command(tmp_path, monkeypatch, fit, second_pairs="default"):
     return argv, out, loads
 
 
-# Fails on: the refusal removed, or no report-free exit, when a text is over the limit.
+# Fails on: a report written although a text is over the limit.
 def test_main_refuses_a_text_over_the_limit(tmp_path, monkeypatch, capsys):
-    """Check that main exits 1 with no report when a text is over the limit."""
+    """Check that main exits 1 with no report and gives the limit and the longest."""
     argv, out, _ = command(tmp_path, monkeypatch, (words_plus_prompt, 3, 4))
     assert rank.main(argv) == 1
     assert not out.exists()
-    assert "--allow-truncated" in capsys.readouterr().err
-
-
-# Fails on: the opt-out ignored, or the over-length texts not listed in the report.
-def test_main_allow_truncated_writes_the_report_with_the_list(tmp_path, monkeypatch):
-    """Check that --allow-truncated writes the report with the over-length list."""
-    argv, out, _ = command(tmp_path, monkeypatch, (words_plus_prompt, 3, 4))
-    assert rank.main([*argv, "--allow-truncated"]) == 0
-    report = json.loads(out.read_text(encoding="utf-8"))
-    assert len(report["length_check"]["over_length"]) == 5
-    assert report["model"]["name"] == "fake"
+    message = capsys.readouterr().err
+    assert "longer than 4 tokens" in message
+    assert "the longest has 5" in message
 
 
 # Fails on: the refusal firing when every text fits.
@@ -397,12 +401,11 @@ def test_main_accepts_texts_within_the_limit(tmp_path, monkeypatch):
     argv, out, _ = command(tmp_path, monkeypatch, (words_plus_prompt, 3, 100))
     assert rank.main(argv) == 0
     report = json.loads(out.read_text(encoding="utf-8"))
-    assert report["length_check"]["over_length"] == []
+    assert report["length_check"]["longest_tokens"] == 5
+    assert report["model"]["name"] == "fake"
 
 
-# Fails on: the guard `check and` taken out, so that `check["over_length"]` is read
-# when there is no length limit (fit is None, check is None): main would raise
-# TypeError instead of writing the report.
+# Fails on: a run that needs a length limit.
 def test_main_without_a_length_limit_writes_the_report(tmp_path, monkeypatch):
     """Check that main writes the report when there is no length limit."""
     argv, out, _ = command(tmp_path, monkeypatch, None)
@@ -476,3 +479,49 @@ def test_importing_rank_does_not_import_the_model_code():
         check=True,
     )
     assert result.stdout.strip() == "False"
+
+
+class StandInEncoder:
+    """The encoder of ml/conversion's load_gemma, cut down to the names it has."""
+
+    def __init__(self):
+        """Set the four values; the tokenizer counts words."""
+        self.tokenizer = lambda text: {"input_ids": text.split()}
+        self.model = None
+        self.prompts = {"query": "made up "}
+        self.default_prompt_name = "query"
+
+    def encode(self, sentence):
+        """Return one fixed vector as an array, which has a tolist()."""
+        return array("f", [1.0, 0.0])
+
+
+def stand_in_model(folder, monkeypatch):
+    """Write a small model file and put stand-ins for torch and ml.conversion."""
+    (folder / "model.safetensors").write_bytes(b"weights")
+    torch = types.ModuleType("torch")
+    for name in ("manual_seed", "set_num_threads", "use_deterministic_algorithms"):
+        setattr(torch, name, lambda value: None)
+    package = types.ModuleType("ml.conversion")
+    package.convert_models = types.SimpleNamespace(
+        GEMMA="stand-in",
+        source_folder=lambda name: folder,
+        load_gemma=StandInEncoder,
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "ml.conversion", package)
+    # load_baseline sets these three; monkeypatch puts the old values back.
+    for name in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "HF_HUB_DISABLE_TELEMETRY"):
+        monkeypatch.setenv(name, "1")
+
+
+# Fails on: a name that load_gemma's encoder does not have, such as max_seq_length.
+def test_load_baseline_uses_only_the_names_that_the_loader_has(tmp_path, monkeypatch):
+    """Check the real load_baseline: the limit, the prompt, the hash and a vector."""
+    stand_in_model(tmp_path, monkeypatch)
+    vector, model, (count, prompt_tokens, limit) = rank.load_baseline(1)
+    assert (prompt_tokens, limit) == (2, 8192)
+    assert count("three more words") == 5
+    assert vector("a text") == [1.0, 0.0]
+    digest = hashlib.sha256(b"weights").hexdigest()
+    assert model == {"name": "stand-in", "sha256": digest, "prompt_name": "query"}

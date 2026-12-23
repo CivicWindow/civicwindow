@@ -169,3 +169,17 @@ def test_an_empty_prompt_is_refused(tmp_path):
     path.write_bytes(b"\n")
     with pytest.raises(ValueError, match="the prompt is empty"):
         sheet.hash_prompt(path)
+
+
+# Fails on: a file with record texts written into the repository.
+@pytest.mark.parametrize("step", ["make", "join"])
+def test_an_out_inside_the_repository_is_refused(
+    run, tmp_path, monkeypatch, capsys, step
+):
+    """Check both steps, with the test's own folder in place of the repository."""
+    assert (sheet.REPO_ROOT / "ml" / "evaluation" / "relevance").is_dir()
+    monkeypatch.setattr(sheet, "REPO_ROOT", tmp_path.resolve())
+    code, out = run(step)
+    assert code == 1
+    assert "inside the repository" in capsys.readouterr().err
+    assert not out.exists()

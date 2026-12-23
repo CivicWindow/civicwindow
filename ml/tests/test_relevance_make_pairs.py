@@ -151,3 +151,13 @@ def test_an_existing_file_is_left_as_it_was(run, tmp_path):
     code, out = run()
     assert code == 1
     assert out.read_bytes() == b"first"
+
+
+# Fails on: the pairs file, which holds titles, written into the repository.
+def test_an_out_inside_the_repository_is_refused(run, tmp_path, monkeypatch, capsys):
+    """Check the refusal, with the test's own folder in place of the repository."""
+    monkeypatch.setattr(sheet, "REPO_ROOT", tmp_path.resolve())
+    code, out = run()
+    assert code == 1
+    assert "inside the repository" in capsys.readouterr().err
+    assert not out.exists()

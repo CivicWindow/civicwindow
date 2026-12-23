@@ -1,8 +1,7 @@
 """The 15 interests of the matcher baseline: made up, and provisional.
 
 The interest-profile contract (issue #65) does not exist yet. The fields below stand
-in for it, and this file is the only one that knows them: when the contract exists,
-this file changes and no other. No text comes from a person.
+in for it, and this file defines them. No text comes from a person.
 """
 
 STATUS = "provisional"

@@ -12,7 +12,7 @@
 | Model name, sha256, prompt name | `<model>` |
 | Judgment, second and review file sha256 | `<input_sha256>` |
 | Pairs, near-match pairs, reviewed pairs | `<n>`, `<n>`, `<n>` |
-| Prompt tokens, model limit, texts over the limit (`length_check`), and whether `--allow-truncated` was used | `<n>`, `<n>`, `<n>`, `<yes or no>` |
+| Prompt tokens, model limit, and the longest text's tokens with the prompt on it (`length_check`) | `<n>`, `<n>`, `<n>` |
 | Interest format (`interest_format` in the report) | `<interest-profile contract version, or "provisional">` |
 
 ## Results (mean over interests)
@@ -28,8 +28,8 @@ Per interest: `<table, or the JSON report's path and sha256>`
 
 ## Labels
 
-- Primary judge: `<neutral mark>`; prompt: `<path, sha256>`
-- Second judge (required on the baseline: the model named in the PM ruling PM_RULINGS_AI_L118_judges.md; every pair, blind, then compared; it is not a label source): `<neutral mark>`; prompt sha256 `<same as the primary's>`
+- Primary judge: `<neutral mark>`, model `<model id>`; prompt: `<path, sha256>`
+- Second judge (required on the baseline; every pair, blind, then compared; it is not a label source): `<neutral mark>`, model `<model id>`; prompt sha256 `<same as the primary's>`
 - Agreement: `<value> (n=<pairs>)`; Cohen's kappa: `<value> (n=<pairs>)`, or `undefined (n=<pairs>)` when both judges used one label throughout. No pass or fail rides on either (no bar is set).
 - Judge ids as the report lists them (`judges`): `<primary>`, `<second>`, `<review>`
 - Run parameters, **PROPOSED** until the PM sets them (`run_parameters` in the report): review share `<0.2>`, interests `<15>`, pairs per interest `<12>`, at least `<150>` pairs and `<30>` near-matches

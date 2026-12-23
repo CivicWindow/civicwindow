@@ -9,7 +9,8 @@ line with interest_id and source_id, best first. The other records are drawn at 
 from the whole corpus, by the seed.
 
 The pairs stand in the order of their pair_id. Neither the id nor the order tells how a
-pair was found. The file holds record titles, so it stays out of the repo.
+pair was found. The file holds record titles, so an --out inside
+the repository is refused.
 """
 
 import argparse
@@ -91,6 +92,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv)
     try:
+        sheet.refuse_repo_path(args.out)
         corpus, _ = join_items.read_rows(args.corpus, "corpus", pairs.RECORD_FIELDS)
         picks = {
             "top": read_picks(args.top, corpus),
