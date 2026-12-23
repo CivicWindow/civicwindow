@@ -333,6 +333,7 @@ def test_bad_replies_fail_closed(body, expected):
         ("page_size", 0),
         ("page_size", 1001),
         ("max_retries", -1),
+        ("max_retries", 11),
         ("pause_seconds", 0.5),
         ("timeout_seconds", 0),
         ("max_body_bytes", 0),
@@ -348,6 +349,13 @@ def test_an_unusable_entry_is_refused(key, value):
     with pytest.raises(model.ModelError) as caught:
         model.check_entry(entry)
     assert caught.value.failure_class == "bad_entry"
+
+
+def test_ten_retries_are_accepted():
+    """The highest number of retries the format allows is usable."""
+    entry = example_entry()
+    entry["health_policy"]["max_retries"] = 10
+    model.check_entry(entry)
 
 
 @pytest.mark.parametrize("change", ["missing", "extra"])
