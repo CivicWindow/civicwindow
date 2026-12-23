@@ -19,8 +19,7 @@ COLUMNS, a column that stands twice, a source or client without a row in terms.c
 terms row that says forbids, a repeated id, and fewer than 1,000 rows. ``make`` checks
 the same before it writes.
 
-No command prints a title or a link. A message that points at a record or a row gives
-its id or its number.
+No command prints a title or a link.
 
 Exit codes: 0 done; 1 the file system cannot make hard links; 2 a refused input or a
 failed check; 3 a zip is not the file that state_bills.SOURCES names.
@@ -236,7 +235,7 @@ def render(rows):
     writer.writerows(rows)
     manifest = out.getvalue().encode("utf-8")
     facts = {
-        "name": "The stored public records, without their text",
+        "name": "Stored public records, without their text",
         "version": VERSION,
         "license": LICENSE,
         "rows": len(rows),
