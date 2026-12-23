@@ -87,7 +87,8 @@ def test_the_sample_is_seeded_and_rounded_up():
 def test_a_second_pair_not_in_the_primary_batch_is_refused():
     """Check that a second-file pair id missing from the primary file is refused."""
     primary = judgments.load(EXAMPLES / "valid.jsonl")
-    outside = [dict(primary[0], pair_id="p999", judge_id="synthetic-judge-b")]
+    second = judgments.load(EXAMPLES / "valid_second.jsonl")
+    outside = [*second, dict(second[0], pair_id="p999")]
     assert judgments.second_errors(primary, outside) == [
         "p999: not in the primary file"
     ]
@@ -97,9 +98,23 @@ def test_a_second_pair_not_in_the_primary_batch_is_refused():
 def test_a_second_file_on_another_prompt_is_refused():
     """Check that a second file naming another prompt hash is refused."""
     primary = judgments.load(EXAMPLES / "valid.jsonl")
-    other = [dict(primary[0], judge_id="synthetic-judge-b", prompt_sha256="1" * 64)]
+    second = judgments.load(EXAMPLES / "valid_second.jsonl")
+    other = [dict(second[0], prompt_sha256="1" * 64), *second[1:]]
     assert judgments.second_errors(primary, other) == [
         "p001: another prompt than the primary"
+    ]
+
+
+# Fails on: a second judge who labelled a part of the batch only.
+def test_a_second_file_must_cover_every_pair():
+    """Check that a second file that leaves out pairs is refused with the count."""
+    primary = judgments.load(EXAMPLES / "valid.jsonl")
+    second = judgments.load(EXAMPLES / "valid_second.jsonl")
+    assert judgments.second_errors(primary, second[1:]) == [
+        "1 of 10 pairs are not in the second file, the first is p001"
+    ]
+    assert judgments.second_errors(primary, second[:2]) == [
+        "8 of 10 pairs are not in the second file, the first is p003"
     ]
 
 

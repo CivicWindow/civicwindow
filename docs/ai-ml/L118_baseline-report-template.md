@@ -12,8 +12,8 @@
 | Model name, sha256, prompt name | `<model>` |
 | Judgment, second and review file sha256 | `<input_sha256>` |
 | Pairs, near-match pairs, reviewed pairs | `<n>`, `<n>`, `<n>` |
-| Prompt tokens, model limit, texts over the limit (`length_check`), and whether `--allow-truncated` was used | `<n>`, `<n>`, `<n>`, `<yes or no>` |
-| Interest format | `<interest-profile contract version, or "provisional">` |
+| Prompt tokens, model limit, and the longest text's tokens with the prompt on it (`length_check`) | `<n>`, `<n>`, `<n>` |
+| Interest format (`interest_format` in the report) | `<interest-profile contract version, or "provisional">` |
 
 ## Results (mean over interests)
 
@@ -28,12 +28,12 @@ Per interest: `<table, or the JSON report's path and sha256>`
 
 ## Labels
 
-- Primary judge: `<exact model>`; prompt: `<path, sha256>`
-- Second judge (required on the baseline: the model named in the PM ruling PM_RULINGS_AI_L118_judges.md; blind, then compared; it is not a label source): `<exact model or hash>`; prompt sha256 `<same as the primary's>`
-- Agreement: `<value> (n=<overlap pairs>)`; Cohen's kappa: `<value> (n=<overlap pairs>)`, or `undefined (n=<overlap pairs>)` when both judges used one label throughout. No pass or fail rides on either (no bar is set).
+- Primary judge: `<neutral mark>`, model `<model id>`; prompt: `<path, sha256>`
+- Second judge (required on the baseline; every pair, blind, then compared; it is not a label source): `<neutral mark>`, model `<model id>`; prompt sha256 `<same as the primary's>`
+- Agreement: `<value> (n=<pairs>)`; Cohen's kappa: `<value> (n=<pairs>)`, or `undefined (n=<pairs>)` when both judges used one label throughout. No pass or fail rides on either (no bar is set).
 - Judge ids as the report lists them (`judges`): `<primary>`, `<second>`, `<review>`
-- Run parameters, **PROPOSED** until the PM sets them (`run_parameters` in the report): overlap share `<0.2>`, review share `<0.2>`, interests `<15>`, pairs per interest `<12>`, at least `<150>` pairs and `<30>` near-matches
-- Owner review: `<n>` pairs drawn with seed `<seed>`; `<e>` labels changed
+- Run parameters, **PROPOSED** until the PM sets them (`run_parameters` in the report): review share `<0.2>`, interests `<15>`, pairs per interest `<12>`, at least `<150>` pairs and `<30>` near-matches
+- Owner review: `<none drawn>`, or `<n>` pairs drawn with seed `<seed>`; `<e>` labels changed
   - Primary judge's error rate against the owner: `<e>` errors in `<n>` reviewed, 95% Wilson interval `<low>` to `<high>` (`owner_review` in the report; not judge against judge)
 - Disagreements (`flags` in the report, primary file order, both labels each; no label changed): `<count>` of `<n>`, `<list or path>`
 
@@ -43,7 +43,7 @@ Per interest: `<table, or the JSON report's path and sha256>`
 
 ## Limits
 
-- The labels are mostly a model's, checked in part by the owner; they are not all made by hand.
+- The labels are a model's, except on the pairs that the owner reviewed: `<n, or none>`. They are not all made by hand.
 - Each interest ranks only its judged records.
 - The pool leans on the baseline's own top results.
 - `<records' sources and terms>`
