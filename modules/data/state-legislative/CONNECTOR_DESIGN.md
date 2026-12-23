@@ -130,7 +130,7 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
 - **No retry.**
   - For: simple, and it matches "no retry of 429".
   - Against: one network fault ends the run.
-  - Revisit after HA-20's run shows how often faults happen.
+  - Revisit when more runs show how often faults happen.
 
 ## 9. Open inputs and waits
 
@@ -144,7 +144,7 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
 | OI-4 | `CollectedBatch` fields | L331 at dev start | `OpenStatesSourceConnector.kt`; OpenStatesSourceConnector is held out of L331's commit until L334's branch exists |
 | OI-5 | the `id` shape | L325 | `ocd-bill/` check |
 | OP-1 | a title the schema refuses | ruling [P] | `title_shape` stop |
-| HA-20 | ≥ 50 real bills; ten-identifier comparison on real data | owner | AC 2 (real), AC 4 |
+| HA-20 | ≥ 50 real bills; ten-identifier comparison on real data | owner | met by the run of 2026-12-23 |
 | HA-21 | secret scan before any push | owner | AC 3 |
 
 ## 10. Tests
