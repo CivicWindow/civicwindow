@@ -30,11 +30,10 @@ class SemanticMatcherTest {
      * The committed ml_result example, whitespace removed, with the substitute files'
      * hashes in place.
      */
-    private fun example(hash: String) =
-        contractExample("matcher_valid_five_ranked")
-            .filterNot { it.isWhitespace() }
-            .replace("1".repeat(64), hash)
-            .replace("4".repeat(64), NO_COMPANIONS)
+    private fun example(hash: String) = contractExample("matcher_valid_five_ranked")
+        .filterNot { it.isWhitespace() }
+        .replace("1".repeat(64), hash)
+        .replace("4".repeat(64), NO_COMPANIONS)
 
     @Test
     fun fiveRecordsAreRankedInScoreOrderAndMatchTheContractExample() {

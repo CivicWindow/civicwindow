@@ -23,7 +23,7 @@ value class Sha256(val hex: String) {
             return Sha256(
                 digest.digest().joinToString("") {
                     it.toUByte().toString(16).padStart(2, '0')
-                },
+                }
             )
         }
     }

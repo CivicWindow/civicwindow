@@ -40,7 +40,7 @@ class MatcherRulesTest {
         batchSize: Int = DEFAULT_BATCH_SIZE,
         beforeRun: () -> Unit = {},
         unloadFailures: Int = 0,
-        nextOutput: () -> FloatArray = { output },
+        nextOutput: () -> FloatArray = { output }
     ): MatcherFixture {
         val tokenizer =
             TextTokenizer { listOf(LongTensor("ids", listOf(1, 1), longArrayOf(1))) }
@@ -54,7 +54,7 @@ class MatcherRulesTest {
             batchSize = batchSize,
             beforeRun = beforeRun,
             unloadFailures = unloadFailures,
-            nextOutput = nextOutput,
+            nextOutput = nextOutput
         )
     }
 
@@ -101,7 +101,7 @@ class MatcherRulesTest {
                     ResultStatus.MODEL_LOAD_FAILED,
                 ModelRuntimeException.ModelNotLoaded(id) to ResultStatus.INFERENCE_FAILED,
                 ModelRuntimeException.BadInput("x") to ResultStatus.INPUT_INVALID,
-                ModelRuntimeException.RunFailed(id, "X") to ResultStatus.INFERENCE_FAILED,
+                ModelRuntimeException.RunFailed(id, "X") to ResultStatus.INFERENCE_FAILED
             )
 
         for ((failure, status) in table) {
@@ -158,7 +158,7 @@ class MatcherRulesTest {
                 nextOutput = {
                     runs++
                     if (runs == 1) floatArrayOf(0f, 0f) else floatArrayOf(1f, 0f)
-                },
+                }
             )
 
         val status = fixture.matcher.index(texts.take(2))
@@ -186,7 +186,7 @@ class MatcherRulesTest {
             MatcherAssetsReader {
                 MatcherAssets(
                     { listOf(LongTensor("ids", listOf(1, 1), longArrayOf(1))) },
-                    0.5,
+                    0.5
                 )
             }
         val fixture = fixture(reader = reader)
@@ -246,7 +246,7 @@ class MatcherRulesTest {
             object : VectorIndex {
                 override fun vectors(
                     pair: ModelPair,
-                    records: List<RecordRef>,
+                    records: List<RecordRef>
                 ): List<StoredVector> = throw VectorDimensionMismatch(2, 3)
 
                 override fun put(vectors: List<StoredVector>): Unit =
@@ -286,7 +286,7 @@ class MatcherRulesTest {
                 beforeRun = {
                     runs++
                     if (runs == 3) throw ModelRuntimeException.RunFailed(id, "X")
-                },
+                }
             )
 
         val status = fixture.matcher.index(texts)
@@ -334,7 +334,7 @@ class MatcherRulesTest {
         val scored =
             listOf(
                 records[1] to checkNotNull(Ranking.clamped(0.6400004)),
-                records[0] to checkNotNull(Ranking.clamped(0.6400001)),
+                records[0] to checkNotNull(Ranking.clamped(0.6400001))
             )
         val ranked = Ranking.ranked(scored, null)
 

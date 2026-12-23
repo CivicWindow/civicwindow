@@ -24,27 +24,25 @@ class CivicClassifierTest {
             labelIds = listOf("topic_b", "topic_a"),
             threshold = 0.5,
             temperature = 1.0,
-            activation = Activation.SIGMOID,
+            activation = Activation.SIGMOID
         )
 
     private fun logit(probability: Double) = ln(probability / (1.0 - probability)).toFloat()
 
     private fun fixture(scores: FloatArray) = ClassifierFixture(folder.root, parameters, scores)
 
-    private fun classify(fixture: ClassifierFixture) =
-        fixture.classifier
-            .classify(listOf(ClassifierInput(exampleRecord("1001"), "example text")))
-            .single()
+    private fun classify(fixture: ClassifierFixture) = fixture.classifier
+        .classify(listOf(ClassifierInput(exampleRecord("1001"), "example text")))
+        .single()
 
     /**
      * The committed ml_result example, whitespace removed, with the substitute files'
      * hashes in place.
      */
-    private fun example(fixture: ClassifierFixture) =
-        contractExample("classifier_valid_mixed")
-            .filterNot { it.isWhitespace() }
-            .replace("0".repeat(64), fixture.modelHash)
-            .replace("3".repeat(64), fixture.companionsHash)
+    private fun example(fixture: ClassifierFixture) = contractExample("classifier_valid_mixed")
+        .filterNot { it.isWhitespace() }
+        .replace("0".repeat(64), fixture.modelHash)
+        .replace("3".repeat(64), fixture.companionsHash)
 
     @Test
     fun aConfidentLabelIsNotUncertainAndTheResultMatchesTheContractExample() {
@@ -59,14 +57,13 @@ class CivicClassifierTest {
         assertEquals(example(fixture), okJson(result))
     }
 
-    private fun classifyWithTinyTemperature(activation: Activation) =
-        classify(
-            ClassifierFixture(
-                folder.root,
-                parameters.copy(temperature = Double.MIN_VALUE, activation = activation),
-                floatArrayOf(1f, 0f),
-            ),
+    private fun classifyWithTinyTemperature(activation: Activation) = classify(
+        ClassifierFixture(
+            folder.root,
+            parameters.copy(temperature = Double.MIN_VALUE, activation = activation),
+            floatArrayOf(1f, 0f)
         )
+    )
 
     @Test
     fun anOverflowingSoftmaxIsAnInferenceFailureAndNotAnException() {

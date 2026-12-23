@@ -21,7 +21,7 @@ data class ModelEntry(
     val sha256: Sha256,
     val runtime: String,
     val version: String,
-    val companions: List<CompanionFile> = emptyList(),
+    val companions: List<CompanionFile> = emptyList()
 ) {
     init {
         require(companions.map { it.name }.toSet().size == companions.size) {
@@ -44,7 +44,7 @@ data class CompanionFile(
     val name: String,
     val fileName: String,
     val sizeBytes: Long,
-    val sha256: Sha256,
+    val sha256: Sha256
 ) {
     init {
         require(NAME.matches(name)) { "A companion name has a character that is not allowed." }

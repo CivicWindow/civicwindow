@@ -19,7 +19,7 @@ enum class ResultStatus(val wireName: String) {
     INFERENCE_FAILED("inference_failed"),
 
     /** Matcher results only. */
-    INDEX_FAILED("index_failed"),
+    INDEX_FAILED("index_failed")
     ;
 
     /** False for the statuses where nothing was loaded, so a result names no model. */
@@ -36,9 +36,8 @@ enum class ResultStatus(val wireName: String) {
          * [IllegalArgumentException]: an unknown status is refused, never read as a default
          * such as INFERENCE_FAILED.
          */
-        fun fromWire(name: String): ResultStatus =
-            values().firstOrNull { it.wireName == name }
-                ?: throw IllegalArgumentException("Not a status of this contract.")
+        fun fromWire(name: String): ResultStatus = values().firstOrNull { it.wireName == name }
+            ?: throw IllegalArgumentException("Not a status of this contract.")
     }
 }
 
@@ -85,10 +84,9 @@ const val RECORD_ID_MAX_CODE_POINTS = 256
  * `codePoints()` gives an unpaired surrogate as its own value and a valid pair as one code
  * point above U+FFFF.
  */
-fun isValidRecordId(id: String): Boolean =
-    id.isNotEmpty() &&
-        id.codePointCount(0, id.length) <= RECORD_ID_MAX_CODE_POINTS &&
-        id.codePoints().noneMatch { it in 0xD800..0xDFFF }
+fun isValidRecordId(id: String): Boolean = id.isNotEmpty() &&
+    id.codePointCount(0, id.length) <= RECORD_ID_MAX_CODE_POINTS &&
+    id.codePoints().noneMatch { it in 0xD800..0xDFFF }
 
 /** The most code points an interest id, a label id or a taxonomy version holds (the schemas). */
 const val RESULT_TEXT_MAX_CODE_POINTS = 2048
@@ -104,10 +102,9 @@ fun isValidTaxonomyVersion(version: String): Boolean =
     isBounded(version) && !isSpace(version[0]) && version.none { it in LINE_BREAKS }
 
 /** 1 to [RESULT_TEXT_MAX_CODE_POINTS] code points and no unpaired surrogate. */
-private fun isBounded(text: String): Boolean =
-    text.isNotEmpty() &&
-        text.codePointCount(0, text.length) <= RESULT_TEXT_MAX_CODE_POINTS &&
-        text.codePoints().noneMatch { it in 0xD800..0xDFFF }
+private fun isBounded(text: String): Boolean = text.isNotEmpty() &&
+    text.codePointCount(0, text.length) <= RESULT_TEXT_MAX_CODE_POINTS &&
+    text.codePoints().noneMatch { it in 0xD800..0xDFFF }
 
 // What `\s` matches differs between regex engines. This also refuses U+0085, a space in Python,
 // and U+FEFF, a space in JavaScript. isWhitespace() has neither.
@@ -122,7 +119,7 @@ data class LabelResult(
     val confidence: Double,
     val threshold: Double,
     val uncertain: Boolean,
-    val chunkIndex: Int? = null,
+    val chunkIndex: Int? = null
 ) {
     init {
         require(confidence in 0.0..1.0) { "A confidence is from 0 to 1." }
@@ -138,7 +135,7 @@ data class ClassifierResult(
     val record: RecordRef,
     val model: ModelRef? = null,
     val taxonomyVersion: String? = null,
-    val labels: List<LabelResult>? = null,
+    val labels: List<LabelResult>? = null
 ) {
     init {
         require(status != ResultStatus.INDEX_FAILED) { "A classifier has no index." }
@@ -157,7 +154,7 @@ data class MatchResult(
     val rank: Int,
     val threshold: Double? = null,
     val uncertain: Boolean? = null,
-    val chunkIndex: Int? = null,
+    val chunkIndex: Int? = null
 ) {
     init {
         require(score in -1.0..1.0) { "A score is from -1 to 1." }
@@ -182,7 +179,7 @@ data class MatcherResult(
     val interestId: String,
     val model: ModelRef? = null,
     val matches: List<MatchResult>? = null,
-    val unrankedCount: Int? = null,
+    val unrankedCount: Int? = null
 ) {
     init {
         require((status == ResultStatus.OK) == (matches != null)) { "Only ok has matches." }

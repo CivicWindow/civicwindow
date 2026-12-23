@@ -19,7 +19,7 @@ class PortFailureTest {
     private val inputs =
         listOf(
             ClassifierInput(exampleRecord("1001"), "private words"),
-            ClassifierInput(exampleRecord("1002"), "more words"),
+            ClassifierInput(exampleRecord("1002"), "more words")
         )
 
     private class TestError : Error()
@@ -42,7 +42,7 @@ class PortFailureTest {
         assertEquals(ResultStatus.INPUT_INVALID, results[1].status)
         assertEquals(
             listOf(PortFailure(Port.TOKENIZER, "IllegalArgumentException")),
-            failing.failures,
+            failing.failures
         )
     }
 
@@ -56,12 +56,12 @@ class PortFailureTest {
 
         assertEquals(
             List(2) { ResultStatus.MODEL_LOAD_FAILED },
-            results.map { it.status },
+            results.map { it.status }
         )
         assertNull(results[0].model)
         assertEquals(
             listOf(PortFailure(Port.ASSETS_READER, "IllegalStateException")),
-            fixture.failures,
+            fixture.failures
         )
     }
 

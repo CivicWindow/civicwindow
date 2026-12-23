@@ -1,6 +1,6 @@
 # semantic-matcher: architecture
 
-**Status:** Describes code that has not been compiled or run. The module is not in the Gradle build's project list yet. There is no model, tokenizer or assets reader, and this module holds no vector index, so nothing can be ranked yet.
+**Status:** The module compiles and its unit tests pass at GitHub. No model has run through it. The module is in the Gradle build's project list. There is no model, tokenizer or assets reader, and this module holds no vector index, so nothing can be ranked yet.
 
 ## Parts
 
@@ -14,7 +14,7 @@ DefaultSemanticMatcher            embedding, status, the cache of one model's as
   |-- ModelRuntime                :modules:ai:inference-runtime; loads and runs the model
   |-- MatcherAssetsReader         port: reads the model's companion files
   |     `-- TextTokenizer         port: text to input tensors
-  |-- VectorIndex                 port in :contracts; the storage layer implements it
+  |-- VectorIndex                 port in :contracts; the storage layer is to implement it
   `-- FailureRecorder             port: notes a failed part; does nothing by default
 ```
 

@@ -16,7 +16,7 @@ class ClassifierParametersTest {
 
     private fun parameters(
         taxonomyVersion: String = "pending-L111",
-        labelIds: List<String> = listOf("topic_a"),
+        labelIds: List<String> = listOf("topic_a")
     ) = ClassifierParameters(taxonomyVersion, labelIds, 0.5, 1.0, Activation.SIGMOID)
 
     @Test
@@ -65,19 +65,19 @@ class ClassifierParametersTest {
         val inputs =
             listOf(
                 ClassifierInput(exampleRecord("1001"), "text"),
-                ClassifierInput(exampleRecord("1002"), "more text"),
+                ClassifierInput(exampleRecord("1002"), "more text")
             )
 
         val results = fixture.classifier.classify(inputs)
 
         assertEquals(
             List(2) { ResultStatus.MODEL_LOAD_FAILED },
-            results.map { it.status },
+            results.map { it.status }
         )
         results.forEach { assertNull(it.model) }
         assertEquals(
             listOf(PortFailure(Port.ASSETS_READER, "IllegalArgumentException")),
-            fixture.failures,
+            fixture.failures
         )
     }
 }

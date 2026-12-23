@@ -32,7 +32,7 @@ class ClassifierRulesTest {
             listOf("topic_b", "topic_a"),
             0.5,
             1.0,
-            Activation.SIGMOID,
+            Activation.SIGMOID
         )
     private val input = ClassifierInput(exampleRecord("1001"), "example text")
 
@@ -42,7 +42,7 @@ class ClassifierRulesTest {
         modelText: String = "substitute classifier",
         manifestCompanionHash: String? = null,
         beforeRun: () -> Unit = {},
-        unloadFailures: Int = 0,
+        unloadFailures: Int = 0
     ) = ClassifierFixture(
         folder.newFolder(),
         used,
@@ -50,7 +50,7 @@ class ClassifierRulesTest {
         modelText = modelText,
         manifestCompanionHash = manifestCompanionHash,
         beforeRun = beforeRun,
-        unloadFailures = unloadFailures,
+        unloadFailures = unloadFailures
     )
 
     // Ids built from char codes, so that no escape is in the file. U+1F600 is the valid pair
@@ -102,11 +102,10 @@ class ClassifierRulesTest {
         assertStatus(ResultStatus.MODEL_MISSING, ModelRuntimeException.InvalidModelId("x"))
 
     @Test
-    fun manifestUnavailableIsModelLoadFailed() =
-        assertStatus(
-            ResultStatus.MODEL_LOAD_FAILED,
-            ModelRuntimeException.ManifestUnavailable(id, "X"),
-        )
+    fun manifestUnavailableIsModelLoadFailed() = assertStatus(
+        ResultStatus.MODEL_LOAD_FAILED,
+        ModelRuntimeException.ManifestUnavailable(id, "X")
+    )
 
     @Test
     fun noManifestEntryIsModelMissing() =
@@ -129,11 +128,10 @@ class ClassifierRulesTest {
         assertStatus(ResultStatus.MODEL_HASH_MISMATCH, ModelRuntimeException.HashMismatch(id))
 
     @Test
-    fun incompatibleModelIsModelIncompatible() =
-        assertStatus(
-            ResultStatus.MODEL_INCOMPATIBLE,
-            ModelRuntimeException.IncompatibleModel(id, "other"),
-        )
+    fun incompatibleModelIsModelIncompatible() = assertStatus(
+        ResultStatus.MODEL_INCOMPATIBLE,
+        ModelRuntimeException.IncompatibleModel(id, "other")
+    )
 
     @Test
     fun loadFailedIsModelLoadFailed() =
@@ -234,7 +232,7 @@ class ClassifierRulesTest {
                 folder.newFolder(),
                 parameters,
                 floatArrayOf(0f, 0f),
-                batchSize = 1,
+                batchSize = 1
             )
 
         assertFailsWith<IllegalArgumentException> {
@@ -332,7 +330,7 @@ class ClassifierRulesTest {
                 ClassifierInput(RecordRef(""), "text"),
                 ClassifierInput(RecordRef("6003"), " "),
                 ClassifierInput(RecordRef("6004"), "text"),
-                ClassifierInput(RecordRef(Char(0xDE00).toString()), "text"),
+                ClassifierInput(RecordRef(Char(0xDE00).toString()), "text")
             )
         var runs = 0
         val mixed = fixture(beforeRun = { runs++ })
@@ -343,7 +341,7 @@ class ClassifierRulesTest {
         val invalid = ResultStatus.INPUT_INVALID
         assertEquals(
             listOf(ResultStatus.OK, invalid, invalid, ResultStatus.OK, invalid),
-            results.map { it.status },
+            results.map { it.status }
         )
         assertEquals(listOf(true, false, false, true, false), results.map { it.model != null })
         assertEquals(1, mixed.runtime.withModelCalls)
@@ -358,7 +356,7 @@ class ClassifierRulesTest {
                 ClassifierInput(RecordRef(""), "text"),
                 ClassifierInput(RecordRef("x".repeat(RECORD_ID_MAX_CODE_POINTS + 1)), "text"),
                 ClassifierInput(RecordRef(Char(0xD800).toString()), "text"),
-                ClassifierInput(RecordRef("7004"), ""),
+                ClassifierInput(RecordRef("7004"), "")
             )
         var runs = 0
         val refused = fixture(beforeRun = { runs++ })

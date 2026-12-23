@@ -1,6 +1,6 @@
 # semantic-matcher
 
-**Status:** the source and its unit tests are written. **Nothing is compiled yet, and no test has run.** The module is not in the Gradle build's project list yet.
+**Status:** the source and its unit tests are written. **The module compiles and its unit tests pass at GitHub. No model has run through it.** The module is in the Gradle build's project list.
 
 - **Owner:** AI/ML lead.
 - **Purpose:** rank civic records by closeness to a user's interest, on the device.
@@ -21,7 +21,7 @@
   - For a failure of the tokenizer, the assets reader or the vector index, only the part's name and the cause's type are recorded.
   - Calls block, so keep them off the main thread.
 - **Privacy:** an interest's text and vector are never stored, logged or put in a result.
-- **Checks:** `testDebugUnitTest`, with a substitute model and index (not run yet), and ktlint in the CI job `android-static-analysis` (not run on this module yet).
+- **Checks:** `testDebugUnitTest`, with a substitute model and index, and ktlint in the CI job `android-static-analysis`.
 - **Acceptance criteria:** issue #38. Not met until it compiles and its tests pass in CI.
 - **State:** there is no model, tokenizer or assets reader, and this module holds no vector index, so nothing can be ranked. No threshold is measured, so a match normally carries no uncertain mark.
 - **More:** [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [TESTING.md](TESTING.md) for the tests.

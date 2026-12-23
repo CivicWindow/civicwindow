@@ -14,7 +14,7 @@ class MlResultIdsTest {
         mapOf(
             "interest id" to ::isValidInterestId,
             "label id" to ::isValidLabelId,
-            "taxonomy version" to ::isValidTaxonomyVersion,
+            "taxonomy version" to ::isValidTaxonomyVersion
         )
 
     private val highSurrogate = Char(0xD83D)

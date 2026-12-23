@@ -27,7 +27,7 @@ class DefaultSemanticMatcher(
     private val assetsReader: MatcherAssetsReader,
     private val vectorIndex: VectorIndex,
     override val batchSize: Int = DEFAULT_BATCH_SIZE,
-    private val failureRecorder: FailureRecorder = FailureRecorder {},
+    private val failureRecorder: FailureRecorder = FailureRecorder {}
 ) : SemanticMatcher {
     private class Cached(val model: LoadedModel, val assets: MatcherAssets)
 
@@ -37,7 +37,7 @@ class DefaultSemanticMatcher(
     private class Batch(
         val model: ModelRef,
         val threshold: Double?,
-        val embeddings: List<Embedding>,
+        val embeddings: List<Embedding>
     )
 
     // Read and written only inside withModel, so the runtime's lock guards it. Keyed by the
@@ -96,7 +96,7 @@ class DefaultSemanticMatcher(
             interestId = id,
             model = model,
             matches = Ranking.ranked(scored, batch.threshold),
-            unrankedCount = unranked.takeIf { it > 0 },
+            unrankedCount = unranked.takeIf { it > 0 }
         )
     }
 
@@ -130,20 +130,18 @@ class DefaultSemanticMatcher(
             ?: if (usable.size < records.size) ResultStatus.INPUT_INVALID else ResultStatus.OK
     }
 
-    private fun embed(texts: List<String>): Batch =
-        try {
-            batchOf(texts)
-        } catch (ignored: ModelRuntimeException.UnloadFailed) {
-            // The previous model failed to close and nothing is loaded: one retry.
-            batchOf(texts)
-        }
+    private fun embed(texts: List<String>): Batch = try {
+        batchOf(texts)
+    } catch (ignored: ModelRuntimeException.UnloadFailed) {
+        // The previous model failed to close and nothing is loaded: one retry.
+        batchOf(texts)
+    }
 
-    private fun batchOf(texts: List<String>): Batch =
-        runtime.withModel(modelId) { model ->
-            val assets = assetsFor(model)
-            val ref = ModelRef(model.id.value, model.sha256.hex, model.companionsSha256.hex)
-            Batch(ref, assets.threshold, texts.map { one(model, assets, it) })
-        }
+    private fun batchOf(texts: List<String>): Batch = runtime.withModel(modelId) { model ->
+        val assets = assetsFor(model)
+        val ref = ModelRef(model.id.value, model.sha256.hex, model.companionsSha256.hex)
+        Batch(ref, assets.threshold, texts.map { one(model, assets, it) })
+    }
 
     /** One text. A failure is this text's alone; a JVM Error is not caught. */
     private fun one(model: LoadedModel, assets: MatcherAssets, text: String): Embedding {

@@ -58,23 +58,22 @@ class AssetsCacheTest {
                         "parameters",
                         fileName,
                         bytes.size.toLong(),
-                        Sha256(sha256Hex(bytes)),
-                    ),
-                ),
+                        Sha256(sha256Hex(bytes))
+                    )
+                )
         )
     }
 
-    private fun assets(taxonomyVersion: String, threshold: Double) =
-        ClassifierAssets(
-            TextTokenizer { listOf(LongTensor("ids", listOf(1, 1), longArrayOf(1))) },
-            ClassifierParameters(
-                taxonomyVersion,
-                listOf("topic_a"),
-                threshold,
-                1.0,
-                Activation.SIGMOID,
-            ),
+    private fun assets(taxonomyVersion: String, threshold: Double) = ClassifierAssets(
+        TextTokenizer { listOf(LongTensor("ids", listOf(1, 1), longArrayOf(1))) },
+        ClassifierParameters(
+            taxonomyVersion,
+            listOf("topic_a"),
+            threshold,
+            1.0,
+            Activation.SIGMOID
         )
+    )
 
     /** Counts the read and chooses the assets by the bytes the runtime gave. */
     private fun read(companions: Map<String, ByteBuffer>): ClassifierAssets {

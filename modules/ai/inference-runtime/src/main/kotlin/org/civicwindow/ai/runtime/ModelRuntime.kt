@@ -15,12 +15,12 @@ value class ModelId(val value: String) {
         }
         if (value.length > MAX_LENGTH) {
             throw ModelRuntimeException.InvalidModelId(
-                "The model name is longer than $MAX_LENGTH characters.",
+                "The model name is longer than $MAX_LENGTH characters."
             )
         }
         if (!ALLOWED.matches(value)) {
             throw ModelRuntimeException.InvalidModelId(
-                "The model name holds a character that is not allowed.",
+                "The model name holds a character that is not allowed."
             )
         }
     }
@@ -45,7 +45,7 @@ class LoadedModel internal constructor(
     val id: ModelId,
     val sha256: Sha256,
     val companionsSha256: Sha256,
-    val version: String,
+    val version: String
 )
 
 /**

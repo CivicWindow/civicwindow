@@ -19,7 +19,7 @@ class DefaultCivicClassifier(
     private val modelId: ModelId,
     private val assetsReader: ClassifierAssetsReader,
     override val batchSize: Int = DEFAULT_BATCH_SIZE,
-    private val failureRecorder: FailureRecorder = FailureRecorder {},
+    private val failureRecorder: FailureRecorder = FailureRecorder {}
 ) : CivicClassifier {
     private class Cached(val model: LoadedModel, val assets: ClassifierAssets)
 
@@ -50,21 +50,20 @@ class DefaultCivicClassifier(
     private fun refused(input: ClassifierInput) =
         ClassifierResult(ResultStatus.INPUT_INVALID, input.record)
 
-    private fun loaded(inputs: List<ClassifierInput>): List<ClassifierResult> =
+    private fun loaded(inputs: List<ClassifierInput>): List<ClassifierResult> = try {
         try {
-            try {
-                batch(inputs)
-            } catch (ignored: ModelRuntimeException.UnloadFailed) {
-                // The previous model failed to close and nothing is loaded: one retry.
-                batch(inputs)
-            }
-        } catch (error: ModelRuntimeException) {
-            failed(inputs, statusOf(error))
-        } catch (error: PortException) {
-            // Only the assets reader throws out of a batch.
-            failureRecorder.record(error.failure)
-            failed(inputs, ResultStatus.MODEL_LOAD_FAILED)
+            batch(inputs)
+        } catch (ignored: ModelRuntimeException.UnloadFailed) {
+            // The previous model failed to close and nothing is loaded: one retry.
+            batch(inputs)
         }
+    } catch (error: ModelRuntimeException) {
+        failed(inputs, statusOf(error))
+    } catch (error: PortException) {
+        // Only the assets reader throws out of a batch.
+        failureRecorder.record(error.failure)
+        failed(inputs, ResultStatus.MODEL_LOAD_FAILED)
+    }
 
     private fun failed(inputs: List<ClassifierInput>, status: ResultStatus) =
         inputs.map { ClassifierResult(status, it.record) }
@@ -89,7 +88,7 @@ class DefaultCivicClassifier(
         model: LoadedModel,
         ref: ModelRef,
         assets: ClassifierAssets,
-        input: ClassifierInput,
+        input: ClassifierInput
     ): ClassifierResult {
         fun failure(status: ResultStatus) = ClassifierResult(status, input.record, ref)
 
@@ -123,7 +122,7 @@ class DefaultCivicClassifier(
             record = input.record,
             model = ref,
             taxonomyVersion = assets.parameters.taxonomyVersion,
-            labels = labels,
+            labels = labels
         )
     }
 }

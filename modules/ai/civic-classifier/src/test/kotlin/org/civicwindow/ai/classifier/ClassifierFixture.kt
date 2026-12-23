@@ -19,10 +19,9 @@ import org.civicwindow.ai.runtime.Tensor
 import org.civicwindow.contracts.ml.ClassifierResult
 import org.civicwindow.contracts.ml.RecordRef
 
-internal fun sha256Hex(bytes: ByteArray): String =
-    MessageDigest.getInstance("SHA-256")
-        .digest(bytes)
-        .joinToString("") { it.toUByte().toString(16).padStart(2, '0') }
+internal fun sha256Hex(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
+    .digest(bytes)
+    .joinToString("") { it.toUByte().toString(16).padStart(2, '0') }
 
 /**
  * SUBSTITUTE engine: it returns the given raw scores for any input, after [beforeRun]. It
@@ -30,19 +29,18 @@ internal fun sha256Hex(bytes: ByteArray): String =
  */
 internal class SubstituteEngine(
     private val scores: FloatArray,
-    private val beforeRun: () -> Unit,
+    private val beforeRun: () -> Unit
 ) : InferenceEngine {
     override val runtimeName = "substitute"
 
-    override fun load(model: ByteBuffer): EngineModel =
-        object : EngineModel {
-            override fun run(inputs: List<Tensor>): List<Tensor> {
-                beforeRun()
-                return listOf(FloatTensor("scores", listOf(1, scores.size), scores))
-            }
-
-            override fun close() = Unit
+    override fun load(model: ByteBuffer): EngineModel = object : EngineModel {
+        override fun run(inputs: List<Tensor>): List<Tensor> {
+            beforeRun()
+            return listOf(FloatTensor("scores", listOf(1, scores.size), scores))
         }
+
+        override fun close() = Unit
+    }
 }
 
 /**
@@ -51,7 +49,7 @@ internal class SubstituteEngine(
  */
 internal class CountingRuntime(
     private val real: ModelRuntime,
-    private val unloadFailures: Int,
+    private val unloadFailures: Int
 ) : ModelRuntime by real {
     var withModelCalls = 0
 
@@ -77,7 +75,7 @@ internal class ClassifierFixture(
     manifestCompanionHash: String? = null,
     batchSize: Int = DEFAULT_BATCH_SIZE,
     beforeRun: () -> Unit = {},
-    unloadFailures: Int = 0,
+    unloadFailures: Int = 0
 ) {
     val failures = mutableListOf<PortFailure>()
 
@@ -110,9 +108,9 @@ internal class ClassifierFixture(
                             "parameters",
                             "parameters.bin",
                             companionBytes.size.toLong(),
-                            Sha256(manifestCompanionHash ?: sha256Hex(companionBytes)),
-                        ),
-                    ),
+                            Sha256(manifestCompanionHash ?: sha256Hex(companionBytes))
+                        )
+                    )
             )
         val engine = SubstituteEngine(scores, beforeRun)
         runtime = CountingRuntime(DefaultModelRuntime({ entry }, folder, engine), unloadFailures)

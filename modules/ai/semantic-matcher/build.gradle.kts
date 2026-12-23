@@ -1,4 +1,5 @@
-// DRAFT: not built. An Android library, because inference-runtime is one.
+// DRAFT: compiles and its unit tests pass at GitHub; no model has run through it.
+// An Android library, because inference-runtime is one.
 
 plugins {
     id("civicwindow.android-library")
@@ -12,7 +13,7 @@ android {
         unitTests.all {
             it.systemProperty(
                 "civicwindow.mlExamples",
-                rootProject.file("schemas/ml_result/examples").path,
+                rootProject.file("schemas/ml_result/examples").path
             )
         }
     }

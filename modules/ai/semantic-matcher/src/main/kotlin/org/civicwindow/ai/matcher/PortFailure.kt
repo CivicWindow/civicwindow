@@ -21,12 +21,11 @@ internal class PortException(val failure: PortFailure) : Exception()
  * Runs a call into a supplied part. Any exception becomes a [PortException]; a JVM Error is
  * not caught.
  */
-internal fun <T> guarded(port: Port, call: () -> T): T =
-    try {
-        call()
-    } catch (error: Exception) {
-        if (error is InterruptedException) {
-            Thread.currentThread().interrupt()
-        }
-        throw PortException(PortFailure(port, error.javaClass.simpleName))
+internal fun <T> guarded(port: Port, call: () -> T): T = try {
+    call()
+} catch (error: Exception) {
+    if (error is InterruptedException) {
+        Thread.currentThread().interrupt()
     }
+    throw PortException(PortFailure(port, error.javaClass.simpleName))
+}

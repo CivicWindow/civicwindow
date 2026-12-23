@@ -36,23 +36,21 @@ class ResultJsonWriterTest {
 
     private fun written(result: MatcherResult): String = assertNotNull(writer.write(result))
 
-    private fun classified(record: String, labels: List<LabelResult>) =
-        ClassifierResult(
-            ResultStatus.OK,
-            RecordRef(record),
-            classifierModel,
-            "pending-L111",
-            labels,
-        )
+    private fun classified(record: String, labels: List<LabelResult>) = ClassifierResult(
+        ResultStatus.OK,
+        RecordRef(record),
+        classifierModel,
+        "pending-L111",
+        labels
+    )
 
-    private fun matched(matches: List<MatchResult>, unrankedCount: Int? = null) =
-        MatcherResult(
-            ResultStatus.OK,
-            "interest-example-1",
-            matcherModel,
-            matches,
-            unrankedCount,
-        )
+    private fun matched(matches: List<MatchResult>, unrankedCount: Int? = null) = MatcherResult(
+        ResultStatus.OK,
+        "interest-example-1",
+        matcherModel,
+        matches,
+        unrankedCount
+    )
 
     /** The smallest result that holds a record id. */
     private fun withId(id: String) = ClassifierResult(ResultStatus.MODEL_MISSING, RecordRef(id))
@@ -76,11 +74,11 @@ class ResultJsonWriterTest {
         val labels =
             listOf(
                 LabelResult("topic_a", 0.91, 0.5, false),
-                LabelResult("topic_b", 0.12, 0.5, true),
+                LabelResult("topic_b", 0.12, 0.5, true)
             )
         assertEquals(
             example("classifier_valid_mixed"),
-            written(classified("record-1001", labels)),
+            written(classified("record-1001", labels))
         )
     }
 
@@ -89,7 +87,7 @@ class ResultJsonWriterTest {
         val labels = listOf(LabelResult("topic_c", 0.5, 0.5, false, 2))
         assertEquals(
             example("classifier_valid_at_threshold"),
-            written(classified("record-1002", labels)),
+            written(classified("record-1002", labels))
         )
     }
 
@@ -104,7 +102,7 @@ class ResultJsonWriterTest {
         val matches =
             listOf(
                 MatchResult(RecordRef("record-2001"), 0.7, 1, 0.5, false),
-                MatchResult(RecordRef("record-2002"), 0.2, 2, 0.5, true),
+                MatchResult(RecordRef("record-2002"), 0.2, 2, 0.5, true)
             )
         assertEquals(example("matcher_valid_with_threshold"), written(matched(matches)))
     }
@@ -115,7 +113,7 @@ class ResultJsonWriterTest {
         val matches =
             listOf(
                 MatchResult(RecordRef("record-2001"), 1.0, 1),
-                MatchResult(RecordRef("record-2002"), -1.0, 2),
+                MatchResult(RecordRef("record-2002"), -1.0, 2)
             )
         assertEquals(example("matcher_valid_score_bounds"), written(matched(matches)))
     }
@@ -187,7 +185,7 @@ class ResultJsonWriterTest {
         val matches =
             listOf(
                 MatchResult(RecordRef("record-2001"), 0.7, 1),
-                MatchResult(RecordRef(""), 0.2, 2),
+                MatchResult(RecordRef(""), 0.2, 2)
             )
         assertRefusedOnce(writer.write(matched(matches)))
     }
@@ -211,7 +209,7 @@ class ResultJsonWriterTest {
                 1.0 to "1",
                 0.5 to "0.5",
                 0.000001 to "0.000001",
-                0.123457 to "0.123457",
+                0.123457 to "0.123457"
             )
         for ((value, text) in expected) {
             val label = LabelResult("topic_a", value, 0.5, isUncertain(value, 0.5))

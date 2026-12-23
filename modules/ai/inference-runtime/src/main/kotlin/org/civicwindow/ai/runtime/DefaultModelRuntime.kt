@@ -27,12 +27,12 @@ class DefaultModelRuntime internal constructor(
     private val modelDirectory: File,
     private val engine: InferenceEngine,
     private val openChannel: (File) -> FileChannel,
-    private val faultBeforeHash: (ByteBuffer) -> Unit = {},
+    private val faultBeforeHash: (ByteBuffer) -> Unit = {}
 ) : ModelRuntime {
     constructor(
         manifest: ManifestSource,
         modelDirectory: File,
-        engine: InferenceEngine,
+        engine: InferenceEngine
     ) : this(manifest, modelDirectory, engine, { FileInputStream(it).channel })
 
     private class Verified(val channel: FileChannel, val bytes: MappedByteBuffer)
@@ -42,7 +42,7 @@ class DefaultModelRuntime internal constructor(
         val entry: ModelEntry,
         val engineModel: EngineModel,
         val verified: Verified,
-        val companions: Map<String, MappedByteBuffer>,
+        val companions: Map<String, MappedByteBuffer>
     )
 
     private val lock = Any()
@@ -102,23 +102,22 @@ class DefaultModelRuntime internal constructor(
         mapped.mapValues { it.value.asReadOnlyBuffer() }
     }
 
-    override fun run(model: LoadedModel, inputs: List<Tensor>): List<Tensor> =
-        synchronized(lock) {
-            val held = current
-            if (held == null || held.info !== model) {
-                throw ModelRuntimeException.ModelNotLoaded(model.id)
-            }
-            if (inputs.isEmpty()) {
-                throw ModelRuntimeException.BadInput("No input tensor was given.")
-            }
-            try {
-                held.engineModel.run(inputs)
-            } catch (error: ModelRuntimeException) {
-                throw error
-            } catch (error: Exception) {
-                throw ModelRuntimeException.RunFailed(model.id, typeOf(error))
-            }
+    override fun run(model: LoadedModel, inputs: List<Tensor>): List<Tensor> = synchronized(lock) {
+        val held = current
+        if (held == null || held.info !== model) {
+            throw ModelRuntimeException.ModelNotLoaded(model.id)
         }
+        if (inputs.isEmpty()) {
+            throw ModelRuntimeException.BadInput("No input tensor was given.")
+        }
+        try {
+            held.engineModel.run(inputs)
+        } catch (error: ModelRuntimeException) {
+            throw error
+        } catch (error: Exception) {
+            throw ModelRuntimeException.RunFailed(model.id, typeOf(error))
+        }
+    }
 
     override fun unload() {
         synchronized(lock) { release() }
@@ -159,7 +158,7 @@ class DefaultModelRuntime internal constructor(
                     companion.fileName,
                     companion.sizeBytes,
                     companion.sha256,
-                    companion.name,
+                    companion.name
                 )
             closeQuietly(verified.channel)
             companion.name to verified.bytes
@@ -183,7 +182,7 @@ class DefaultModelRuntime internal constructor(
         fileName: String,
         sizeBytes: Long,
         sha256: Sha256,
-        companion: String? = null,
+        companion: String? = null
     ): Verified {
         var channel: FileChannel? = null
         var passed = false
@@ -197,7 +196,7 @@ class DefaultModelRuntime internal constructor(
                 throw ModelRuntimeException.LoadFailed(
                     id,
                     "FileTooLargeToMap",
-                    companion = companion,
+                    companion = companion
                 )
             }
             val bytes = opened.map(FileChannel.MapMode.READ_ONLY, 0, sizeBytes)
@@ -223,19 +222,18 @@ class DefaultModelRuntime internal constructor(
      * Hashes a mapping. Reading a mapped file that has shrunk is reported by the JVM as an
      * [InternalError]; only that Error, and only here, becomes a named failure.
      */
-    private fun hashOf(id: ModelId, bytes: MappedByteBuffer, companion: String?): Sha256 =
-        try {
-            faultBeforeHash(bytes.duplicate())
-            Sha256.of(bytes)
-        } catch (error: InternalError) {
-            throw ModelRuntimeException.LoadFailed(id, typeOf(error), companion = companion)
-        }
+    private fun hashOf(id: ModelId, bytes: MappedByteBuffer, companion: String?): Sha256 = try {
+        faultBeforeHash(bytes.duplicate())
+        Sha256.of(bytes)
+    } catch (error: InternalError) {
+        throw ModelRuntimeException.LoadFailed(id, typeOf(error), companion = companion)
+    }
 
     private fun plainFile(
         id: ModelId,
         fileName: String,
         sizeBytes: Long,
-        companion: String?,
+        companion: String?
     ): File {
         if (fileName.any { it == '/' || it == '\\' } || fileName == "." || fileName == "..") {
             throw ModelRuntimeException.InvalidModelPath(id, companion)

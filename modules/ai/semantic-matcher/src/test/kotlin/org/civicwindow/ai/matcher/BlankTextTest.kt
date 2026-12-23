@@ -43,7 +43,7 @@ class BlankTextTest {
                 RecordText(exampleRecord("2001"), "record words"),
                 RecordText(exampleRecord("2002"), ""),
                 RecordText(exampleRecord("2003"), " \t\n"),
-                RecordText(exampleRecord("2004"), "record words"),
+                RecordText(exampleRecord("2004"), "record words")
             )
 
         val status = fixture.matcher.index(texts)

@@ -1,12 +1,12 @@
 # inference-runtime: testing
 
-**Status:** No test has been run. The module is not wired into the Gradle build.
+**Status:** The module compiles and its unit tests pass at GitHub. No model has run through it. The module is in the Gradle build's project list.
 
 **All tests use `SubstituteEngine`, a substitute.** It runs no model. The tests show this module's own logic only and cannot qualify a release.
 
 ## Command
 
-Once the module is wired in, `testDebugUnitTest` runs these tests.
+`testDebugUnitTest` runs these tests.
 
 ## What is covered
 

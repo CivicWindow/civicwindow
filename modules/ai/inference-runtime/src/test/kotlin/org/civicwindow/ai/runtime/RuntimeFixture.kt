@@ -54,7 +54,7 @@ internal fun settledState(thread: Thread): Thread.State {
 /** Two small model files in [directory], their manifest, and a runtime on the substitute. */
 internal class RuntimeFixture(
     val directory: File,
-    openChannel: (File) -> FileChannel = { FileInputStream(it).channel },
+    openChannel: (File) -> FileChannel = { FileInputStream(it).channel }
 ) {
     val engine = SubstituteEngine()
     val entries = mutableMapOf<ModelId, ModelEntry>()
@@ -80,7 +80,7 @@ internal class RuntimeFixture(
                 reads.add(file.name)
                 openChannel(file)
             },
-            { buffer -> faultBeforeHash(buffer) },
+            { buffer -> faultBeforeHash(buffer) }
         )
 
     init {
@@ -97,7 +97,7 @@ internal class RuntimeFixture(
                 sizeBytes = bytes.size.toLong(),
                 sha256 = Sha256(sha256),
                 runtime = SubstituteEngine.NAME,
-                version = "1",
+                version = "1"
             )
     }
 
@@ -107,7 +107,7 @@ internal class RuntimeFixture(
         entries[MODEL_A] =
             entries.getValue(MODEL_A).copy(
                 companions =
-                    listOf(CompanionFile("tokenizer", "tokenizer.bin", 5, Sha256(SHA_HELLO))),
+                    listOf(CompanionFile("tokenizer", "tokenizer.bin", 5, Sha256(SHA_HELLO)))
             )
     }
 
@@ -120,8 +120,8 @@ internal class RuntimeFixture(
                 companions =
                     listOf(
                         CompanionFile("tokenizer", "tokenizer.bin", 5, Sha256(SHA_HELLO)),
-                        CompanionFile("parameters", "parameters.bin", 3, Sha256(SHA_ABC)),
-                    ),
+                        CompanionFile("parameters", "parameters.bin", 3, Sha256(SHA_ABC))
+                    )
             )
     }
 

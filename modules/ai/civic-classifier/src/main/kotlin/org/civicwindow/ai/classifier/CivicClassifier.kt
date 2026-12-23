@@ -42,7 +42,7 @@ data class ClassifierParameters(
     val labelIds: List<String>,
     val threshold: Double,
     val temperature: Double,
-    val activation: Activation,
+    val activation: Activation
 ) {
     init {
         require(isValidTaxonomyVersion(taxonomyVersion)) { "The taxonomy version is not valid." }

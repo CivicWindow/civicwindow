@@ -61,8 +61,7 @@ class SubstituteEngine : InferenceEngine {
         return Model(name, bytes.first())
     }
 
-    private inner class Model(private val name: Char, private val firstByte: Byte) :
-        EngineModel {
+    private inner class Model(private val name: Char, private val firstByte: Byte) : EngineModel {
         override fun run(inputs: List<Tensor>): List<Tensor> {
             events.add("run:$name")
             if (holdRun) {

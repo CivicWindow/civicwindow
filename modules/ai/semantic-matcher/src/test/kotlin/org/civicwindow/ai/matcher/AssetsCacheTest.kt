@@ -46,10 +46,9 @@ class AssetsCacheTest {
     private var entry = first
     private var reads = 0
 
-    private fun sha256Hex(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest(bytes)
-            .joinToString("") { it.toUByte().toString(16).padStart(2, '0') }
+    private fun sha256Hex(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
+        .digest(bytes)
+        .joinToString("") { it.toUByte().toString(16).padStart(2, '0') }
 
     /** The same model file with one companion, always named `parameters`. */
     private fun entryWith(fileName: String, text: String): ModelEntry {
@@ -67,9 +66,9 @@ class AssetsCacheTest {
                         "parameters",
                         fileName,
                         bytes.size.toLong(),
-                        Sha256(sha256Hex(bytes)),
-                    ),
-                ),
+                        Sha256(sha256Hex(bytes))
+                    )
+                )
         )
     }
 
@@ -79,11 +78,10 @@ class AssetsCacheTest {
         return ModelPair(sha256Hex(modelBytes), sha256Hex(line.toByteArray()))
     }
 
-    private fun assets(threshold: Double) =
-        MatcherAssets(
-            TextTokenizer { listOf(LongTensor("ids", listOf(1, 1), longArrayOf(1))) },
-            threshold,
-        )
+    private fun assets(threshold: Double) = MatcherAssets(
+        TextTokenizer { listOf(LongTensor("ids", listOf(1, 1), longArrayOf(1))) },
+        threshold
+    )
 
     /** Counts the read and chooses the assets by the bytes the runtime gave. */
     private fun read(companions: Map<String, ByteBuffer>): MatcherAssets {

@@ -32,20 +32,19 @@ internal const val NO_COMPANIONS =
  */
 internal class SubstituteEngine(
     private val nextOutput: () -> FloatArray,
-    private val beforeRun: () -> Unit,
+    private val beforeRun: () -> Unit
 ) : InferenceEngine {
     override val runtimeName = "substitute"
 
-    override fun load(model: ByteBuffer): EngineModel =
-        object : EngineModel {
-            override fun run(inputs: List<Tensor>): List<Tensor> {
-                beforeRun()
-                val output = nextOutput()
-                return listOf(FloatTensor("embedding", listOf(1, output.size), output))
-            }
-
-            override fun close() = Unit
+    override fun load(model: ByteBuffer): EngineModel = object : EngineModel {
+        override fun run(inputs: List<Tensor>): List<Tensor> {
+            beforeRun()
+            val output = nextOutput()
+            return listOf(FloatTensor("embedding", listOf(1, output.size), output))
         }
+
+        override fun close() = Unit
+    }
 }
 
 /** SUBSTITUTE index in memory. */
@@ -75,7 +74,7 @@ internal class SubstituteIndex : VectorIndex {
  */
 internal class CountingRuntime(
     private val real: ModelRuntime,
-    private val unloadFailures: Int,
+    private val unloadFailures: Int
 ) : ModelRuntime by real {
     var withModelCalls = 0
 
@@ -100,7 +99,7 @@ internal class MatcherFixture(
     batchSize: Int = DEFAULT_BATCH_SIZE,
     beforeRun: () -> Unit = {},
     unloadFailures: Int = 0,
-    nextOutput: () -> FloatArray = { output },
+    nextOutput: () -> FloatArray = { output }
 ) {
     val failures = mutableListOf<PortFailure>()
 
@@ -125,7 +124,7 @@ internal class MatcherFixture(
                 sizeBytes = modelBytes.size.toLong(),
                 sha256 = Sha256(modelHash),
                 runtime = "substitute",
-                version = "0",
+                version = "0"
             )
         val engine = SubstituteEngine(nextOutput, beforeRun)
         runtime = CountingRuntime(DefaultModelRuntime({ entry }, folder, engine), unloadFailures)
@@ -135,7 +134,7 @@ internal class MatcherFixture(
                 id,
                 reader,
                 failingIndex ?: index,
-                batchSize,
+                batchSize
             ) { failures += it }
     }
 

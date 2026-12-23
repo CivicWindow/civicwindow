@@ -1,12 +1,12 @@
 # semantic-matcher: testing
 
-**Status:** Nothing has been compiled and no test has been run. The module is not in the Gradle build's project list yet.
+**Status:** The module compiles and its unit tests pass at GitHub. No model has run through it. The module is in the Gradle build's project list.
 
 **Every test that runs the matcher uses a substitute model and a substitute index.** The tests show this module's own logic only. They say nothing about how relevant a ranking is, and they cannot qualify a release.
 
 ## Command
 
-Once the module is in the project list, `./gradlew :modules:ai:semantic-matcher:testDebugUnitTest` runs these tests. In CI the job `android-unit-tests` runs `testDebugUnitTest` for every Android project in the list.
+`./gradlew :modules:ai:semantic-matcher:testDebugUnitTest` runs these tests. In CI the job `android-unit-tests` runs `testDebugUnitTest` for every Android project in the list.
 
 Run them through Gradle. `SemanticMatcherTest` reads the contract's example `matcher_valid_five_ranked.json` from `schemas/ml_result/examples`, and the build passes that folder in as the system property `civicwindow.mlExamples`. Without the property the test fails with a message that says so.
 

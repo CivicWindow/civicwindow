@@ -28,10 +28,8 @@ class PortFailureTest {
 
     private val brokenIndex =
         object : VectorIndex {
-            override fun vectors(
-                pair: ModelPair,
-                records: List<RecordRef>,
-            ): List<StoredVector> = throw IllegalStateException("private words")
+            override fun vectors(pair: ModelPair, records: List<RecordRef>): List<StoredVector> =
+                throw IllegalStateException("private words")
 
             override fun put(vectors: List<StoredVector>): Unit =
                 throw UnsupportedOperationException("private words")
@@ -54,7 +52,7 @@ class PortFailureTest {
         assertEquals(ResultStatus.INFERENCE_FAILED, indexed)
         assertEquals(
             List(2) { PortFailure(Port.TOKENIZER, "IllegalArgumentException") },
-            fixture.failures,
+            fixture.failures
         )
     }
 
@@ -71,7 +69,7 @@ class PortFailureTest {
         assertEquals(ResultStatus.MODEL_LOAD_FAILED, indexed)
         assertEquals(
             List(2) { PortFailure(Port.ASSETS_READER, "IllegalStateException") },
-            fixture.failures,
+            fixture.failures
         )
     }
 
@@ -89,9 +87,9 @@ class PortFailureTest {
         assertEquals(
             listOf(
                 PortFailure(Port.VECTOR_INDEX, "IllegalStateException"),
-                PortFailure(Port.VECTOR_INDEX, "UnsupportedOperationException"),
+                PortFailure(Port.VECTOR_INDEX, "UnsupportedOperationException")
             ),
-            fixture.failures,
+            fixture.failures
         )
     }
 

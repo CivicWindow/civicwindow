@@ -1,12 +1,12 @@
 # civic-classifier: testing
 
-**Status:** The tests are written. **None has been compiled or run.** The module is not in the Gradle build's project list.
+**Status:** The tests are written. **The module compiles and its unit tests pass at GitHub. No model has run through it.** The module is in the Gradle build's project list.
 
 **Every test that runs the classifier uses a substitute.** `SubstituteEngine` returns the scores it is given for any input and runs no model. The tokenizer in most tests is a substitute too, and returns one fixed tensor whatever the text is. Some tests use a substitute `ModelRuntime` whose load always throws a chosen error. The tests show this module's own logic only and cannot qualify a release.
 
 ## Command
 
-Once the module is in the project list, `testDebugUnitTest` runs these tests. The workflow file names two jobs that bear on them: `android-unit-tests`, written to run `testDebugUnitTest`, and `android-static-analysis`, written to run `ktlintCheck` and `lintDebug`. Neither job has seen this module, and the job names and commands are not confirmed by a run.
+`testDebugUnitTest` runs these tests. The workflow file names two jobs that bear on them: `android-unit-tests`, written to run `testDebugUnitTest`, and `android-static-analysis`, written to run `ktlintCheck` and `lintDebug`. The unit tests of this module pass at GitHub.
 
 JUnit 4 and kotlin-test come from the shared build plugin. Whether kotlin-test resolves to its JUnit 4 variant is one of the things that plugin says is to be checked at the first build.
 
@@ -43,8 +43,7 @@ There is no shared test fixture. Use the real `DefaultModelRuntime` with your ow
 
 ## Open
 
-- **Nothing is compiled.** A test may fail to build, fail, or break the ktlint rules.
-- **The example file.** Whether `classifier_valid_mixed.json` is in `schemas/ml_result/examples` when the module is wired in is to be checked.
+- **No model has run through this module.** It compiles and its unit tests pass at GitHub.
 
 ## What is not covered
 

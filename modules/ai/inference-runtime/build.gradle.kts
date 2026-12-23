@@ -1,4 +1,5 @@
-// DRAFT: not built. An Android library is this draft's proposal, not yet an accepted decision.
+// DRAFT: compiles and its unit tests pass at GitHub; no model has run through it.
+// An Android library is this draft's proposal, not yet an accepted decision.
 //
 // The inference-runtime module. It depends on no other project and declares no dependency: the
 // test libraries come from the civicwindow.testing plugin, and no runtime library is added

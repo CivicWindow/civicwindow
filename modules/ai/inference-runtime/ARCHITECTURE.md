@@ -1,6 +1,6 @@
 # inference-runtime: architecture
 
-**Status:** Describes code that has not been compiled or run. No inference runtime is chosen (ADR-0004).
+**Status:** The module compiles and its unit tests pass at GitHub. No model has run through it. No inference runtime is chosen (ADR-0004).
 
 ## Parts
 

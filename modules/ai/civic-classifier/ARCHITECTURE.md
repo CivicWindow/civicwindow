@@ -1,6 +1,6 @@
 # civic-classifier: architecture
 
-**Status:** Describes code that has not been compiled or run. There is no tokenizer, no reader of a parameters file and no model, so no record can be classified yet. The module is not in the Gradle build's project list.
+**Status:** The module compiles and its unit tests pass at GitHub. No model has run through it. There is no tokenizer, no reader of a parameters file and no model, so no record can be classified yet. The module is in the Gradle build's project list.
 
 ## Parts
 

@@ -22,7 +22,7 @@ sealed class ModelRuntimeException(message: String, cause: Throwable? = null) :
 
     class InvalidModelPath(val id: ModelId, val companion: String? = null) :
         ModelRuntimeException(
-            "${fileOf(id, companion)} is not a plain name in the model folder.",
+            "${fileOf(id, companion)} is not a plain name in the model folder."
         )
 
     class ModelFileMissing(val id: ModelId, val companion: String? = null) :
@@ -45,7 +45,7 @@ sealed class ModelRuntimeException(message: String, cause: Throwable? = null) :
         val id: ModelId,
         val causeType: String,
         cause: Throwable? = null,
-        val companion: String? = null,
+        val companion: String? = null
     ) : ModelRuntimeException("${fileOf(id, companion)} did not load: $causeType.", cause)
 
     /**
@@ -66,9 +66,8 @@ sealed class ModelRuntimeException(message: String, cause: Throwable? = null) :
         ModelRuntimeException("Model ${id.value} failed to run: $causeType.")
 }
 
-private fun fileOf(id: ModelId, companion: String?): String =
-    if (companion == null) {
-        "The file of model ${id.value}"
-    } else {
-        "Companion $companion of model ${id.value}"
-    }
+private fun fileOf(id: ModelId, companion: String?): String = if (companion == null) {
+    "The file of model ${id.value}"
+} else {
+    "Companion $companion of model ${id.value}"
+}

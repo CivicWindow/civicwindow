@@ -1,6 +1,6 @@
 # inference-runtime
 
-**Owner:** AI/ML lead. **Status:** The runtime-neutral part is written, with unit tests on a substitute engine. **It has not been compiled or run**, it is not wired into the Gradle build, and no inference runtime is chosen (ADR-0004), so **no model can run through it**.
+**Owner:** AI/ML lead. **Status:** The runtime-neutral part is written, with unit tests on a substitute engine. It is in the Gradle build's project list. **The module compiles and its unit tests pass at GitHub. No model has run through it**, and no inference runtime is chosen (ADR-0004), so **no model can run through it**.
 
 **Purpose:** Loads compatible on-device model artifacts and reports unavailable or incompatible model states clearly. At most one model is loaded at a time.
 

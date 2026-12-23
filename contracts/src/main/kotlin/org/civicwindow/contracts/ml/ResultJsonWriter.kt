@@ -44,7 +44,7 @@ class ResultJsonWriter(private val recorder: RefusalRecorder = RefusalRecorder {
             "record" to record(result.record),
             "model" to result.model?.let { model(it) },
             "taxonomy_version" to result.taxonomyVersion?.let { string(it) },
-            "labels" to result.labels?.let { labels -> arrayOf(labels.map { label(it) }) },
+            "labels" to result.labels?.let { labels -> arrayOf(labels.map { label(it) }) }
         )
     }
 
@@ -61,7 +61,7 @@ class ResultJsonWriter(private val recorder: RefusalRecorder = RefusalRecorder {
             "interest_id" to string(result.interestId),
             "model" to result.model?.let { model(it) },
             "matches" to result.matches?.let { matches -> arrayOf(matches.map { match(it) }) },
-            "unranked_count" to result.unrankedCount?.toString(),
+            "unranked_count" to result.unrankedCount?.toString()
         )
     }
 
@@ -77,53 +77,48 @@ class ResultJsonWriter(private val recorder: RefusalRecorder = RefusalRecorder {
 
     private fun record(record: RecordRef): String = objectOf("id" to string(record.id))
 
-    private fun model(model: ModelRef): String =
-        objectOf(
-            "name" to string(model.name),
-            "sha256" to string(model.sha256),
-            "companions_sha256" to string(model.companionsSha256),
-        )
+    private fun model(model: ModelRef): String = objectOf(
+        "name" to string(model.name),
+        "sha256" to string(model.sha256),
+        "companions_sha256" to string(model.companionsSha256)
+    )
 
-    private fun label(label: LabelResult): String =
-        objectOf(
-            "label_id" to string(label.labelId),
-            "confidence" to number(label.confidence),
-            "threshold" to number(label.threshold),
-            "uncertain" to label.uncertain.toString(),
-            "chunk_index" to label.chunkIndex?.toString(),
-        )
+    private fun label(label: LabelResult): String = objectOf(
+        "label_id" to string(label.labelId),
+        "confidence" to number(label.confidence),
+        "threshold" to number(label.threshold),
+        "uncertain" to label.uncertain.toString(),
+        "chunk_index" to label.chunkIndex?.toString()
+    )
 
-    private fun match(match: MatchResult): String =
-        objectOf(
-            "record" to record(match.record),
-            "score" to number(match.score),
-            "rank" to match.rank.toString(),
-            "threshold" to match.threshold?.let { number(it) },
-            "uncertain" to match.uncertain?.toString(),
-            "chunk_index" to match.chunkIndex?.toString(),
-        )
+    private fun match(match: MatchResult): String = objectOf(
+        "record" to record(match.record),
+        "score" to number(match.score),
+        "rank" to match.rank.toString(),
+        "threshold" to match.threshold?.let { number(it) },
+        "uncertain" to match.uncertain?.toString(),
+        "chunk_index" to match.chunkIndex?.toString()
+    )
 
     /** An object of the [members] whose JSON is not null, in the order given. */
-    private fun objectOf(vararg members: Pair<String, String?>): String =
-        members
-            .filter { (_, json) -> json != null }
-            .joinToString(",", "{", "}") { (name, json) -> "${string(name)}:$json" }
+    private fun objectOf(vararg members: Pair<String, String?>): String = members
+        .filter { (_, json) -> json != null }
+        .joinToString(",", "{", "}") { (name, json) -> "${string(name)}:$json" }
 
     private fun arrayOf(items: List<String>): String = items.joinToString(",", "[", "]")
 
     /** A JSON string. Only the quote, the backslash and U+0000 to U+001F are escaped. */
-    private fun string(value: String): String =
-        buildString {
-            append('"')
-            for (char in value) {
-                when {
-                    char == '"' || char == '\\' -> append('\\').append(char)
-                    char < ' ' -> append("\\u").append(hex(char))
-                    else -> append(char)
-                }
+    private fun string(value: String): String = buildString {
+        append('"')
+        for (char in value) {
+            when {
+                char == '"' || char == '\\' -> append('\\').append(char)
+                char < ' ' -> append("\\u").append(hex(char))
+                else -> append(char)
             }
-            append('"')
         }
+        append('"')
+    }
 
     private fun hex(char: Char): String = char.code.toString(16).padStart(4, '0')
 

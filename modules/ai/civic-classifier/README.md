@@ -1,6 +1,6 @@
 # civic-classifier
 
-**Status:** the source and its unit tests are written. **Nothing is compiled yet, and no test has run.** The module is not in the Gradle build's project list yet.
+**Status:** the source and its unit tests are written. **The module compiles and its unit tests pass at GitHub. No model has run through it.** The module is in the Gradle build's project list.
 
 - **Owner:** AI/ML lead.
 - **Purpose:** classify a civic record's title into topic labels on the device.
@@ -15,7 +15,7 @@
   - A JVM `Error` passes through.
   - For a failure of the tokenizer or the assets reader, only the part's name and the cause's type are recorded.
   - Calls block, so keep them off the main thread.
-- **Checks:** `testDebugUnitTest`, with a substitute model (not run yet), and ktlint in the CI job `android-static-analysis` (not run on this module yet).
+- **Checks:** `testDebugUnitTest`, with a substitute model, and ktlint in the CI job `android-static-analysis`.
 - **Acceptance criteria:** issue #38. Not met until it compiles and its tests pass in CI.
 - **State:** there is no tokenizer, parameters reader or model, so no record can be classified. The threshold, the temperature and the labels come from a model's parameters file, and none is fixed in the code.
 - **More:** [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [TESTING.md](TESTING.md) for the tests.
