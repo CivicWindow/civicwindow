@@ -89,8 +89,10 @@ DIGITS_PATTERN = r"[0-9]+"
 
 ADR_HEADING = "## Decision outcome"
 ADR_STATE_COLUMN = "Validation state"
-# How a cell of that column starts: the row is supported, or known and not supported.
-ADR_SUPPORTED = "**Validated"
+# The whole bold label that opens the cell of a supported row: "Validated." alone, or
+# with its ticket, as in "Validated (L361).".
+ADR_SUPPORTED = r"\*\*Validated(?: \(L[0-9]+\))?\.\*\*"
+# How the cell of a row starts that is known and not supported.
 ADR_NOT_SUPPORTED = ("**Counted", "**Owner-added")
 ADR_STATE_SOURCE = r"State source: [^,]+, (?P<name>.+?) [0-9]{4}(?:-[0-9]{4})?"
 ADR_SEPARATOR = r"[\s|:-]+"
@@ -540,12 +542,12 @@ def adr_entries(adr_text):
 def check_agreement(jurisdictions, adr_text):
     """Return the problems between the file's places and the ADR's supported rows.
 
-    A row is supported when its state starts with ADR_SUPPORTED. A row whose
-    state starts with one of ADR_NOT_SUPPORTED is left out. Each problem is a
-    code: adr_table_not_found, adr_state_unknown with a row number for any other
-    state, adr_table_empty when no row is supported, file_only with a key, or
-    adr_only with a row number. A row number counts every row of the table. An
-    empty list means the two agree.
+    A row is supported when its state opens with the whole label ADR_SUPPORTED.
+    A row whose state starts with one of ADR_NOT_SUPPORTED is left out. Each
+    problem is a code: adr_table_not_found, adr_state_unknown with a row number
+    for any other state, adr_table_empty when no row is supported, file_only
+    with a key, or adr_only with a row number. A row number counts every row of
+    the table. An empty list means the two agree.
     """
     rows = adr_entries(adr_text)
     if rows is None:
@@ -553,7 +555,7 @@ def check_agreement(jurisdictions, adr_text):
     problems = []
     supported = []
     for number, (entry, state) in enumerate(rows, start=1):
-        if state.startswith(ADR_SUPPORTED):
+        if re.match(ADR_SUPPORTED, state):
             supported.append((number, entry))
         elif not state.startswith(ADR_NOT_SUPPORTED):
             problems.append(f"adr_state_unknown: row {number}")
