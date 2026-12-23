@@ -1,6 +1,7 @@
 """The judgment checker. Synthetic data only."""
 
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -90,6 +91,28 @@ def test_a_draw_that_is_not_possible_is_refused(size):
     primary = judgments.load(EXAMPLES / "valid.jsonl")
     with pytest.raises(ValueError, match=f"cannot draw {size} of"):
         judgments.draw_ids(primary, size, 1)
+
+
+# Fails on: a label below five, a share out of proportion, or a draw by file order.
+@pytest.mark.parametrize(
+    ("given", "size", "wanted"),
+    [
+        (
+            {"relevant": 100, "near_match": 77, "irrelevant": 3},
+            150,
+            {"relevant": 83, "near_match": 64, "irrelevant": 3},
+        ),
+        ({"relevant": 170, "near_match": 10}, 30, {"relevant": 25, "near_match": 5}),
+    ],
+)
+def test_the_draw_by_label_holds_the_shares_and_the_minimum(given, size, wanted):
+    """Check a label with three pairs and one that the minimum lifts."""
+    labels = [label for label, number in given.items() for _ in range(number)]
+    pairs = [{"pair_id": f"p{n:03d}", "label": x} for n, x in enumerate(labels)]
+    drawn = judgments.draw_ids(pairs, size, 51, 5)
+    of = {pair["pair_id"]: pair["label"] for pair in pairs}
+    assert Counter(of[i] for i in drawn) == wanted
+    assert judgments.draw_ids(pairs[::-1], size, 51, 5) == drawn
 
 
 # Fails on: a second-file pair outside the primary batch taken as overlap.

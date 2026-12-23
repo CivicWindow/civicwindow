@@ -223,6 +223,32 @@ def test_the_owner_review_has_its_own_interval_with_e_and_n():
     assert "owner review: 1 errors in 2, 95% Wilson" in printed
 
 
+# Fails on: the owner's batch drawn without regard to the labels.
+def test_the_batch_holds_five_pairs_of_a_rare_label():
+    """Check six irrelevant pairs of forty, in a batch of ten."""
+    many = [pair(n) for n in range(40)]
+    labels = ["relevant"] * 34 + ["irrelevant"] * 6
+    primary, second = relabel(many, labels, "a"), relabel(many, labels, "b")
+    batch, _ = ranking.owner_groups(primary, second, 10, 3)
+    assert len({p["pair_id"] for p in primary[34:]} & set(batch)) == 5
+
+
+# Fails on: no counts by the first judge's label, or counts by the owner's label.
+def test_the_owner_review_counts_by_the_first_judges_label():
+    """Check the counts of each label in the report and on the printed line."""
+    primary = [pair(n, label=v) for n, v in enumerate(MIXED)]
+    owner = ["relevant", "irrelevant", "irrelevant", "relevant", "irrelevant"]
+    review = relabel(primary, owner, "owner")
+    report = rank.run(primary, review, relabel(primary, MIXED, "b"), embed, seed=1)
+    assert report["owner_review"]["by_label"] == {
+        "relevant": {"reviewed": 2, "errors": 0},
+        "near_match": {"reviewed": 1, "errors": 1},
+        "irrelevant": {"reviewed": 2, "errors": 0},
+    }
+    line = "relevant 0 of 2, near_match 1 of 1, irrelevant 0 of 2"
+    assert line in "\n".join(rank.summary_lines(report))
+
+
 # Ten pairs, all relevant for the first judge, and the owner's random batch of four.
 TEN = [pair(n) for n in range(10)]
 DRAWN = judgments.draw_ids(TEN, 4, 3)

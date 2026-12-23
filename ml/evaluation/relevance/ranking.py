@@ -16,6 +16,8 @@ LENIENT = ("relevant", "near_match")
 HEADLINE = ("strict", "p@3")
 # The two-sided 95% normal quantile, for the Wilson interval.
 Z_95 = 1.959963984540054
+# The fewest pairs of each of the first judge's labels in the owner's batch.
+MIN_PER_LABEL = 5
 
 
 def cosine(a: Sequence[float], b: Sequence[float]) -> float:
@@ -133,9 +135,11 @@ def owner_groups(
 ) -> tuple[list[str], list[str]]:
     """Return the ids of the owner's random batch, and those of every disagreement.
 
-    A pair can be in both. The batch depends on the ids, the size and the seed only.
+    A pair can be in both. The batch is drawn by the first judge's label: in
+    proportion, with at least MIN_PER_LABEL pairs of each or all that it has. It
+    depends on the ids, those labels, the size and the seed.
     """
-    batch = draw_ids(primary, size, seed)
+    batch = draw_ids(primary, size, seed, MIN_PER_LABEL)
     return batch, [flag["pair_id"] for flag in disagreement_flags(primary, second)]
 
 
@@ -177,15 +181,26 @@ def owner_review(primary: list[dict], review: list[dict]) -> dict | None:
     """Compare the primary labels with the owner's, with a 95% Wilson interval.
 
     The error rate is the primary judge's labels against the owner's, not judge
-    against judge. ``review`` must be a random draw. Return None when nothing was
-    reviewed.
+    against judge. ``by_label`` counts the pairs and the errors of each of the primary
+    judge's labels, with no rate. ``review`` must be a random draw. Return None when
+    nothing was reviewed.
     """
     if not review:
         return None
     first = {pair["pair_id"]: pair["label"] for pair in primary}
     changed = sum(1 for pair in review if first[pair["pair_id"]] != pair["label"])
     low, high = wilson_interval(changed, len(review))
-    return {"reviewed": len(review), "errors": changed, "wilson_95": [low, high]}
+    by_label = {label: {"reviewed": 0, "errors": 0} for label in LABELS}
+    for pair in review:
+        given = first[pair["pair_id"]]
+        by_label[given]["reviewed"] += 1
+        by_label[given]["errors"] += given != pair["label"]
+    return {
+        "reviewed": len(review),
+        "errors": changed,
+        "wilson_95": [low, high],
+        "by_label": by_label,
+    }
 
 
 def length_check(

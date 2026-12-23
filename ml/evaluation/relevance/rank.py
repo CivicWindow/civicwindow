@@ -24,7 +24,8 @@ The owner's review holds a random batch and every pair that the two judges label
 differently. The command works out both groups from the judges' files and from the
 size and the seed of the batch, and refuses a review with other pairs. The owner's
 label counts in both groups. The error rate comes from the batch alone, because the
-disagreements are not a random draw.
+disagreements are not a random draw. The batch is drawn by the first judge's label
+(see ``ranking.owner_groups``), and the report also counts it by that label.
 
 The options --interests, --pairs-per-interest, --min-pairs and --min-near-match are
 only printed and written into the report, marked PROPOSED. They draw nothing and
@@ -198,6 +199,11 @@ def summary_lines(report: dict) -> list[str]:
             f"owner review: {owner['errors']} errors in {owner['reviewed']}, "
             f"95% Wilson {low:.4f} to {high:.4f}"
         )
+        counts = ", ".join(
+            f"{label} {c['errors']} of {c['reviewed']}"
+            for label, c in owner["by_label"].items()
+        )
+        lines.append(f"owner gave another label, by the first judge's: {counts}")
     else:
         lines.append("owner review: none")
     settled = report["owner_disagreements"]

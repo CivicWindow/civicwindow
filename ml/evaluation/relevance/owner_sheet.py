@@ -4,7 +4,8 @@
         --second SECOND --batch-size N --batch-seed S --out-ids IDS --out SHEET
     python -m ml.evaluation.relevance.owner_sheet read --sheet FILLED --out ANSWERS
 
-``make`` draws N pairs by the seed and adds every pair that the two judges labelled
+``make`` draws N pairs by the seed, stratified by the first judge's label
+(``ranking.owner_groups``), and adds every pair that the two judges labelled
 differently. The sheet has each pair once, in a seeded order, and does not say how it
 got there, because that would tell something about the judges' labels. It is a CSV file
 with two empty columns, label and near_match_reason. An --out inside the repository is
