@@ -10,9 +10,9 @@ Future training recipes must pin inputs, code, dependencies and random state and
 
 `train.py` fine-tunes a multi-label topic classifier on the synthetic set from `synthetic.py` and scores it on a validation split. A finished run covers each step of the training loop:
 - the data splits;
-- the model trains on CPU with fixed seeds;
+- the model trains with fixed seeds;
 - the score is computed;
-- a repeat run with the same seed gives metrics equal within 1e-6.
+- a repeat run on the CPU with the same seed gives metrics equal within 1e-6.
 
 **What the score means.** On the synthetic set, the score proves the training loop works, not model quality. A real quality score needs reviewed real labels, and this run doesn't use them. Don't quote these numbers as a model result.
 
@@ -49,6 +49,7 @@ uv run --locked --offline python train.py --config config_ft1.toml --out <new di
 - `--train-seed <n>` replaces the training seed of the config, for runs that differ only in that seed. The split into training and validation rows stays the same. `seeds` in `score.json` has the seed that was used.
 - The run writes, all under `--out`:
   - `score.json`;
+  - `resources.json`;
   - `run.log`;
   - `checkpoint/`.
 - **Never commit anything from `--out`.**
@@ -97,5 +98,5 @@ uv run --locked --offline python train.py --config config_labels_1.toml --data <
 | `elapsed_s` | the elapsed time, in seconds |
 | `checkpoint_bytes` | the checkpoint size, in bytes |
 
-- **To check a repeat:** run twice with the same config and the same seed into two new directories. The two hashes of `model.safetensors` in `checkpoint_files` must be equal, and every value in `metrics` must match within 1e-6. Two runs that score zero everywhere show nothing by their scores.
+- **To check a repeat:** run twice on the CPU, with the same config and the same seed, into two new directories. The two hashes of `model.safetensors` in `checkpoint_files` must be equal, and every value in `metrics` must match within 1e-6. Two runs that score zero everywhere show nothing by their scores.
 - **Design and test map:** see `docs/ai-ml/L116-scored-finetune.md`.

@@ -4,7 +4,7 @@
 
 ## What the run proves
 
-On the synthetic set, the score proves the loop works, not model quality. The texts are built from per-label cue words, so a high F1 is expected. Real-data scoring comes later, on reviewed labels.
+On the synthetic set, the score proves the loop works, not model quality. The texts are built from per-label cue words, so a high F1 is expected. A score on held-out real records comes later.
 
 ModernBERT-base is the loop's test vehicle, not the model choice.
 
@@ -12,7 +12,7 @@ ModernBERT-base is the loop's test vehicle, not the model choice.
 
 ```
 synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► tokenizer + model (local, offline)
-   or --data <jsonl>                     │                          │ CPU, fixed seeds, plain torch loop
+   or --data <jsonl>                     │                          │ fixed seeds, plain torch loop
                                          └─► eval rows ────────────►│ predict ─► score.score() ─► score.json
                                                                     └─► checkpoint/, run.log (all under --out)
 ```
@@ -24,7 +24,7 @@ synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► t
 | `ml/training/score.py` | `score(y_true, y_prob, threshold)`: per-topic precision, recall and F1, micro and macro F1, and eval rows; `threshold_table` for the choice of a threshold; `compare` for the 1e-6 repeat check |
 | `ml/training/config_ft1.toml` | `[model]` with num_labels, `[data]` with eval_size 18, `[train]`, `[score]` |
 | `ml/training/config_labels_1.toml` to `_3.toml` | the settings for the reviewed labels: eval_size 40, CPU; they differ in epochs and learning rate |
-| `ml/training/tests/test_train.py` | T-1 to T-8b, T-10 and T-11 |
+| `ml/training/tests/test_train.py` | T-1 to T-8b and T-10 to T-30 |
 | `ml/training/README.md` | the run section |
 
 - **Model source:** `[model].source` resolves against `ml/`, not the working directory.
@@ -56,12 +56,12 @@ synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► t
 
 - **Tests:** the `*` of F-T3 is `pytest -p no:cacheprovider tests/test_train.py tests/test_training_env.py`.
   - No test reads model weights.
-  - T-6, T-8, T-8b, T-10 and T-11 read the L110 copy's `config.json` and its three tokenizer files (`tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`).
+  - The tests with the tiny model read the L110 copy's `config.json` and its three tokenizer files (`tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`).
   - T-8 loads that tokenizer with `local_files_only=True` and wraps it as `train.local_model` does. It hashes those four files, not the weights (`weights_loaded: false`).
   - If any of the four is missing, those tests skip and name the file. A skip there means the L110 copy is missing; it is not a pass.
 - **T-9 (phase C):** the `*` of F-T3 is `python train.py --config config_ft1.toml --out <new dir>`, run twice into two new dirs.
-  - **Open:** naming that dir needs a fixed-argument run form; the run doesn't start until one exists.
+  - Both runs are done. All their scores are zero, so equal scores show little. The two trained models have the same sha256, which shows the repeat.
 
 ## Not covered
 
-CI coverage, and real-data scoring (later, on reviewed labels).
+CI coverage, and a score on held-out real records (later).
