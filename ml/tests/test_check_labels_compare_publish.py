@@ -25,7 +25,7 @@ import pytest
 
 from ml.labelling import check_labels
 
-TOPICS = ("housing", "zoning", "transportation")
+TOPICS = ("housing", "zoning", "transportation", "health")
 NONE_CODES = ("no_v0_topic", "title_unclear")
 MODELS = ("ai-review-1", "ai-review-2")
 PERSON = "ai_ml_lead"
@@ -39,6 +39,7 @@ TAXONOMY = (
     "| `housing` | homes |\n"
     "| `zoning` | land use |\n"
     "| `transportation` | roads |\n"
+    "| `health` | care |\n"
 )
 SPLIT_HEADER = ["client", "id", "split", "second_review"]
 LABELS = "labels_300.jsonl"
@@ -88,6 +89,8 @@ def label_set(index):
     topics = {TOPICS[index % 3]}
     if index % 7 == 0:
         topics.add(TOPICS[(index + 1) % 3])
+    if index % 13 == 1:
+        topics.add("health")
     if index % 11 == 0:
         topics = set()
     return sorted(topics)
@@ -296,6 +299,14 @@ def test_compare_does_not_compare_none_codes(capsys):
     assert json.loads(capsys.readouterr().out)["different"] == 0
 
 
+def test_compare_takes_two_files_in_the_form_of_a_review(capsys):
+    """Check that a first file with a right none_code on each row is compared."""
+    pairs = make_pairs()
+    make_inputs(first=second_rows(pairs))
+    assert run_compare() == 0
+    assert json.loads(capsys.readouterr().out)["different"] == 0
+
+
 def test_compare_writes_no_title_and_prints_no_id(capsys):
     """Check that a planted title is in no output file and no message."""
     make_inputs()
@@ -375,6 +386,16 @@ def not_an_object(first, second):
     first.append("[1, 2]")
 
 
+def code_on_labels_first(first, second):
+    """Set a none_code on a first-file row that has labels."""
+    first[1]["none_code"] = "no_v0_topic"
+
+
+def code_unknown_first(first, second):
+    """Give an empty first-file row a code that is not one of the two."""
+    empty_row(first)["none_code"] = "other"
+
+
 COMPARE_FAULTS = {
     "id-missing-in-second": (drop_second, "the id is not in the second labels"),
     "id-extra-in-second": (extra_second, "the id is not in the labels"),
@@ -389,6 +410,8 @@ COMPARE_FAULTS = {
     "label-repeated": (repeated_label, "a list of labels"),
     "bad-json": (bad_json, "not valid JSON"),
     "not-an-object": (not_an_object, "not an object"),
+    "first-code-on-labels": (code_on_labels_first, "the labels line 2: a none_code"),
+    "first-code-unknown": (code_unknown_first, "no none_code on a row without"),
 }
 
 
@@ -633,6 +656,16 @@ def test_publish_refuses_a_split_with_other_columns(capsys):
     write_split(SPLIT, split_rows(make_pairs()), header=["id", "client", "split", "x"])
     message = refused(capsys, run_publish())
     assert "the columns must be client,id,split,second_review" in message
+
+
+def test_publish_refuses_labels_of_the_first_pass(capsys):
+    """Check that a labels file with none of the four topics of v1 is refused."""
+    rows = first_rows(make_pairs())
+    for row in rows:
+        row["labels"] = [topic for topic in row["labels"] if topic != "health"]
+    make_inputs(first=rows)
+    message = refused(capsys, run_publish())
+    assert "no row has a topic that v1 adds" in message
 
 
 def test_publish_refuses_a_taxonomy_that_is_not_v1(capsys):
