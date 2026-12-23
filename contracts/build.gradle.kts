@@ -3,12 +3,20 @@
 // `android-static-analysis` job of CI, which first runs on the first pull request after the
 // repository is published; detekt is added later; review is the check until then.
 //
-// The contracts project has no sources by design. Its README says that no contract is
-// implemented until its producer and consumers have reviewed one, so no interface is
-// declared here. The module graph follows ADR-0007, rule 5.
+// A contract is implemented here only after its producer and consumers have reviewed it (see the
+// README). The sources here are the Kotlin form of the ML result contract and the vector index
+// interface. The module graph follows ADR-0007, rule 5.
 
 plugins {
     id("civicwindow.kotlin-library")
 }
 
 group = "org.civicwindow"
+
+// The contract's committed examples, read by the writer's tests.
+tasks.test {
+    systemProperty(
+        "civicwindow.mlExamples",
+        rootProject.file("schemas/ml_result/examples").path,
+    )
+}

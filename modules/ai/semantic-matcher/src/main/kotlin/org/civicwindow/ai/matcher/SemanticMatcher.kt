@@ -1,0 +1,68 @@
+package org.civicwindow.ai.matcher
+
+import java.nio.ByteBuffer
+import org.civicwindow.ai.runtime.Tensor
+import org.civicwindow.contracts.ml.MatcherResult
+import org.civicwindow.contracts.ml.RecordRef
+import org.civicwindow.contracts.ml.ResultStatus
+import org.civicwindow.contracts.ml.isValidInterestId
+
+/** An interest, from the interest-profile contract (not written yet). */
+data class InterestInput(val interestId: String, val text: String)
+
+/**
+ * The words to embed for one record: its title and nothing else. The record's own text is not
+ * used, because the test data holds titles only. A record whose [text] is blank is skipped.
+ */
+data class RecordText(val record: RecordRef, val text: String)
+
+/** The only way the app ranks records for an interest. Calls block. */
+interface SemanticMatcher {
+    /** The most records one [index] call takes. The model is held for the whole call. */
+    val batchSize: Int
+
+    /**
+     * Ranks those of [records] that have a vector made by the loaded model, and counts the
+     * others in `unrankedCount`. The interest's vector is never stored.
+     *
+     * @throws IllegalArgumentException when the interest's id is not one the result contract
+     *   allows ([isValidInterestId]). No result can carry such an id, so there is none. It is
+     *   checked before anything else. A bad record id or a blank interest text gives
+     *   `input_invalid`.
+     */
+    fun rank(interest: InterestInput, records: List<RecordRef>): MatcherResult
+
+    /**
+     * Embeds records and stores their vectors with the loaded model's pair. A record that
+     * cannot be embedded is left out and the others are stored; the status then says why.
+     * More than [batchSize] records is a programming error and throws.
+     *
+     * Callers leave out records whose title is missing or blank, and do not send other words in
+     * their place. The index refuses a vector for a record that has neither a title nor text,
+     * and it stores all of a batch or none, so one such vector fails its whole batch.
+     */
+    fun index(records: List<RecordText>): ResultStatus
+}
+
+/** Turns text into the model's input tensors. The real tokenizer is not chosen yet. */
+fun interface TextTokenizer {
+    fun encode(text: String): List<Tensor>
+}
+
+/**
+ * The tokenizer of one model, and its uncertain threshold if one has been measured. None
+ * has been measured yet, so it is normally null, and a match then carries no uncertain mark.
+ */
+class MatcherAssets(val tokenizer: TextTokenizer, val threshold: Double? = null) {
+    init {
+        require(threshold == null || threshold in -1.0..1.0) { "A threshold is from -1 to 1." }
+    }
+}
+
+/** For a [MatcherAssetsReader]'s companion files it cannot read. Any exception counts. */
+class UnreadableAssets(reason: String) : Exception(reason)
+
+/** Reads the companion files the runtime has verified. The real format is not fixed yet. */
+fun interface MatcherAssetsReader {
+    fun read(companions: Map<String, ByteBuffer>): MatcherAssets
+}
