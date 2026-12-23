@@ -17,6 +17,7 @@ STEPS = (
     "sheet",
     "judge_record",
     "judgments",
+    "owner_sheet",
     "public_pairs",
     "rank",
 )

@@ -88,6 +88,7 @@ def write_kept(args: argparse.Namespace) -> list[str]:
     first = sheet.read_rows(args.first, RECORD_FIELDS)
     second = sheet.read_rows(args.second, RECORD_FIELDS)
     ids, first_answers, second_answers = keep(first, second)
+    pair_loop.refuse_existing(args.out_ids, args.out_first, args.out_second)
     with open(args.out_ids, "x", encoding="utf-8", newline="") as out:
         out.writelines(f"{pair_id}\n" for pair_id in ids)
     pair_loop.write_pairs(first_answers, args.out_first)

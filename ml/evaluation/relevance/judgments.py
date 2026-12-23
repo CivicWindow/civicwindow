@@ -200,13 +200,19 @@ def seeded_key(seed: int, *parts: str) -> str:
     return hashlib.sha256("|".join((str(seed), *parts)).encode("utf-8")).hexdigest()
 
 
+def draw_ids(pairs: list[dict], size: int, seed: int) -> list[str]:
+    """Return the ids of a seeded draw of ``size`` pairs, in the order of the ids."""
+    if not 0 < size <= len(pairs):
+        raise ValueError(f"cannot draw {size} of {len(pairs)} pairs")
+    ids = (pair["pair_id"] for pair in pairs)
+    return sorted(sorted(ids, key=lambda i: seeded_key(seed, i))[:size])
+
+
 def sample_ids(pairs: list[dict], share: float, seed: int) -> list[str]:
     """Return the ids of a seeded sample of ``share`` of the pairs, rounded up."""
     if not 0 < share <= 1:
         raise ValueError("share must be above 0 and at most 1")
-    ids = (pair["pair_id"] for pair in pairs)
-    ordered = sorted(ids, key=lambda i: seeded_key(seed, i))
-    return sorted(ordered[: math.ceil(share * len(ordered) - 1e-9)])
+    return draw_ids(pairs, math.ceil(share * len(pairs) - 1e-9), seed)
 
 
 def main(argv: list[str] | None = None) -> int:

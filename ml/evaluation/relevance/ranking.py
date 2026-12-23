@@ -8,7 +8,7 @@ counts ``relevant`` only, and strict P@3 is the headline; lenient also counts
 import math
 from collections.abc import Callable, Sequence
 
-from ml.evaluation.relevance.judgments import LABELS, record_key, seeded_key
+from ml.evaluation.relevance.judgments import LABELS, draw_ids, record_key, seeded_key
 
 KS = (3, 5)
 STRICT = ("relevant",)
@@ -128,6 +128,40 @@ def disagreement_flags(primary: list[dict], second: list[dict]) -> list[dict]:
     ]
 
 
+def owner_groups(
+    primary: list[dict], second: list[dict], size: int, seed: int
+) -> tuple[list[str], list[str]]:
+    """Return the ids of the owner's random batch, and those of every disagreement.
+
+    A pair can be in both. The batch depends on the ids, the size and the seed only.
+    """
+    batch = draw_ids(primary, size, seed)
+    return batch, [flag["pair_id"] for flag in disagreement_flags(primary, second)]
+
+
+def settled_disagreements(
+    primary: list[dict], second: list[dict], review: list[dict]
+) -> dict | None:
+    """Count whose label the owner gave where the two judges differ.
+
+    This is no error rate, because the disagreements are not a random draw. Return
+    None when nothing was reviewed.
+    """
+    if not review:
+        return None
+    owner = {pair["pair_id"]: pair["label"] for pair in review}
+    flags = disagreement_flags(primary, second)
+    labels = [(owner[f["pair_id"]], f) for f in flags if f["pair_id"] in owner]
+    as_primary = sum(label == flag["primary"] for label, flag in labels)
+    as_second = sum(label == flag["second"] for label, flag in labels)
+    return {
+        "reviewed": len(labels),
+        "as_primary": as_primary,
+        "as_second": as_second,
+        "as_neither": len(labels) - as_primary - as_second,
+    }
+
+
 def wilson_interval(errors: int, n: int, z: float = Z_95) -> tuple[float, float]:
     """Return the Wilson score interval for ``errors`` in ``n`` reviewed pairs."""
     if n < 1 or not 0 <= errors <= n:
@@ -143,7 +177,8 @@ def owner_review(primary: list[dict], review: list[dict]) -> dict | None:
     """Compare the primary labels with the owner's, with a 95% Wilson interval.
 
     The error rate is the primary judge's labels against the owner's, not judge
-    against judge. Return None when nothing was reviewed.
+    against judge. ``review`` must be a random draw. Return None when nothing was
+    reviewed.
     """
     if not review:
         return None

@@ -14,10 +14,11 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from pathlib import Path
 
 from ml.evaluation.relevance import pairs
 
-__all__ = ["build_pairs", "write_pairs"]
+__all__ = ["build_pairs", "refuse_existing", "write_pairs"]
 
 
 def _check_count(value):
@@ -58,6 +59,17 @@ def build_pairs(interests, records, *, pairs_per_interest, pair_id, pattern=None
             rows.append({"pair_id": value, **row})
             kept += 1
     return rows, refused
+
+
+def refuse_existing(*paths):
+    """Raise ``ValueError`` if one of ``paths`` is there already.
+
+    A command with several outputs calls this before it opens the first one, so that
+    a later one that exists leaves no output half written.
+    """
+    for path in paths:
+        if Path(path).exists():
+            raise ValueError(f"{Path(path).name} exists already")
 
 
 def write_pairs(rows, path):

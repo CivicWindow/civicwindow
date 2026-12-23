@@ -193,6 +193,22 @@ def test_a_refused_pair_is_left_out_for_both(tmp_path, capsys):
         assert [row["pair_id"] for row in rows] == [p["pair_id"] for p in PAIRS[2:]]
 
 
+# Fails on: the ids or the first answers written before the last file is found there.
+def test_keep_writes_nothing_beside_an_old_output(tmp_path, capsys):
+    """Check that a last output that exists stops the step before the first one."""
+    record = str(write_record(tmp_path, "judge_1", refused=0))
+    old = tmp_path / "kept_2.jsonl"
+    old.write_bytes(b"made up")
+    argv = ["keep", "--first", record, "--second", record]
+    argv += ["--out-ids", str(tmp_path / "ids.txt")]
+    argv += ["--out-first", str(tmp_path / "kept_1.jsonl"), "--out-second", str(old)]
+    assert judge_record.main(argv) == 1
+    assert not (tmp_path / "ids.txt").exists()
+    assert not (tmp_path / "kept_1.jsonl").exists()
+    assert old.read_bytes() == b"made up"
+    assert "kept_2.jsonl exists already" in capsys.readouterr().err
+
+
 # Fails on: records of two different sets put together.
 def test_keep_needs_the_same_pairs():
     """Check a record that lacks one pair."""

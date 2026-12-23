@@ -30,10 +30,11 @@ Per the PM's ruling for L118 (`handoff\pm_rulings\PM_RULINGS_AI_L118_judges.md`)
 
 1. **Primary:** an AI model judges every pair.
 2. **Second judge, required on the baseline:** a second AI model labels every pair, blind, with the same frozen prompt. A judge that has seen the ranking's output doesn't judge. **Blind, then compare:** the second judge never sees the primary's label; the ranking command compares the two blind labels pair by pair and lists every pair where they differ (`flags` in the report), and percent agreement and Cohen's kappa come from that same comparison, each with its count of pairs. Both files carry the same `prompt_sha256`; the checker refuses a second file on another prompt, with a pair outside the primary file, or with a pair of that file left out. The ranking command refuses a run without the second judge's file and writes the agreement and each file's `judge_id` values into its report.
-3. **Owner review:** the owner reviews a randomized batch. Where the owner's label differs, the owner's label counts. The report gives the primary judge's error rate against the owner (errors in reviewed pairs) with its own 95% Wilson interval, apart from the judge-to-judge figures.
+3. **Owner review:** the owner reviews a randomized batch and every pair that the two judges labelled differently, in one blind sheet that doesn't say which is which. Where the owner's label differs, the owner's label counts. The report gives the primary judge's error rate against the owner with its own 95% Wilson interval, apart from the judge-to-judge figures. It counts the randomized batch only, because the disagreements aren't a random draw. How the owner settled the disagreements stands beside it (`owner_disagreements`).
 
 The second judge never changes a label. This draft has no optimized-track path; on that track another model may only flag disagreements, behind the licence gate (`PM_RULINGS_PM-BRIEF-001.md:17`), never on the baseline and never as a label source (`PM_RULINGS_OVERNIGHT_AI.md:13`). Record a neutral mark for each judge in `judge_id`, and keep the prompt used with the data.
-**The shares:** the second judge labels every pair. The owner's batch has at least 150 pairs, or all of them if there are fewer. Its exact size isn't decided, and no batch has been drawn. `rank.py --review-share` only records a share in the report (default 0.2, marked PROPOSED) and draws nothing. No agreement threshold is set, and nothing passes or fails on agreement or kappa. Disagreements are listed for the owner.
+
+**The shares:** the second judge labels every pair. The owner's batch has at least 150 pairs, or all of them if there are fewer. Its exact size isn't decided, and no batch has been drawn. `owner_sheet make --batch-size` draws it. No agreement threshold is set, and nothing passes or fails on agreement or kappa. Every disagreement goes to the owner.
 
 **Privacy:** interest descriptions are written for this set; none comes from a person. Only such descriptions, and records whose source terms allow it, are given to a judge.
 
@@ -60,8 +61,9 @@ One JSON object per line; one judge per file (primary, second, owner review). Fi
 ```
 python -m ml.evaluation.relevance.make_pairs --corpus corpus.jsonl --top top.jsonl --near near.jsonl --seed 31 --out DIR/pairs.jsonl
 python -m ml.evaluation.relevance.judgments DIR/primary.jsonl --second DIR/second.jsonl --min-pairs 150 --min-near-match 30
-python -m ml.evaluation.relevance.judgments DIR/primary.jsonl --sample-share 0.9 --seed 11
-python -m ml.evaluation.relevance.rank --judgments DIR/primary.jsonl --second DIR/second.jsonl --review DIR/owner.jsonl --seed 1 --out DIR/report.json
+python -m ml.evaluation.relevance.owner_sheet make --judgments DIR/primary.jsonl --second DIR/second.jsonl --batch-size 150 --batch-seed 51 --out-ids DIR/owner_ids.txt --out DIR/owner_sheet.csv
+python -m ml.evaluation.relevance.owner_sheet read --sheet DIR/owner_sheet_filled.csv --out DIR/owner_answers.jsonl
+python -m ml.evaluation.relevance.rank --judgments DIR/primary.jsonl --second DIR/second.jsonl --review DIR/owner.jsonl --batch-size 150 --batch-seed 51 --seed 1 --out DIR/report.json
 ```
 
 DIR is a folder outside the repository.
@@ -76,7 +78,7 @@ python -m ml.evaluation.relevance.sheet join --pairs DIR/pairs.jsonl --answers D
 ```
 
 - An answer holds `pair_id`, `label` and `near_match_reason` (null unless `near_match`), and nothing else.
-- For the owner's batch, give both commands `--ids` with the same file, one `pair_id` per line, as `--sample-share` prints them.
+- The owner gets a CSV sheet from `owner_sheet make`, and beside it the prompt with the rules. `owner_sheet read` turns the filled sheet into answers, and `join` takes them with `--ids` and the list of ids that `make` wrote.
 - `join` refuses a missing, unknown or repeated `pair_id`. It writes the sha256 of the prompt file to `prompt_sha256`.
 - Neither command overwrites a file or writes one inside the repository.
 - The judge sees the `pair_id`, so it must not tell how a pair was found. Don't number the pairs in the order of the pairing plan.
@@ -93,7 +95,7 @@ python -m ml.evaluation.relevance.top_list write --corpus corpus.jsonl --seed 1 
 python -m ml.evaluation.relevance.near_list --corpus corpus.jsonl --seed 41 --out DIR/near.jsonl
 python -m ml.evaluation.relevance.judge_record write --pairs DIR/pairs.jsonl --answers DIR/answers_1.jsonl --judge-id judge_1 --model-id ID --prompt prompt.txt --date YYYY-MM-DD --out DIR/record_1.jsonl
 python -m ml.evaluation.relevance.judge_record keep --first DIR/record_1.jsonl --second DIR/record_2.jsonl --out-ids DIR/kept_ids.txt --out-first DIR/kept_1.jsonl --out-second DIR/kept_2.jsonl
-python -m ml.evaluation.relevance.public_pairs make --judgments DIR/primary.jsonl --second DIR/second.jsonl --out PUBLIC
+python -m ml.evaluation.relevance.public_pairs make --judgments DIR/primary.jsonl --second DIR/second.jsonl --review DIR/owner.jsonl --out PUBLIC
 python -m ml.evaluation.relevance.public_pairs restore --public PUBLIC --corpus corpus.jsonl --judge judge_1 --out DIR/restored_primary.jsonl
 ```
 

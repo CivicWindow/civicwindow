@@ -83,6 +83,15 @@ def test_the_sample_is_seeded_and_rounded_up():
     assert others != {tuple(first)}
 
 
+# Fails on: a draw of no pair, or of more pairs than there are, taken as a batch.
+@pytest.mark.parametrize("size", [0, 99])
+def test_a_draw_that_is_not_possible_is_refused(size):
+    """Check a size of 0 and one above the number of pairs."""
+    primary = judgments.load(EXAMPLES / "valid.jsonl")
+    with pytest.raises(ValueError, match=f"cannot draw {size} of"):
+        judgments.draw_ids(primary, size, 1)
+
+
 # Fails on: a second-file pair outside the primary batch taken as overlap.
 def test_a_second_pair_not_in_the_primary_batch_is_refused():
     """Check that a second-file pair id missing from the primary file is refused."""
