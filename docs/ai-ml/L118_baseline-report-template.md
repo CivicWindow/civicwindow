@@ -13,7 +13,7 @@
 | Judgment, second and review file sha256 | `<input_sha256>` |
 | Pairs, near-match pairs, reviewed pairs | `<n>`, `<n>`, `<n>` |
 | Prompt tokens, model limit, texts over the limit (`length_check`), and whether `--allow-truncated` was used | `<n>`, `<n>`, `<n>`, `<yes or no>` |
-| Interest format | `<interest-profile contract version, or "provisional">` |
+| Interest format (`interest_format` in the report) | `<interest-profile contract version, or "provisional">` |
 
 ## Results (mean over interests)
 

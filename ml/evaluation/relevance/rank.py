@@ -33,7 +33,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from ml.evaluation.relevance import judgments, ranking
+from ml.evaluation.relevance import interests, judgments, ranking
 
 Embed = Callable[[str], Sequence[float]]
 # What identifies the length limit: tokens of a text with the default prompt on it, the
@@ -116,6 +116,7 @@ def run(
     labels = ranking.final_labels(primary, review)
     report = ranking.evaluate(primary, labels, scores, seed)
     report["seed"] = seed
+    report["interest_format"] = interests.STATUS
     report["pairs"] = len(primary)
     report["near_match_pairs"] = sum(1 for v in labels.values() if v == "near_match")
     report["reviewed_pairs"] = len(review)
@@ -164,6 +165,7 @@ def summary_lines(report: dict) -> list[str]:
         )
     else:
         lines.append("owner review: none")
+    lines.append(f"interest format: {report['interest_format']}")
     plan = report.get("run_parameters", {})
     if plan:
         values = " ".join(f"{k}={v}" for k, v in plan.items() if k != "status")

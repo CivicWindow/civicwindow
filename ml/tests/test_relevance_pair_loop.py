@@ -33,7 +33,7 @@ def record(n, **changes):
 
 
 def synthetic_pair_id(row):
-    """Return a test-only pair_id from the key; the real form is still open."""
+    """Return a test-only pair_id from the key; make_pairs.py has the real one."""
     return f"{row['interest_id']}:{row['source_id']}"
 
 

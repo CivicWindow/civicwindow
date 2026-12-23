@@ -1,6 +1,6 @@
 # L118: labelling guide for matcher relevance
 
-**Status:** Draft. The interest fields are provisional until the interest-profile contract (L229) exists. No real record or real interest has been used. The ranking command (`rank.py`) waits on `ml/conversion` (L110's `load_gemma`) being merged; the judgment checks and the metrics do not. Nothing here has been run.
+**Status:** Draft. The interest fields are provisional until the interest-profile contract (L229) exists. The 15 made-up interests and these fields are in `ml/evaluation/relevance/interests.py` and in no other file. No real record or real interest has been used. The ranking command (`rank.py`) waits on `ml/conversion` (L110's `load_gemma`) being merged; the judgment checks and the metrics do not. The tests ran on made-up rows only. No baseline has been run yet.
 
 ## What is judged
 
@@ -50,11 +50,14 @@ At least 150 pairs and at least 30 near-matches (L118). **Proposal for T-022, no
 
 Labels come only from judging, never from how a pair was found. If fewer than 30 near-matches result, add near-match candidates and judge again.
 
+`make_pairs` follows this plan. The model's top results and the near-match candidates come from two lists, with one JSON object per line that holds `interest_id` and `source_id`, best first. The random records are drawn by the seed. A record is used once for each interest. The `pair_id` comes from a hash and the pairs stand in its order, so neither tells how a pair was found. The pairs file holds record titles and is never committed.
+
 ## Files and commands
 
 One JSON object per line; one judge per file (primary, second, owner review). Fields: `pair_id`, `interest_id`, `interest_text`, `municipality`, `source_id`, `source_link`, `record_text`, `label`, `near_match_reason` (null unless `near_match`), `judge_id`, `prompt_sha256` (the sha256 of the frozen judging prompt, 64 lowercase hex digits, one value per file). Any other field, such as a score or another judge's label, is refused. A text field holding a lone surrogate (U+D800 to U+DFFF, written as a `\u` escape) is refused as `text_not_scalar`. An `interest_text` or `record_text` with a space at either end, two spaces together, or any whitespace other than single spaces is refused.
 
 ```
+python -m ml.evaluation.relevance.make_pairs --corpus corpus.jsonl --top top.jsonl --near near.jsonl --seed 31 --out pairs.jsonl
 python -m ml.evaluation.relevance.judgments primary.jsonl --second second.jsonl --min-pairs 150 --min-near-match 30
 python -m ml.evaluation.relevance.judgments primary.jsonl --sample-share 0.2 --seed 11
 python -m ml.evaluation.relevance.rank --judgments primary.jsonl --second second.jsonl --review owner.jsonl --seed 1 --out report.json

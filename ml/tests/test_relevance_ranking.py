@@ -271,6 +271,16 @@ def test_the_report_names_each_judge():
     assert report["judges"] == {"primary": ["a"], "second": ["synthetic-judge-s"]}
 
 
+# Fails on: a run that does not say that the interests are provisional.
+def test_the_run_says_that_the_interests_are_provisional():
+    """Check that the report and the printed lines both say provisional."""
+    primary = [pair(n) for n in range(5)]
+    second = relabel(primary, ["relevant"] * 5, "b")
+    report = rank.run(primary, [], second, embed, seed=1)
+    assert report["interest_format"] == "provisional"
+    assert "interest format: provisional" in rank.summary_lines(report)
+
+
 def words_plus_prompt(text):
     """Count tokens as a stand-in tokenizer: 3 for the prompt, then one per word."""
     return 3 + len(text.split())

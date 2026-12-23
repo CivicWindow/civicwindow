@@ -36,7 +36,7 @@ STAND_IN = {
 
 
 def read_rows(path: str | Path, fields: tuple[str, ...]) -> list[dict]:
-    """Return the rows of a JSON-lines file that holds exactly ``fields`` a line."""
+    """Return the rows of a JSON-lines file with exactly ``fields``, an id first."""
     lines = Path(path).read_text(encoding="utf-8").split("\n")
     if lines[-1] == "":
         lines.pop()
@@ -49,8 +49,8 @@ def read_rows(path: str | Path, fields: tuple[str, ...]) -> list[dict]:
             continue
         if not isinstance(row, dict) or set(row) != set(fields):
             errors.append(f"line {number}: the fields must be {', '.join(fields)}")
-        elif not isinstance(row["pair_id"], str):
-            errors.append(f"line {number}: pair_id must be a string")
+        elif not isinstance(row[fields[0]], str):
+            errors.append(f"line {number}: {fields[0]} must be a string")
         else:
             rows.append(row)
     if not lines:
