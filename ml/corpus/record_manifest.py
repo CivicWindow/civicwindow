@@ -19,7 +19,8 @@ COLUMNS, a column that stands twice, a source or client without a row in terms.c
 terms row that says forbids, a repeated id, and fewer than 1,000 rows. ``make`` checks
 the same before it writes.
 
-No command prints a title or a link. A message names a row's number or a record's id.
+No command prints a title or a link. A message that points at a record or a row gives
+its id or its number.
 
 Exit codes: 0 done; 1 the file system cannot make hard links; 2 a refused input or a
 failed check; 3 a zip is not the file that state_bills.SOURCES names.
@@ -92,8 +93,8 @@ NOTES = {
         "only the day is given, because no time of day is recorded."
     ),
     "sha256": (
-        "Over the bytes of the record's line in the local corpus file, without the "
-        "line end. The local files hold the text and are not published."
+        "Over the bytes of the record's line in the local file it was read from, "
+        "without the line end. The local files hold the text and are not published."
     ),
 }
 
@@ -289,7 +290,7 @@ def read_table(data, columns, name):
 
 
 def problems(manifest, terms, header):
-    """Return everything that stops the manifest, from the bytes of its files."""
+    """Return what stops the manifest, from the bytes of its files."""
     rows, found = read_table(manifest, COLUMNS, MANIFEST)
     table, others = read_table(terms, TERMS_COLUMNS, TERMS)
     if found or others:

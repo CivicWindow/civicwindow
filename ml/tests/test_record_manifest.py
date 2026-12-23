@@ -27,7 +27,7 @@ def table(rows):
 
 
 def terms(word="permits"):
-    """Return a terms table for the made-up client and state."""
+    """Return a terms table for the test's client and state."""
     rest = ("found", "where", "when", "license")
     return table(
         [
@@ -261,7 +261,7 @@ def test_the_check_reads_every_terms_row_and_the_header(monkeypatch):
     ]
 
 
-# Fails on: a client or a state without its row, or a wrong place name.
+# Fails on: a client or a state without its row, or a wrong place name for occompt.
 def test_the_terms_table_has_every_client_and_state():
     """Check the committed table against the lists in the code."""
     data = (DATASET / "terms.csv").read_bytes()

@@ -101,7 +101,8 @@ def test_blank_bill_numbers_are_not_repeats():
     assert (counts["bills"], counts["repeated_identifier"]) == (4, 0)
 
 
-# Fails on: a sign of a wrong encoding that is missed, or a correct accent counted.
+# Fails on: a listed sign of a wrong encoding that is missed, or a correct accent
+# counted.
 @pytest.mark.parametrize(
     ("title", "expected"),
     [
@@ -166,7 +167,7 @@ def test_links_join_their_bills():
     ],
 )
 def test_a_damaged_csv_is_refused(data, message):
-    """Check each kind of damage."""
+    """Check damaged files."""
     with pytest.raises(state_bills.BillsError, match=re.escape(message)) as refused:
         state_bills.read_bills(data)
     assert "Madeupword" not in str(refused.value)
