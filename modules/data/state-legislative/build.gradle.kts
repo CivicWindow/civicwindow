@@ -1,3 +1,8 @@
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
 // The Open States connector. An Android library, not a Kotlin JVM one: it depends on
 // :modules:data:normalization, which is an Android library, and a Kotlin JVM project cannot
 // consume one. The connector's code names no Android API.
@@ -35,4 +40,95 @@ dependencies {
 
     // No test lines: civicwindow.base applies civicwindow.testing, which adds the unit test
     // libraries, kotlinx-coroutines-test among them, to an Android library.
+}
+
+// The real-data check (src/test/kotlin/.../livecheck) is started as plain Java, not by the test
+// runner, so its class path is first copied as jars into build/liveCheck/lib. Neither task sends
+// anything over the network: the second one starts the program with no options and no key and
+// expects it to stop at once (exit code 2).
+
+abstract class LiveCheckClasspath : DefaultTask() {
+    @get:Classpath
+    abstract val entries: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val libFolder: DirectoryProperty
+
+    @TaskAction
+    fun copyEntries() {
+        val folder = libFolder.get().asFile
+        folder.deleteRecursively()
+        folder.mkdirs()
+        val present = entries.files.withIndex().filter { (_, entry) -> entry.exists() }
+        for ((index, entry) in present) {
+            val place = (index + 1).toString().padStart(3, '0')
+            if (entry.isDirectory) {
+                writeJar(entry, File(folder, "$place-classes.jar"))
+            } else {
+                entry.copyTo(File(folder, "$place-${entry.name}"))
+            }
+        }
+        val jars = folder.listFiles().orEmpty().count { it.name.endsWith(".jar") }
+        check(jars == present.size) { "$jars jars for ${present.size} class path entries" }
+    }
+
+    private fun writeJar(classes: File, target: File) {
+        ZipOutputStream(target.outputStream().buffered()).use { out ->
+            for (file in classes.walkTopDown().filter { it.isFile }) {
+                val name = file.relativeTo(classes).invariantSeparatorsPath
+                out.putNextEntry(ZipEntry(name))
+                file.inputStream().use { it.copyTo(out) }
+                out.closeEntry()
+            }
+        }
+    }
+}
+
+abstract class LiveCheckStart : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val libFolder: DirectoryProperty
+
+    @get:Input
+    abstract val mainClass: Property<String>
+
+    @get:javax.inject.Inject
+    abstract val execOperations: ExecOperations
+
+    @TaskAction
+    fun start() {
+        val windows = System.getProperty("os.name").startsWith("Windows")
+        val launcher = File(
+            System.getProperty("java.home"),
+            if (windows) "bin/java.exe" else "bin/java"
+        )
+        val classPath = libFolder.get().asFile.path + "/*"
+        val shown = ByteArrayOutputStream()
+        val result = execOperations.exec {
+            executable = launcher.path
+            args("-cp", classPath, mainClass.get())
+            environment.remove("OPENSTATES_API_KEY")
+            isIgnoreExitValue = true
+            standardOutput = shown
+            errorOutput = shown
+        }
+        check(result.exitValue == 2) { "exit code ${result.exitValue}: $shown" }
+    }
+}
+
+val liveCheckClasspath = tasks.register<LiveCheckClasspath>("liveCheckClasspath") {
+    entries.from({ tasks.named<Test>("testDebugUnitTest").get().classpath })
+    libFolder.set(layout.buildDirectory.dir("liveCheck/lib"))
+}
+
+val liveCheckStart = tasks.register<LiveCheckStart>("liveCheckStart") {
+    libFolder.set(liveCheckClasspath.flatMap { it.libFolder })
+    mainClass.set("org.civicwindow.data.statelegislative.livecheck.LiveCheckKt")
+    dependsOn(liveCheckClasspath)
+}
+
+tasks.withType<Test>().configureEach {
+    if (name == "testDebugUnitTest") {
+        finalizedBy(liveCheckStart)
+    }
 }
