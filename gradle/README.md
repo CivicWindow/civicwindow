@@ -1,6 +1,6 @@
 # Gradle inputs
 
-**Status:** Proposed. The catalog and the wrapper settings are written, but no build has run, so none of them is claimed to work yet. The first run is the first CI run after the repository is published.
+**Status:** Proposed. The catalog and the wrapper settings are written. The `android-build` job, which runs `./gradlew assembleDebug assembleDebugAndroidTest`, passed on 2026-12-16 at commit `5f1db12` (run 49819300026, #261). That result says nothing about the command for changing the Gradle version below, which is still marked "not yet run".
 
 ## What is here
 
@@ -9,7 +9,7 @@
 | [`libs.versions.toml`](libs.versions.toml) | The version catalog: every dependency and plugin version, written once (see [ADR-0007](../docs/adr/0007-module-and-build-structure.md)). |
 | [`wrapper/gradle-wrapper.properties`](wrapper/gradle-wrapper.properties) | The Gradle version for everyone: 9.6.0, the `bin` distribution, its sha256 and the address check (see [ADR-0002](../docs/adr/0002-build-toolchain.md)). |
 
-Every version is checked again at the first build. The convention plugins that read the catalog are in [build-logic](../build-logic/README.md); the role builds are in [role-configs](../role-configs/README.md).
+The convention plugins that read the catalog are in [build-logic](../build-logic/README.md); the role builds are in [role-configs](../role-configs/README.md).
 
 ## Generated files
 
@@ -39,4 +39,4 @@ The [development environment guide](../docs/operations/DEV_ENVIRONMENT.md#first-
 
 Standards: Gradle documentation on the [Gradle Wrapper](https://docs.gradle.org/current/userguide/gradle_wrapper.html), [version catalogs](https://docs.gradle.org/current/userguide/version_catalogs.html), [dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html) and [dependency locking](https://docs.gradle.org/current/userguide/dependency_locking.html); the sha256 is the one Gradle publishes on its [release checksums](https://gradle.org/release-checksums/) page.
 
-Enforcement: the wrapper checks the distribution's sha256 and address on every download; review is the check that the command above equals `wrapper/gradle-wrapper.properties` until the first CI run.
+Enforcement: the wrapper checks the distribution's sha256 and address on every download; review is the check that the command above equals `wrapper/gradle-wrapper.properties`.
