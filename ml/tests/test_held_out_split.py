@@ -1,8 +1,8 @@
 """Tests for the held-out split: join_items.py split and held_out_split.py.
 
-Synthetic fixtures only: every record is made up. Each title holds a marker, so a
-test can show that no title reaches a message or a file but the second-review
-sheet. No test connects a socket.
+Synthetic fixtures only: every record is made up. Each title from corpus_rows
+holds a marker, so a test can show that no title reaches a message or a file but
+the second-review sheet. No test connects a socket.
 """
 
 from __future__ import annotations
@@ -191,7 +191,7 @@ def test_titles_that_differ_only_in_digits_case_or_punctuation_share_a_side(tmp_
 
 
 def test_simplify_turns_digits_case_and_punctuation_into_one_form():
-    """Check the simplified form of a title, with full-width digits and a symbol."""
+    """Check the simplified form: full-width digits, a no-break space and marks."""
     simplify = held_out_split.simplify
     assert simplify("Notice 12, Hearing (2026)") == "notice 0 hearing 0"
     assert simplify("NOTICE\u00a0\uff11\uff12  hearing") == "notice 0 hearing"
@@ -364,7 +364,7 @@ NEEDS = "needs id, client and title"
 def test_split_refuses_a_bad_corpus_without_naming_an_id_or_a_title(
     tmp_path, capsys, bad, fragment
 ):
-    """Check that each bad corpus line is refused by line number, with no id."""
+    """Check that a bad corpus is refused with no id, and a bad line by its number."""
     if bad.startswith(b"\xff"):
         data = bad
     else:

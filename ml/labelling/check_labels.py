@@ -56,8 +56,8 @@ topic of taxonomy v0, and, for compare, a none_code on a row with labels or none
 on a row without. publish also refuses a split without exactly 100 held_out rows
 and 30 second_review rows, a second_review row that is not held_out, a person
 other than ai_ml_lead, a repeated name, and a call without a model. The out path
-must be a new file. A file system without hard links exits 1. A message names a
-file and a line, never an id.
+must be a new file. A file system without hard links exits 1. No message holds a
+record's id; a fault in a row names its file and line.
 """
 
 from __future__ import annotations

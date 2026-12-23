@@ -26,11 +26,11 @@ The draw:
      review.
 
 random.Random(seed).shuffle and .sample are fixed only within one Python
-version, so the header records sys.version. Every message gives a count or a
-line number, never a title or an id.
+version, so the header records sys.version. No message holds a title or an id, and
+a fault in a corpus line gives its number.
 
-Titles that differ only in digits, case or punctuation stay on one side. Titles
-that say the same thing in other words are not found.
+Titles with the same form after step 2 stay on one side. Titles that say the
+same thing in other words are not found.
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ def is_id(value):
 def read_corpus(data):
     """Return the corpus rows from the bytes of corpus.jsonl.
 
-    A message gives a line number only, never an id or a title.
+    No message holds an id or a title; a bad line is named by its number.
     """
     try:
         text = data.decode("utf-8")
@@ -300,7 +300,7 @@ def draw_split(corpus_bytes):
 
 
 def write_split(out, files):
-    """Write the three files into `out`: all or none, never over a file.
+    """Write the files into `out`: all or none, never over a file.
 
     The write goes through ml/labelling/_atomic_write.py. A file system that cannot
     make hard links exits 1, with nothing written.

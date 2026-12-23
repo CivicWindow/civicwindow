@@ -1,4 +1,4 @@
-"""Check the two committed files of the 300 labelled records, in every test run.
+"""Check the two files of the 300 labelled records, once they are committed.
 
 The files are ml/datasets/topic_labels/civic_topics_300_v0.jsonl and
 ml/datasets/manifests/civic_topics_300_v0.json. Until both exist the test on the

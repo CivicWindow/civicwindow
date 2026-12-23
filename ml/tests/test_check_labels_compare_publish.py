@@ -663,7 +663,7 @@ def test_publish_refuses_a_bad_person_or_name_and_writes_nothing(
 
 
 def test_publish_without_a_model_or_a_person_is_refused_by_the_parser(capsys):
-    """Check that a call without --model or without --person exits 2 and writes."""
+    """Check that a call without --model or --person exits 2 and writes nothing."""
     make_inputs()
     for argv in (publish_argv(models=[]), publish_argv(person=None)):
         with pytest.raises(SystemExit) as stopped:
