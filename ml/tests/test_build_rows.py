@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 from ml.labelling import build_rows as br
+from ml.labelling import check_labels
 
 data = br.data
 MARK = "ZZ-SECRET-TEXT"
@@ -459,6 +460,14 @@ def test_b13_label_ids_are_the_v1_set_from_data(build: Any) -> None:
     result = build(labels, corpus)
     assert result.counts()["kept"] == 13
     assert {row["labels"][0] for row in _rows(result.out)} == set(br.LABEL_IDS)
+
+
+def test_b13_label_ids_are_those_of_the_topic_list() -> None:
+    """Check data.LABEL_IDS and NEW_TOPICS against the v1 file, in its order."""
+    path = Path(__file__).resolve().parents[1] / "taxonomy" / "civic-topics-v1.md"
+    topics, _ = check_labels.read_taxonomy(path)
+    assert list(br.LABEL_IDS) == topics
+    assert check_labels.NEW_TOPICS == set(br.LABEL_IDS[9:])
 
 
 # B-14: output only under --out.
