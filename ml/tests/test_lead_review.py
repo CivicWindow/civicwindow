@@ -222,7 +222,7 @@ def settled_but_not_on_file(folder):
     ],
 )
 def test_lead_labels_refuses(folder, capsys, change, fragment):
-    """Check that each fault is refused by a count or a line, with no id."""
+    """Check that each fault is refused, and that the message shows no id."""
     change(folder)
     assert fragment in assert_refused(capsys, *run_labels(folder))
 
@@ -253,7 +253,7 @@ def widen(folder, name, header, cells):
     ],
 )
 def test_lead_labels_refuses_text_beside_the_answer(folder, capsys, name, more):
-    """Check that a second answer in another cell stops the command."""
+    """Check that a second answer outside the sheet's columns stops the command."""
     settle(folder, {REST[0]: A})
     widen(folder, name, *more)
     message = assert_refused(capsys, *run_labels(folder))

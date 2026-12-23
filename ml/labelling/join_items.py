@@ -44,7 +44,7 @@ Two more commands serve the lead's blind review of the 100 held-out records:
   lead-labels --split split_300.csv --labels labels_300.jsonl
         --taxonomy civic-topics-v0.md --first FILE --first-time UTC
         --second FILE --second-time UTC --settled FILE --out DIR
-rest-sheet writes the sheet of the 70 records that split's sheet does not ask for.
+rest-sheet writes the sheet of the 70 held-out records not in split's sheet.
 lead-labels writes one file with the answers to all 100 and the settled labels.
 README_lead_review.md describes both, and lead_review.py holds their code. The
 exit codes and the rule for DIR are those of split.

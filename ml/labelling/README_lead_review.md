@@ -26,10 +26,10 @@ It writes `lead_labels_100.jsonl`, one row for each held-out record:
 | field | holds |
 |---|---|
 | `client`, `id` | the record |
-| `blind_labels` | the person's answer, as the filled sheet has it |
+| `blind_labels` | the person's answer, as topic ids in taxonomy order; empty for `none` |
 | `settled_labels` | the labels that count, as in the labels file |
 | `reviewed_at` | the time of the review, in UTC |
 
-The command stops if a record is missing or stands in the wrong sheet, if the cell `labels` is empty or unclear, if there is text past the last column or under a column that the sheet doesn't have, or if an answer differs from the labels file and isn't settled. Blank extra cells are no fault. No message names a record.
+The command stops if a record is missing or stands in the wrong sheet, if the cell `labels` is empty or unclear, if a row under the header has text past the last column or under a column that the sheet doesn't have, or if an answer differs from the labels file and isn't settled. Blank extra cells are no fault. The cells `number` and `title` are not read: a second answer typed there is not noticed. No message names a record.
 
 **Never commit the sheets or the files that these commands write.** They stay under `handoff/local/`.
