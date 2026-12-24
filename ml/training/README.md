@@ -56,7 +56,7 @@ uv run --locked --offline python train.py --config config_ft1.toml --out <new di
   - `resources.json`;
   - `run.log`;
   - `checkpoint/`.
-- **Never commit anything from `--out`.** `checkpoint_reference.json` in this folder is not from there. It was written for the repository and repeats some lines of a run's `score.json`, with hashes, sizes, seeds and versions, and no weights, record id or score.
+- **Never commit anything from `--out`.** `checkpoint_reference.json` in this folder is not from there. It was written for the repository and repeats some values of a run's `score.json` in a form of its own, with hashes, sizes, seeds and versions, and no weights, record id or score.
 
 **One sample record** from a finished run:
 
