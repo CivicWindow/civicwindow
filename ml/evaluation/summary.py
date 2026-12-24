@@ -37,10 +37,10 @@ def _result_lines(split: str, run: dict, topics: list[str], note: str) -> list[s
         note,
         "",
         "Intervals are 95%, from drawing records again. ``records`` counts those with",
-        "the topic: with none, its figures of 0.0000 say nothing, and the macro F1",
-        "still counts it as 0. A precision of 0.0000 can also mean that the model",
+        "the topic: with none, its figures of 0.0000 say nothing, and the macro means",
+        "still count it as 0. A precision of 0.0000 can also mean that the model",
         "gave the topic to no record. With few records of a topic, many draws hold",
-        "none, so the intervals of that topic and of the macro F1 lean low.",
+        "none, so the intervals of that topic and of the macro means lean low.",
         "",
         "| topic | records | precision | recall | F1 |",
         "|---|---|---|---|---|",
@@ -51,6 +51,8 @@ def _result_lines(split: str, run: dict, topics: list[str], note: str) -> list[s
     lines += [
         "",
         f"- overall macro F1: {_cell(run, 'macro_f1')}",
+        f"- overall macro precision: {_cell(run, 'macro_precision')}",
+        f"- overall macro recall: {_cell(run, 'macro_recall')}",
         f"- overall micro F1: {_cell(run, 'micro_f1')}",
         f"- overall precision (micro): {_cell(run, 'micro_precision')}",
         f"- overall recall (micro): {_cell(run, 'micro_recall')}",
@@ -90,8 +92,8 @@ def _label_error_lines(estimate: dict) -> list[str]:
         "",
         "## Label error (held-out records)",
         "",
-        "- counted: the rows of the settled file, one for each blind answer that "
-        "differed from the label file",
+        "- counted: the rows of the settled file, which is to hold one for each blind "
+        "answer that differed from the label file before anything was settled",
         f"- records that differ: {estimate['errors']} of {estimate['n']}, "
         f"rate {estimate['rate']:.4f}, 95% Wilson interval "
         f"[{estimate['low']:.4f}, {estimate['upper']:.4f}]",
@@ -101,10 +103,13 @@ def _label_error_lines(estimate: dict) -> list[str]:
 def render_summary(info: dict) -> str:
     """Render the summary text from a plain dict (see ``harness.run_round``)."""
     note = _label_error_note(info["label_error"])
+    near, total = info["near_in_train"]
     lines = [
         f"# Round {info['round_id']}: classifier",
         "",
         f"- held-out records: {info['held_out']}",
+        "- held-out records with a near repeat on the training side: "
+        f"{near} of {total}",
         f"- result checkpoint: seed {info['result_seed']}, "
         f"weights {info['result_sha256']}",
         f"- chosen threshold: {info['threshold']}. {note}",

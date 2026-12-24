@@ -5,8 +5,9 @@
 A round scores one classifier: one checkpoint, or one for each of five training seeds,
 to show the spread between seeds. Its validation set is optional. The held-out records
 are read for one round file only, which may run again, and only with the owner's review
-of exactly the 100 of the split. Exit codes: 0 complete, 1 a run failed or the run
-stopped itself, 2 a check failed, 3 any other error, of which only the class is printed.
+of exactly the 100 of the split. The read is noted beside the split file, for that set
+of records. Exit codes: 0 complete, 1 a run failed or the run stopped itself, 2 a check
+failed, 3 any other error, of which only the class is printed.
 Offline only: nothing here opens a socket, downloads, changes a lock or pushes.
 """
 
@@ -33,6 +34,7 @@ from ml.evaluation import (  # noqa: E402
 from ml.evaluation.checks import CheckError  # noqa: E402
 from ml.evaluation.constants import HELD_OUT_SIZE  # noqa: E402
 from ml.evaluation.models import classifier  # noqa: E402
+from ml.training import data as training_data  # noqa: E402
 from ml.training import score as scoring  # noqa: E402
 
 # One made-up line: each checkpoint runs a full batch of it before the held-out read.
@@ -63,10 +65,18 @@ def overall(truth: list, probs: list, threshold: float) -> dict[str, float]:
 
 
 def figures(truth: list, probs: list, threshold: float, topics: list) -> dict:
-    """Return every figure of one set of records: ``score()``'s, then the four."""
+    """Return every figure of one set of records.
+
+    They are those of ``score()`` and the four of ``overall``. Macro precision and
+    macro recall are means over every topic, also one scored 0.0, as macro F1 is.
+    """
     scored = scoring.score(truth, probs, threshold, labels=topics)
+    per_topic = scored["per_topic"]
     flat = {"macro_f1": scored["macro_f1"], "micro_f1": scored["micro_f1"]}
-    for topic, values in scored["per_topic"].items():
+    for name in ("precision", "recall"):
+        total = sum(values[name] for values in per_topic.values())
+        flat[f"macro_{name}"] = total / len(per_topic)
+    for topic, values in per_topic.items():
         for name, value in values.items():
             flat[f"{name}:{topic}"] = value
     flat.update(overall(truth, probs, threshold))
@@ -122,9 +132,11 @@ def _pinned(rnd: dict, key: str, what: str) -> bytes:
 
 
 def _prepare(rnd: dict) -> dict:
-    """Read the round's files and run every check that needs no model (H-1, H-2)."""
+    """Read the round's data files and run the H-1 and H-2 checks on them."""
     topics = rnd["topics"]
     labels_data = _pinned(rnd, "labels", "labels")
+    header_data = _pinned(rnd, "labels_header", "labels header")
+    inputs.check_labels_header(header_data, rnd["labels_sha256"])
     split_data = _pinned(rnd, "split", "split")
     corpus_data = _pinned(rnd, "corpus", "corpus")
     labels = inputs.read_labels(labels_data, topics)
@@ -158,6 +170,11 @@ def _prepare(rnd: dict) -> dict:
         [checks.text_sha256(titles[pair]) for pair in held_out],
         {"train": [checks.text_sha256(titles[pair]) for pair in train]},
     )
+    # Counted as training's split calls two texts near. It refuses nothing.
+    near_in_train = training_data.split_counts(
+        [{"text": titles[pair]} for pair in train],
+        [{"text": titles[pair]} for pair in held_out],
+    )["eval_rows_near_in_train"]
     shas = {
         "labels_sha256": rnd["labels_sha256"],
         "split_sha256": rnd["split_sha256"],
@@ -198,6 +215,7 @@ def _prepare(rnd: dict) -> dict:
         "held_out": held_out,
         "estimate": estimate,
         "exclusion": exclusion,
+        "near_in_train": near_in_train,
         "shas": shas,
         "validation_sha256": validation_sha256,
     }
@@ -366,13 +384,20 @@ def run_round(
     reads_sha256 = "none"
     if read_on_record:
         reads_sha256 = provenance.sha256_file(reads_path)
+    lane_sha256 = provenance.sha256_file(lane_path)
+    input_shas = dict(
+        data["shas"],
+        validation_sha256=data["validation_sha256"],
+        labels_header_sha256=rnd["labels_header_sha256"],
+    )
     prov = provenance.build_provenance(
         round_file_sha256=rnd["round_sha256"],
         code={"commit": rnd["code_commit"]},
-        lane={"id": lane["lane_id"], "sha256": provenance.sha256_file(lane_path)},
+        lane={"id": lane["lane_id"], "sha256": lane_sha256},
         topics=topics,
         threshold=rnd["threshold"],
-        inputs=dict(data["shas"], validation_sha256=data["validation_sha256"]),
+        inputs=input_shas,
+        eval_rows_near_in_train=data["near_in_train"],
         checkpoints={str(e["seed"]): e["weights_sha256"] for e in entries},
         result_seed=rnd["result_seed"],
         locks={
@@ -397,6 +422,7 @@ def run_round(
     info = {
         "round_id": rnd["round_id"],
         "held_out": held_out_note,
+        "near_in_train": (data["near_in_train"], len(data["held_out"])),
         "threshold": rnd["threshold"],
         "topics": topics,
         "result_seed": rnd["result_seed"],
@@ -422,10 +448,16 @@ def run_round(
             ("H-14", f"stop reason: {stop_reason}"),
         ],
     }
+    hashed = {
+        "round file": rnd["round_sha256"],
+        "lane file": lane_sha256,
+        **input_shas,
+        **{f"weights, seed {e['seed']}": e["weights_sha256"] for e in entries},
+    }
     info["morning_report"] = stoprules.morning_report(
         lane["lane_id"],
         f"harness.py --round {Path(round_path).name}",
-        {"round file": rnd["round_sha256"], **data["shas"]},
+        hashed,
         outputs,
         stop_reason,
         time.monotonic() - started,

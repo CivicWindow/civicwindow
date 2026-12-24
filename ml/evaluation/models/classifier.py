@@ -1,9 +1,9 @@
 """The classifier: loads a local checkpoint and gives each topic's probability.
 
-Offline only: the checkpoint loads with ``local_files_only=True``. The tokenizer call
-and the sigmoid are those of ``ml/training/train.py`` at f2d6d259, so the validation and
-the held-out probabilities are made one way. torch and transformers are imported inside
-the function only.
+Offline only: the checkpoint loads with ``local_files_only=True`` and
+``trust_remote_code=False``. The tokenizer call and the sigmoid are those of
+``ml/training/train.py`` at f2d6d259, so the validation and the held-out probabilities
+are made one way. torch and transformers are imported inside the function only.
 """
 
 import contextlib
@@ -27,9 +27,11 @@ def predict(folder: str, texts: list[str], settings: dict) -> list[list[float]]:
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
     device = torch.device(settings["device"])
-    tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(
+        folder, local_files_only=True, trust_remote_code=False
+    )
     model = AutoModelForSequenceClassification.from_pretrained(
-        folder, local_files_only=True
+        folder, local_files_only=True, trust_remote_code=False
     )
     model.to(device)
     model.eval()

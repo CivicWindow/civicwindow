@@ -165,7 +165,7 @@ def h2_settled_in_labels(records: dict, file_labels: dict) -> None:
 def h2_settled_rows(records: dict, settled: Sequence[tuple[str, str]]) -> None:
     """Refuse a settled file that does not fit the owner's file (H-2).
 
-    The settled file has a row for each record whose blind answer differed
+    The settled file is to have a row for each record whose blind answer differed
     from the label file. So each record whose blind answer differs from its settled
     labels needs a row, and each row must be one of the held-out records.
     """
@@ -187,8 +187,9 @@ def h2_settled_rows(records: dict, settled: Sequence[tuple[str, str]]) -> None:
 def h2_label_error(total: int, errors: int) -> dict[str, float]:
     """Estimate the label error from the blind review.
 
-    ``errors`` is the number of rows of the settled file: the held-out records whose
-    blind answer differed from the label file before anything was settled. The label
+    ``errors`` is the number of rows of the settled file. Its rows are to be the
+    held-out records whose blind answer differed from the label file before anything
+    was settled; no check shows that each listed record did differ. The label
     file now holds the settled labels, so comparing with it would not show a record
     that was settled for the blind answer. It only estimates and stops nothing.
     """
@@ -204,18 +205,32 @@ def _set_key(held_out: Iterable[tuple[str, str]]) -> str:
     return sha256_bytes("".join(lines).encode("utf-8"))
 
 
+def _reads_on_record(path: Path) -> list[dict]:
+    """Return the entries of the note of the reads; refuse a broken note (H-4)."""
+    if not path.exists():
+        return []
+    try:
+        reads = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:  # not UTF-8, or not JSON
+        reads = None
+    if not isinstance(reads, list) or not all(
+        isinstance(entry, dict) and "held_out_sha256" in entry for entry in reads
+    ):
+        raise CheckError("H-4", f"the note of the reads, {path.name}, is broken")
+    return reads
+
+
 def h4_held_out_unread(
     reads_path: str | Path, held_out: Iterable[tuple[str, str]], round_sha256: str
 ) -> list[dict]:
     """Return the reads on record; refuse a set that another round file read (H-4).
 
-    The same round file may run again, so that a second run can show the same figures:
-    a repeat of an unchanged round file can't be used to choose anything. A read is
-    keyed on the sha256 of the sorted pairs, so a rewritten copy of the split counts as
-    the same set.
+    The same round file may run again, so that a second run can show the same figures.
+    The harness does not check that the code, the device and the checkpoint folder's
+    other files are the same. A read is keyed on the sha256 of the sorted pairs, so a
+    rewritten copy of the split in the same folder counts as the same set.
     """
-    path = Path(reads_path)
-    reads = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    reads = _reads_on_record(Path(reads_path))
     key = _set_key(held_out)
     if any(
         entry["held_out_sha256"] == key and entry.get("round_sha256") != round_sha256
@@ -237,8 +252,8 @@ def h4_record_held_out_read(
 ) -> bool:
     """Record the read before any held-out text reaches a model (H-4).
 
-    Return True for a repeat of the same round file. A repeat adds an entry of its own,
-    so the note shows how often the round ran.
+    Return True for a repeat of the same round file. A repeat adds an entry of its own:
+    the note has one for each run that reached the held-out read.
     """
     reads = h4_held_out_unread(reads_path, held_out, round_sha256)
     key = _set_key(held_out)
@@ -252,7 +267,11 @@ def h4_record_held_out_read(
         }
     )
     text = json.dumps(reads, indent=2) + "\n"
-    Path(reads_path).write_text(text, encoding="utf-8", newline="\n")
+    # Beside the note first, then put in its place: a write that breaks leaves the old
+    note = Path(reads_path)
+    part = note.with_name(f".{note.name}.tmp")
+    part.write_text(text, encoding="utf-8", newline="\n")
+    part.replace(note)
     return repeat
 
 

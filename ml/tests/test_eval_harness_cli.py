@@ -10,7 +10,8 @@ import re
 
 import pytest
 
-from ml.evaluation import harness, lanes, provenance, stoprules
+from ml.evaluation import harness, inputs, lanes, provenance, stoprules
+from ml.labelling import build_rows as br
 
 TOPICS = ["housing", "taxes", "schools"]
 HELD = 100
@@ -97,6 +98,8 @@ class Round:
         # The rows of the settled file; None lists each record that differs.
         self.settled: list[dict] | None = None
         self.unlabelled = ""
+        # The labels' header: keys that replace the right ones, or the file's text.
+        self.header: dict | str = {}
         self.checkpoints = [self.checkpoint(1)]
         self.values = {
             "round_id": "made-up",
@@ -111,6 +114,7 @@ class Round:
             "bootstrap_seed": 7,
             "result_seed": 1,
             "labels": "labels.jsonl",
+            "labels_header": "labels_header.json",
             "split": "split.csv",
             "corpus": "corpus.jsonl",
             "owner_file": "owner.jsonl",
@@ -138,6 +142,14 @@ class Round:
         """Write every file of the round, with the pins of what was written."""
         labelled = [r for r in self.rows if r["id"] != self.unlabelled]
         write_text(self.folder / "labels.jsonl", json_lines(map(label_row, labelled)))
+        header = self.header
+        if isinstance(header, dict):
+            right = {
+                "labels_sha256": provenance.sha256_file(self.folder / "labels.jsonl"),
+                "taxonomy_sha256": br.TAXONOMY_V1_SHA256,
+            }
+            header = json.dumps(right | header)
+        write_text(self.folder / "labels_header.json", header)
         split = "".join(f"{r['client']},{r['id']},{r['side']},no\n" for r in self.rows)
         split_path = self.folder / self.values["split"]
         split_path.parent.mkdir(exist_ok=True)
@@ -156,7 +168,8 @@ class Round:
         lines = "".join(f"{r.get('client')},{r.get('id')},none\n" for r in settled)
         write_text(self.folder / "settled.csv", "client,id,labels\n" + lines)
         values = dict(self.values)
-        for key in ("labels", "split", "corpus", "owner_file", "settled_file"):
+        pinned = ("labels", "labels_header", "split", "corpus")
+        for key in (*pinned, "owner_file", "settled_file"):
             if values.get(key):
                 digest = provenance.sha256_file(self.folder / values[key])
                 values.setdefault(f"{key}_sha256", digest)
@@ -458,9 +471,117 @@ def test_each_row_of_the_settled_file_is_one_error(tmp_path, seen) -> None:
     assert made.run() == 0
     summary = made.summary()
     assert "records that differ: 4 of 100" in summary
+    assert "differed from the label file before anything was settled" in summary
     assert "95% Wilson interval [0.0157, 0.0984]" in summary
     assert values_of(made.results())["macro_f1"] == 1.0
     assert {r["label_err_method"] for r in made.results()} == {"wilson_95"}
+
+
+def test_the_morning_report_lists_every_input_hash(tmp_path, seen) -> None:
+    """Check the lane file, the validation list and each of five weight files."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.checkpoints = [made.checkpoint(s) for s in (1, 2, 3, 4, 5)]
+    made.write()
+    assert made.run() == 0
+    report = made.summary().split("## Morning report")[1]
+    path = tmp_path / "out" / "provenance.json"
+    prov = json.loads(path.read_text(encoding="utf-8"))
+    hashed = [prov["round_file_sha256"], prov["lane"]["sha256"]]
+    hashed += [*prov["inputs"].values(), *prov["checkpoints"].values()]
+    assert [digest for digest in hashed if digest not in report] == []
+    header = provenance.sha256_file(tmp_path / "labels_header.json")
+    assert prov["inputs"]["labels_header_sha256"] == header
+
+
+# The label file's header names the topic list that the labels were made with.
+
+
+def test_the_topic_list_is_the_one_that_build_rows_takes() -> None:
+    """Check that the two constants for topic list version 1 are one value."""
+    assert inputs.TAXONOMY_V1_SHA256 == br.TAXONOMY_V1_SHA256
+
+
+@pytest.mark.parametrize(
+    "header, words",
+    [
+        ({"taxonomy_sha256": "b" * 64}, "does not name topic list version 1"),
+        ({"taxonomy_sha256": None}, "does not name topic list version 1"),
+        ({"labels_sha256": "b" * 64}, "is for another label file"),
+        ("[]", "the labels header is not an object"),
+        ("{", "the labels header is not JSON"),
+    ],
+)
+def test_labels_without_a_header_of_version_1_are_refused(
+    tmp_path, seen, capsys, header, words
+) -> None:
+    """Check that the header names version 1 and the label file the round pins."""
+    made = Round(tmp_path)
+    made.header = header
+    made.write()
+    assert_refused(made, seen, capsys, words)
+
+
+# Near repeats: titles that training's split keeps together, here on both sides.
+
+
+def distinct_training_titles(made: Round) -> None:
+    """Give each training record a title that is near no other title."""
+    for number, row in enumerate(made.rows[HELD:]):
+        row["title"] = "training entry " + "xy"[number % 2] * (number + 3)
+
+
+def near_count(made: Round) -> tuple[int, str]:
+    """Run the round; return the count in provenance.json, and the summary."""
+    assert made.run() == 0
+    path = made.folder / "out" / "provenance.json"
+    prov = json.loads(path.read_text(encoding="utf-8"))
+    return prov["eval_rows_near_in_train"], made.summary()
+
+
+def test_no_near_repeat_is_counted_as_none(tmp_path, seen) -> None:
+    """Check that titles far apart give the count 0, in both files."""
+    made = Round(tmp_path)
+    distinct_training_titles(made)
+    made.write()
+    count, summary = near_count(made)
+    assert count == 0
+    assert "near repeat on the training side: 0 of 100" in summary
+
+
+def test_held_out_records_with_a_near_repeat_are_counted(tmp_path, seen) -> None:
+    """Check that records are counted, not pairs, and that nothing is refused."""
+    made = Round(tmp_path)
+    distinct_training_titles(made)
+    # Two training titles that differ from held-out titles by their number only
+    made.rows[HELD]["title"] = "made-up notice 7777 about housing"
+    made.rows[HELD + 1]["title"] = "made-up notice 8888 about housing"
+    made.write()
+    count, summary = near_count(made)
+    wanted = sum(row["labels"] == ["housing"] for row in made.rows[:HELD])
+    assert count == wanted > 1
+    assert f"near repeat on the training side: {wanted} of 100" in summary
+
+
+def test_a_broken_note_of_the_read_is_a_failed_check(tmp_path, seen, capsys) -> None:
+    """Check exit 2 and a clear message, with no held-out text read."""
+    made = Round(tmp_path).write()
+    write_text(tmp_path / "test_reads.json", "[{")
+    assert made.run() == 2
+    assert "test_reads.json, is broken" in capsys.readouterr().err
+    held = {r["title"] for r in made.rows if r["side"] == "held_out"}
+    assert not held & set(seen)
+
+
+def test_a_check_round_needs_the_header_too(tmp_path, seen, capsys) -> None:
+    """Check that a round with validation records only is refused the same way."""
+    made = Round(tmp_path)
+    made.values["evaluate_test"] = False
+    made.validation(made.rows[HELD:])
+    made.header = {"taxonomy_sha256": "b" * 64}
+    made.write()
+    assert_refused(made, seen, capsys, "does not name topic list version 1")
+    assert seen == []
 
 
 def test_the_label_error_stands_beside_the_figures_and_the_threshold(
@@ -767,6 +888,8 @@ def test_a_held_out_record_in_the_validation_list_is_refused(
         "corpus_sha256",
         "owner_file_sha256",
         "settled_file_sha256",
+        "labels_header",
+        "labels_header_sha256",
     ],
 )
 def test_a_round_without_a_deciding_key_is_refused(tmp_path, seen, capsys, key) -> None:
@@ -881,6 +1004,8 @@ def test_five_checkpoints_give_one_result_and_a_spread(tmp_path, monkeypatch) ->
     assert "5 checkpoints" in summary
     assert "not measured" not in summary
     assert "| macro_f1 | 0.6000 | 0.5477 | 0.0000 | 1.0000 |" in summary
+    assert "- overall macro precision: " in summary
+    assert "- overall macro recall: " in summary
 
 
 def test_the_summary_counts_the_records_of_each_topic(tmp_path, seen) -> None:
