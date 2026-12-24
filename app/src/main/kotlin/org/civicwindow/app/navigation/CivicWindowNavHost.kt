@@ -29,7 +29,7 @@ enum class CivicWindowRoute(val route: String) {
     RefreshStatus("refresh_status"),
     Notifications("notifications"),
     EvidencePack("evidence_pack"),
-    LocalData("local_data"),
+    LocalData("local_data")
 }
 
 @Composable
@@ -37,19 +37,21 @@ fun CivicWindowNavHost(
     appName: String,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
-    startDestination: String = CivicWindowRoute.Welcome.route,
+    startDestination: String = CivicWindowRoute.Welcome.route
 ) {
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        modifier = modifier,
+        modifier = modifier
     ) {
         composable(CivicWindowRoute.Welcome.route) {
             RoutePlaceholder(
                 title = "Welcome",
                 section = "FIRST RUN",
                 primaryActionLabel = "Continue to jurisdictions",
-                onPrimaryAction = { navController.navigate(CivicWindowRoute.ChooseJurisdictions.route) },
+                onPrimaryAction = {
+                    navController.navigate(CivicWindowRoute.ChooseJurisdictions.route)
+                }
             )
         }
         composable(CivicWindowRoute.ChooseJurisdictions.route) {
@@ -58,7 +60,7 @@ fun CivicWindowNavHost(
                 section = "FIRST RUN",
                 primaryActionLabel = "Continue to interests",
                 onPrimaryAction = { navController.navigate(CivicWindowRoute.YourInterests.route) },
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStack() }
             )
         }
         composable(CivicWindowRoute.YourInterests.route) {
@@ -71,11 +73,18 @@ fun CivicWindowNavHost(
                         popUpTo(CivicWindowRoute.Welcome.route) { inclusive = true }
                     }
                 },
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStack() }
             )
         }
         composable(CivicWindowRoute.Discovery.route) {
-            DiscoveryHome(appName = appName)
+            Column(modifier = Modifier.fillMaxSize()) {
+                DiscoveryHome(
+                    appName = appName
+                    // modifier = Modifier.weight(1f),
+                )
+                // Temporary L224 hub controls (or a modal sheet) exposing the other 8 routes
+                // so navigation tests and reviewers can reach every placeholder from Discovery.
+            }
         }
         composable(CivicWindowRoute.RecordAndEvidence.route) {
             RoutePlaceholder(
@@ -83,7 +92,7 @@ fun CivicWindowNavHost(
                 section = "MAIN",
                 primaryActionLabel = "Evidence pack",
                 onPrimaryAction = { navController.navigate(CivicWindowRoute.EvidencePack.route) },
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStack() }
             )
         }
         composable(CivicWindowRoute.RefreshStatus.route) {
@@ -92,7 +101,7 @@ fun CivicWindowNavHost(
                 section = "MAIN",
                 primaryActionLabel = "Back to Discovery",
                 onPrimaryAction = { navController.navigate(CivicWindowRoute.Discovery.route) },
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStack() }
             )
         }
         composable(CivicWindowRoute.Notifications.route) {
@@ -101,7 +110,7 @@ fun CivicWindowNavHost(
                 section = "SETTINGS",
                 primaryActionLabel = "Local data",
                 onPrimaryAction = { navController.navigate(CivicWindowRoute.LocalData.route) },
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStack() }
             )
         }
         composable(CivicWindowRoute.EvidencePack.route) {
@@ -110,7 +119,7 @@ fun CivicWindowNavHost(
                 section = "MAIN",
                 primaryActionLabel = "Refresh status",
                 onPrimaryAction = { navController.navigate(CivicWindowRoute.RefreshStatus.route) },
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStack() }
             )
         }
         composable(CivicWindowRoute.LocalData.route) {
@@ -119,7 +128,7 @@ fun CivicWindowNavHost(
                 section = "SETTINGS",
                 primaryActionLabel = "Notifications",
                 onPrimaryAction = { navController.navigate(CivicWindowRoute.Notifications.route) },
-                onBack = { navController.popBackStack() },
+                onBack = { navController.popBackStack() }
             )
         }
     }
@@ -131,7 +140,7 @@ private fun RoutePlaceholder(
     section: String,
     primaryActionLabel: String,
     onPrimaryAction: () -> Unit,
-    onBack: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null
 ) {
     Scaffold { innerPadding ->
         Column(
@@ -139,7 +148,7 @@ private fun RoutePlaceholder(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(text = section, style = MaterialTheme.typography.labelMedium)
             Spacer(modifier = Modifier.height(8.dp))

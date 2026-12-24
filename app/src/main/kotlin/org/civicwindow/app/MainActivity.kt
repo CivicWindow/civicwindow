@@ -7,8 +7,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.res.stringResource
-import org.civicwindow.discovery.DiscoveryHome
 import org.civicwindow.app.navigation.CivicWindowNavHost
+import org.civicwindow.discovery.DiscoveryHome
 
 /**
  * The launcher activity of the app.
