@@ -44,11 +44,11 @@ uv run --locked --offline pytest -p no:cacheprovider tests/test_train.py tests/t
 uv run --locked --offline python train.py --config config_ft1.toml --out <new dir>
 ```
 
-- For a training run, `--out` must name a directory that doesn't exist yet, outside the repository. An existing directory, or one inside the repository, is refused.
+- `--out` must name a directory that doesn't exist yet, outside the repository. An existing directory, or one inside the repository, is refused.
 - `--data <file.jsonl>` replaces the synthetic set with rows `{"id", "text", "labels"}`.
 - `--train-seed <n>` replaces the training seed of the config, for runs that differ only in that seed. The split into training and validation rows stays the same. `seeds` in `score.json` has the seed that was used.
-- **Rows whose texts repeat stay on one side of the split.** Texts that differ only in case, signs, numbers, names of months or one letter count as repeats; a text made up only of numbers and names of months keeps its months. Names of weekdays do part two texts, and so can a letter written onto a number (5a) or a word of one letter that only one of them has. Where nothing repeats in this sense, the split goes row by row.
-- `--split-only` prints counts on the split as one JSON line and stops: nothing is trained or written. `eval_rows_exact_in_train` and `eval_rows_near_in_train` must be 0. `eval_texts` says how many different texts the validation rows have, with all repeats counted once. `--out` is still asked for, but the directory isn't made. It counts a `--data` file even if a run would refuse it for having no row of the four topics that v1 adds.
+- **Rows whose texts repeat stay on one side of the split.** Texts that differ only in case, signs, numbers, names of months or one letter count as repeats; a text made up only of numbers and names of months keeps its months. Names of weekdays do part two texts, and so can a letter written onto a number (5a) or a word of one letter that only one of them has. A sign is read as a space, so U.S.A. and USA part too. Where nothing repeats in this sense, the split goes row by row.
+- `--split-only` prints counts on the split as one JSON line and stops: nothing is trained or written. `eval_rows_exact_in_train` and `eval_rows_near_in_train` must be 0. `eval_texts` says how many different texts the validation rows have, with all repeats counted once. `--out` is still asked for, but its path isn't checked and the directory isn't made. It counts a `--data` file even if a run would refuse it for having no row of the four topics that v1 adds.
 - The run writes, all under `--out`:
   - `score.json`;
   - `resources.json`;
@@ -62,7 +62,7 @@ uv run --locked --offline python train.py --config config_ft1.toml --out <new di
 uv run --locked --offline python train.py --config <its settings file> --out <its directory> --show-sample
 ```
 
-It loads the checkpoint offline, trains and writes nothing, and prints one JSON line: a made-up record, its `label` (the topic with the highest probability), its `confidence` (that probability), each topic's probability, the threshold of the settings file, the topics that reach it (there may be none) and the sha256 of the model file. Each probability is for its own topic: they do not add up to 1, and none is calibrated. The output shows that the checkpoint works, not how good the model is.
+Here `--out` names the folder of a finished run, so the rule on a new directory above is for training runs. It loads the checkpoint offline, trains and writes nothing, and prints one JSON line: a made-up record, its `label` (the topic with the highest probability), its `confidence` (that probability), each topic's probability, the threshold of the settings file, the topics that reach it (there may be none) and the sha256 of the model file. Each probability is for its own topic: they do not add up to 1, and none is calibrated. The output shows that the checkpoint works, not how good the model is.
 
 ### Fine-tune on the reviewed labels
 
