@@ -195,7 +195,7 @@ def _prepare(rnd: dict, entries: list[dict]) -> dict:
             "H-2", f"{outside} validation record(s) are not on the training side"
         )
     ids = sorted(record_id for _, record_id in validation)
-    if validation and any(ids != entry["eval_ids"] for entry in entries):
+    if rnd.get("validation_records") and any(ids != e["eval_ids"] for e in entries):
         raise CheckError(
             "H-2", "the validation list is not that of a checkpoint's training run"
         )

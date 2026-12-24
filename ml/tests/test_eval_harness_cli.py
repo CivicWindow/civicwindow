@@ -346,6 +346,8 @@ def test_no_output_names_a_record_or_a_title(tmp_path, seen, capsys) -> None:
         ("settled.csv", "the settled file is not the one the round file pins"),
         ("corpus.jsonl", "the corpus file is not the one the round file pins"),
         ("score1.json", "the score file is not the one the round file pins"),
+        # An added empty line leaves the header right in all else: only the pin sees it.
+        ("labels_header.json", "labels header file is not the one the round file pins"),
     ],
 )
 def test_a_file_other_than_the_pinned_one_is_refused(
@@ -1189,6 +1191,18 @@ def test_a_round_unlike_its_training_run_is_refused(
     made.score_changes = change
     made.write()
     assert_refused(made, seen, capsys, words)
+    assert seen == []
+
+
+def test_a_named_validation_list_without_a_record_is_compared_too(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that a list with its header only is held to the training run."""
+    made = Round(tmp_path)
+    made.validation([])
+    made.score_changes = {"eval_ids": [r["id"] for r in made.rows[HELD:]]}
+    made.write()
+    assert_refused(made, seen, capsys, "the validation list is not that of")
     assert seen == []
 
 
