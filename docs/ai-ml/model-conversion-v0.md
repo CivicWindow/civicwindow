@@ -60,6 +60,8 @@ File names are relative to the output folder of the run. The SHA-256 values are 
 
 The output vector has 768 values for both models and in both formats.
 
+Loading ModernBERT Base prints a report of weights in the file that the loaded model doesn't use: `head.dense.weight`, `decoder.bias` and `head.norm.weight`. They belong to the head that predicts masked words. The converted model is the encoder without that head, so this is expected. No weight of the encoder is reported as missing.
+
 ## The run
 
 | | |
@@ -70,6 +72,20 @@ The output vector has 768 values for both models and in both formats.
 | System | Linux 6.18.58.1-microsoft-standard-WSL2 x86_64 |
 | Python, uv and package versions | Python 3.12.16. uv: not recorded. Packages: ai-edge-litert 2.3.0, jax 0.12.1, jaxlib 0.12.1, litert-torch 0.10.0, onnx 1.23.2, onnxruntime 1.32.0, onnxscript 0.7.2, safetensors 0.8.0, sentence-transformers 6.3.0, tokenizers 0.23.3, torch 2.14.1+cpu, torchao 0.18.0, transformers 5.24.1 |
 | Commit | not recorded in the run's log. The run is taken to have used the script now in `ml/conversion`, with the Git blob id `8e6f3c6e080907e16d0f0aa507bc988d0ccc8296`. This is inferred, not recorded |
+
+## How a second run is compared
+
+A second run of the script is compared with this record.
+
+| What | Compared with | Must be |
+|---|---|---|
+| Model revisions | "Source models" | the same |
+| SHA-256 of each source file | "Source files" | the same |
+| Length of the output vector | 768, both models, both formats | the same |
+| Scored checks | 45 | 45 of 45 passed |
+| Size and SHA-256 of each converted file | "Converted files" | the same, or written down and explained |
+
+A converted file with another size or SHA-256 is written down and explained. It isn't a failure by itself.
 
 ## An unexplained test result
 
