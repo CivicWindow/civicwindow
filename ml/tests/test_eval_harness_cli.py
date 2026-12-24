@@ -1512,12 +1512,15 @@ def test_other_line_ends_are_the_same_round_file(tmp_path, seen) -> None:
     assert "read again with the same round file" in made.summary("again")
 
 
-def test_a_value_that_json_cannot_write_is_refused(tmp_path, seen, capsys) -> None:
-    """Check an unquoted date: refused at load, not after all scoring."""
+@pytest.mark.parametrize("value", ["2026-12-24", "nan", "inf"])
+def test_a_value_that_json_cannot_write_is_refused(
+    tmp_path, seen, capsys, value
+) -> None:
+    """Check a date, nan and inf: refused at load, not after all scoring."""
     made = Round(tmp_path).write()
     path = tmp_path / "round.toml"
     text = path.read_text(encoding="utf-8")
-    write_text(path, text + "\n[conversion]\nmade_on = 2026-12-24\n")
+    write_text(path, text + f"\n[conversion]\nmade_up = {value}\n")
     assert_refused(made, seen, capsys, "a value that JSON can't write")
     assert seen == []
 
