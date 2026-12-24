@@ -15,7 +15,7 @@ This tree holds development-time taxonomy, dataset manifests and approved sample
 | Style | [`ruff.toml`](../ruff.toml) at the repository root | [PEP 8](https://peps.python.org/pep-0008/), [PEP 257](https://peps.python.org/pep-0257/), import order; 88 columns |
 | Tests | [`tests/`](tests/README.md) | pytest |
 
-This project lists no training library. The training code is a project of its own in [`training/`](training/README.md), with its own `pyproject.toml` and lock file, and the libraries stand there. The model conversion libraries are in the optional `conversion` extra of `pyproject.toml`, for Linux only; a plain `uv sync` is not expected to install them (not yet checked). Type checking is not adopted at this stage (ADR-0008 says when it is revisited).
+The first training ticket adds the libraries to `pyproject.toml`, and the lock file pins them then. The training code is a project of its own in [`training/`](training/README.md), with its own `pyproject.toml` and lock file, and the libraries now stand there. The model conversion libraries are in the optional `conversion` extra of `pyproject.toml`, for Linux only; a plain `uv sync` is not expected to install them (not yet checked). Type checking is not adopted at this stage (ADR-0008 says when it is revisited).
 
 The Python job in CI uses the same versions: it reads `.python-version`, sets up uv 0.13.7 and installs with `uv sync --locked`.
 

@@ -2,7 +2,7 @@
 
 **Status:** In development. pytest runs the tests, and the Python job in CI has run and passed.
 
-Keep taxonomy, preprocessing, model compatibility and evaluation checks here once real inputs exist. Test substitutes must be labeled.
+Keep taxonomy, preprocessing, model compatibility and evaluation checks here once real inputs exist. Test substitutes must be labeled. Tests of the corpus, labelling, relevance and model manifest code are here already.
 
 ## What exists
 

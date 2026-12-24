@@ -1,5 +1,5 @@
 # Enforcement: ml/training/tests/test_training_env.py tests this file and Ruff
-# checks it, both in the python-checks job of CI; review is the check until then.
+# checks it, both in the python-checks job of CI.
 """Synthetic labelled set for the training environment.
 
 Every text is built from the fixed word lists in this module, so no real record is
