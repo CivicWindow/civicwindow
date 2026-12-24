@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://civicwindow.invalid/schemas/civic_record/v0.1",
+  "$id": "https://civicwindow.invalid/schemas/civic_record/v0.2",
   "title": "Civic record",
-  "description": "Version v0.1, a draft. Version rule: the version is the last path part of $id; a change that adds an optional field raises the minor number, and any other change is breaking and needs an ADR (governance/SCHEMA_VERSIONING.md line 5). Author: Data Integration/Platform. Required reviewers: the Android/Product and AI/ML leads (docs/operations/OWNERSHIP_AND_COVERAGE.md line 13). One civic record, as a connector hands it on. Rule (row L327): the official link and the source ID always travel with the record. The API link and the source ID are required; the official page is optional and open, for L328 (ruling OI-4). Evidence: L323 stored exactly four fields per matter (municipality, source_id, source_link, retrieved_at; validate_legistar.py:332-338 at 12aff933), so only those four are required; every other field is optional, because L323's records carry no jurisdiction kind, body, meeting date, title or text, and no per-record content hash (validate_legistar.py:332-338; LEGISTAR_SOURCE_TERMS.md line 86). L323's source_link is an API record address, not a public web page (LEGISTAR_SOURCE_TERMS.md line 42). Optional fields hold the value or are absent; null is invalid. This schema is checked by connectors/check_civic_record.py, which supports only the keywords used here.",
+  "description": "Version v0.2, a draft. Version rule: the version is the last path part of $id; a change that adds an optional field raises the minor number, and any other change is breaking and needs an ADR (governance/SCHEMA_VERSIONING.md line 5). Author: Data Integration/Platform. Required reviewers: the Android/Product and AI/ML leads (docs/operations/OWNERSHIP_AND_COVERAGE.md line 13). One civic record, as a connector hands it on. Rule (row L327): the official link and the source ID always travel with the record. The API link and the source ID are required; the official page is optional and open, for L328 (ruling OI-4). Evidence: L323 stored exactly four fields per matter (municipality, source_id, source_link, retrieved_at; validate_legistar.py:332-338 at 12aff933), so only those four are required; every other field is optional, because L323's records carry no jurisdiction kind, body, meeting date, title or text, and no per-record content hash (validate_legistar.py:332-338; LEGISTAR_SOURCE_TERMS.md line 86). L323's source_link is an API record address, not a public web page (LEGISTAR_SOURCE_TERMS.md line 42). Optional fields hold the value or are absent; null is invalid. This schema is checked by connectors/check_civic_record.py, which supports only the keywords used here.",
   "type": "object",
   "additionalProperties": false,
   "required": ["municipality", "source_id", "source_link", "retrieved_at"],
@@ -63,9 +63,9 @@
     },
     "item_identifier": {
       "title": "Item identifier",
-      "description": "The identifier of the agenda item or matter within its meeting or body, without whitespace. Optional. Source: row L327 (item identifier); SDD line 819 (agenda_item: item identifier). Unsettled: SDD line 802. Not observed in L323, where source_id is the matter ID.",
+      "description": "The identifier of the agenda item or matter within its meeting or body, with no whitespace except single spaces between non-space parts (no leading, trailing or repeated space). Optional. Source: row L327 (item identifier); SDD line 819 (agenda_item: item identifier). Unsettled: SDD line 802. Not observed in L323, where source_id is the matter ID.",
       "type": "string",
-      "pattern": "^\\S+$"
+      "pattern": "^\\S+( \\S+)*$"
     },
     "title": {
       "title": "Title",

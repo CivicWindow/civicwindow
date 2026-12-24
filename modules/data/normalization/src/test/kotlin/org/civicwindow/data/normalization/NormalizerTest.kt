@@ -149,6 +149,10 @@ class NormalizerTest {
         assertEquals("d9a880066dfd01c18278ca42afa24e93f61f277a279290ac5075466df1344f0f", absent)
         val empty = contentHashOf("Example City", "556", link, null, "", null)
         assertEquals("db17af6f74718a4cef411156e4ef565e1f20beb4582ea068fc959d1526237cc6", empty)
+        // Vector v5 of normalization_hash_vectors.json.
+        val spaced = contentHashOf("Example City", "556", link, "AB 1", null, null)
+        assertEquals("1d8b0ae2aa3a6ea72e14c9c17612c881c7de1b6320dcc1283e2c5252f229d872", spaced)
+        assertNotEquals(spaced, contentHashOf("Example City", "556", link, "AB1", null, null))
     }
 
     @Test
@@ -219,6 +223,40 @@ class NormalizerTest {
         for ((refused, reason) in cases) {
             assertEquals(reason, rejectionReason(refused, "Example City"))
         }
+    }
+
+    @Test
+    fun itemIdentifierAllowsOnlySingleInnerSpaces() {
+        for (identifier in listOf("AB 1", "7.a", "AB")) {
+            val accepted = record().copy(itemIdentifier = identifier)
+            assertNull(identifier, rejectionReason(accepted, "Example City"))
+        }
+        // The 28 code points that Python's `\s` takes as whitespace, other than U+0020,
+        // written as escapes and never as raw characters.
+        val spaces = listOf(
+            "\u0009", "\u000A", "\u000B", "\u000C", "\u000D",
+            "\u001C", "\u001D", "\u001E", "\u001F",
+            "\u0085", "\u00A0", "\u1680",
+            "\u2000", "\u2001", "\u2002", "\u2003", "\u2004", "\u2005",
+            "\u2006", "\u2007", "\u2008", "\u2009", "\u200A",
+            "\u2028", "\u2029", "\u202F", "\u205F", "\u3000"
+        )
+        assertEquals(28, spaces.size)
+        val refused = listOf("AB  1", " AB1", "AB1 ", "AB 1\n") + spaces.map { "AB" + it + "1" }
+        for (identifier in refused) {
+            val changed = record().copy(itemIdentifier = identifier)
+            val reason = rejectionReason(changed, "Example City")
+            assertEquals(identifier.map { it.code }.toString(), "bad_item_identifier", reason)
+        }
+    }
+
+    @Test
+    fun itemIdentifierLongSingleSpacedIsAccepted() {
+        // 20,001 characters in 10,001 parts. A pattern that recurses once per part could
+        // overflow the stack here; nothing in Normalizer.kt limits the length first.
+        val long = "A" + " A".repeat(10_000)
+        val accepted = record().copy(itemIdentifier = long)
+        assertNull(rejectionReason(accepted, "Example City"))
     }
 
     @Test
