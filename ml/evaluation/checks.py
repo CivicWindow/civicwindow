@@ -205,6 +205,21 @@ def _set_key(held_out: Iterable[tuple[str, str]]) -> str:
     return sha256_bytes("".join(lines).encode("utf-8"))
 
 
+def _reads_on_record(path: Path) -> list[dict]:
+    """Return the entries of the note of the reads; refuse a broken note (H-4)."""
+    if not path.exists():
+        return []
+    try:
+        reads = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:  # not UTF-8, or not JSON
+        reads = None
+    if not isinstance(reads, list) or not all(
+        isinstance(entry, dict) and "held_out_sha256" in entry for entry in reads
+    ):
+        raise CheckError("H-4", f"the note of the reads, {path.name}, is broken")
+    return reads
+
+
 def h4_held_out_unread(
     reads_path: str | Path, held_out: Iterable[tuple[str, str]], round_sha256: str
 ) -> list[dict]:
@@ -215,8 +230,7 @@ def h4_held_out_unread(
     other files are the same. A read is keyed on the sha256 of the sorted pairs, so a
     rewritten copy of the split in the same folder counts as the same set.
     """
-    path = Path(reads_path)
-    reads = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    reads = _reads_on_record(Path(reads_path))
     key = _set_key(held_out)
     if any(
         entry["held_out_sha256"] == key and entry.get("round_sha256") != round_sha256
@@ -253,7 +267,11 @@ def h4_record_held_out_read(
         }
     )
     text = json.dumps(reads, indent=2) + "\n"
-    Path(reads_path).write_text(text, encoding="utf-8", newline="\n")
+    # Beside the note first, then put in its place: a write that breaks leaves the old
+    note = Path(reads_path)
+    part = note.with_name(f".{note.name}.tmp")
+    part.write_text(text, encoding="utf-8", newline="\n")
+    part.replace(note)
     return repeat
 
 

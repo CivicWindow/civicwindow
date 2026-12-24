@@ -62,6 +62,39 @@ def test_h4_keeps_another_set_apart_and_stores_no_id(tmp_path) -> None:
     assert "made-up" not in text
 
 
+def test_h4_a_write_that_breaks_leaves_the_note_whole(tmp_path, monkeypatch) -> None:
+    """Check that half a new note never takes the place of the old one."""
+    reads = tmp_path / "test_reads.json"
+    checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
+    assert [path.name for path in tmp_path.iterdir()] == ["test_reads.json"]
+    before = reads.read_bytes()
+    write_text = Path.write_text
+
+    def half(path, text, **options):
+        write_text(path, text[: len(text) // 2], **options)
+        raise OSError("made-up: no space left")
+
+    monkeypatch.setattr(Path, "write_text", half)
+    with pytest.raises(OSError, match="made-up"):
+        checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
+    assert reads.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"", b"[{", b"\xff", b"{}", b"[1]", b'[{"round_id": "one"}]'],
+)
+def test_h4_refuses_a_broken_note_and_leaves_it(tmp_path, content) -> None:
+    """Check that a note that can't be read is a failed check, not another error."""
+    reads = tmp_path / "test_reads.json"
+    reads.write_bytes(content)
+    with pytest.raises(CheckError, match="test_reads.json, is broken"):
+        checks.h4_held_out_unread(reads, PAIRS, ROUND)
+    with pytest.raises(CheckError, match="test_reads.json, is broken"):
+        checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
+    assert reads.read_bytes() == content
+
+
 def test_h6_passes_and_fails_on_a_changed_byte(tmp_path) -> None:
     """Check that one changed byte of a weight file is found."""
     weight = tmp_path / "model.safetensors"

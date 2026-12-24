@@ -522,6 +522,16 @@ def test_labels_without_a_header_of_version_1_are_refused(
     assert_refused(made, seen, capsys, words)
 
 
+def test_a_broken_note_of_the_read_is_a_failed_check(tmp_path, seen, capsys) -> None:
+    """Check exit 2 and a clear message, with no held-out text read."""
+    made = Round(tmp_path).write()
+    write_text(tmp_path / "test_reads.json", "[{")
+    assert made.run() == 2
+    assert "test_reads.json, is broken" in capsys.readouterr().err
+    held = {r["title"] for r in made.rows if r["side"] == "held_out"}
+    assert not held & set(seen)
+
+
 def test_a_check_round_needs_the_header_too(tmp_path, seen, capsys) -> None:
     """Check that a round with validation records only is refused the same way."""
     made = Round(tmp_path)
