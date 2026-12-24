@@ -1218,13 +1218,41 @@ def test_the_summary_counts_the_records_of_each_topic(tmp_path, seen) -> None:
     made = Round(tmp_path)
     made.rows[0]["labels"] = []  # one housing record fewer than of the others
     made.owner[0] = owner_row(made.rows[0])
+    made.values["threshold"] = 0.9  # exactly what the fake gives a topic it names
     made.write()
     assert made.run() == 0
     summary = made.summary()
-    assert "| topic | records | precision | recall | F1 |" in summary
-    assert "| housing | 29 | " in summary
-    assert "| taxes | 30 | " in summary
-    assert "| schools | 30 | " in summary
+    assert "| topic | records | given | precision | recall | F1 |" in summary
+    assert "| housing | 29 | 30 | " in summary  # the title still names the topic
+    assert "| taxes | 30 | 30 | " in summary
+    assert "| schools | 30 | 30 | " in summary
+
+
+def test_the_summary_tells_a_topic_never_given_from_one_given_wrongly(
+    tmp_path, monkeypatch
+) -> None:
+    """Check two topics with a precision of 0, on both sets of records."""
+
+    def fake(folder, texts, settings):
+        # Never housing, and taxes only for a title about nothing
+        return [
+            [0.1, 0.9 if "nothing" in text else 0.1, 0.9 if "schools" in text else 0.1]
+            for text in texts
+        ]
+
+    monkeypatch.setattr(harness.classifier, "predict", fake)
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.write()
+    assert made.run() == 0
+    summary = made.summary()
+    for line in (
+        "| housing | 6 | 0 | 0.0000 ",
+        "| taxes | 6 | 2 | 0.0000 ",
+        "| housing | 30 | 0 | 0.0000 ",
+        "| taxes | 30 | 10 | 0.0000 ",
+    ):
+        assert line in summary
 
 
 def test_no_message_and_no_summary_holds_a_local_path(tmp_path, seen, capsys) -> None:

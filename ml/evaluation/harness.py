@@ -113,6 +113,10 @@ def _score_run(truth: list, probs: list, rnd: dict, with_intervals: bool) -> dic
         topic: sum(row[place] for row in truth)
         for place, topic in enumerate(rnd["topics"])
     }
+    run["given"] = {
+        topic: sum(row[place] >= rnd["threshold"] for row in probs)
+        for place, topic in enumerate(rnd["topics"])
+    }
     if with_intervals:
         run["intervals"] = stats.record_bootstrap(
             len(truth), of, rnd["bootstrap_resamples"], rnd["bootstrap_seed"]
