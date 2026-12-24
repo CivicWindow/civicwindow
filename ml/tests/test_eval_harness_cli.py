@@ -266,14 +266,15 @@ def seen(monkeypatch) -> list:
 
 
 @pytest.fixture(autouse=True)
-def asked(monkeypatch) -> list:
-    """Stand in for torch's settings."""
+def asked(monkeypatch, tmp_path) -> list:
+    """Stand in for torch's settings, and keep the note in the test's folder."""
     threads_asked: list[int] = []
 
     def prepare(threads):
         threads_asked.append(threads)
         return {"threads": threads, "deterministic": True}
 
+    monkeypatch.setattr(harness, "LOCAL_ROOT", tmp_path)
     monkeypatch.setattr(harness.classifier, "prepare", prepare)
     return threads_asked
 
@@ -594,12 +595,16 @@ def test_held_out_records_with_a_near_repeat_are_counted(tmp_path, seen) -> None
     """Check that records are counted, not pairs, and that nothing is refused."""
     made = Round(tmp_path)
     distinct_training_titles(made)
-    # Two training titles that differ from held-out titles by their number only
+    # Three training titles that differ from held-out titles by their number only.
+    # The third is a validation record, and the only one near its held-out titles.
     made.rows[HELD]["title"] = "made-up notice 7777 about housing"
     made.rows[HELD + 1]["title"] = "made-up notice 8888 about housing"
+    made.rows[HELD + 2]["title"] = "made-up notice 9999 about taxes"
+    made.validation([made.rows[HELD + 2]])
     made.write()
     count, summary = near_count(made)
-    wanted = sum(row["labels"] == ["housing"] for row in made.rows[:HELD])
+    near = (["housing"], ["taxes"])
+    wanted = sum(row["labels"] in near for row in made.rows[:HELD])
     assert count == wanted > 1
     assert f"near repeat on the training side: {wanted} of 100" in summary
 
@@ -728,12 +733,13 @@ def test_a_second_read_of_the_same_records_is_refused(tmp_path, seen, capsys) ->
 
 
 def test_another_results_folder_allows_no_second_read(tmp_path, seen, capsys) -> None:
-    """Check that the note stands beside the split file, wherever --out points."""
+    """Check that the note stands in the project's folder, wherever --out points."""
     made = Round(tmp_path)
     made.values["split"] = "frozen/split.csv"
     made.write()
     assert made.run() == 0
-    assert (tmp_path / "frozen" / "test_reads.json").exists()
+    assert not (tmp_path / "frozen" / "test_reads.json").exists()
+    assert (tmp_path / "test_reads.json").exists()
     seen.clear()
     made.values["threshold"] = 0.4  # one changed value: another round file
     made.write()
@@ -1236,3 +1242,32 @@ def test_a_computer_without_the_models_libraries_is_refused(
     made = Round(tmp_path).write()
     assert_refused(made, seen, capsys, "libraries do not start: ImportError")
     assert not (tmp_path / "out").exists()
+
+
+# The held-out read, the round file and the summary.
+
+
+def test_a_copy_of_the_split_with_one_other_record_gets_no_read(
+    tmp_path, seen, capsys
+) -> None:
+    """Check a second round on 99 of the same records, from another folder."""
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    seen.clear()
+    made.rows[0]["side"], made.rows[110]["side"] = "train", "held_out"
+    made.owner[0] = owner_row(made.rows[110])
+    made.values["split"] = "copy/split.csv"
+    made.write()
+    assert made.run("out2") == 2
+    assert "a read of 99 of these held-out records" in capsys.readouterr().err
+    assert seen == []
+
+
+def test_other_line_ends_are_the_same_round_file(tmp_path, seen) -> None:
+    """Check that a copy of the round file with CRLF may run again."""
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    path = tmp_path / "round.toml"
+    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    assert made.run("again") == 0
+    assert "read again with the same round file" in made.summary("again")

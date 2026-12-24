@@ -5,9 +5,9 @@
 A round scores one classifier: one checkpoint, or one for each of five training seeds,
 to show the spread between seeds. Its validation set is optional. The held-out records
 are read for one round file only, which may run again, and only with the owner's review
-of exactly the 100 of the split. The read is noted beside the split file, for that set
-of records. Exit codes: 0 complete, 1 a run failed or the run stopped itself, 2 a check
-failed, 3 any other error, of which only the class is printed.
+of exactly the 100 of the split. The read is noted in the project's ``handoff/local/``,
+with one hash for each record. Exit codes: 0 complete, 1 a run failed or the run stopped
+itself, 2 a check failed, 3 any other error, of which only the class is printed.
 Offline only: nothing here opens a socket, downloads, changes a lock or pushes.
 """
 
@@ -39,6 +39,9 @@ from ml.training import score as scoring  # noqa: E402
 
 # One made-up line: each checkpoint runs a full batch of it before the held-out read.
 PREFLIGHT_TEXT = "a made-up line for the run before the held-out read"
+# This file is ml/evaluation/harness.py, so the repository is two folders up. The note
+# of the held-out read stands here: the round file does not choose its place (H-4).
+LOCAL_ROOT = config.find_local_root(Path(__file__).resolve().parents[2])
 
 
 def overall(truth: list, probs: list, threshold: float) -> dict[str, float]:
@@ -309,8 +312,7 @@ def run_round(
         raise CheckError("H-9", "fp16 needs a GPU lane")
     entries = _checkpoints(rnd)  # H-6, H-7
     data = _prepare(rnd, entries)  # H-1, H-2
-    # H-4: the note stands beside the pinned split file, wherever --out points
-    reads_path = config.resolve(rnd, rnd["split"]).parent / "test_reads.json"
+    reads_path = LOCAL_ROOT / "test_reads.json"  # H-4
     if rnd["evaluate_test"]:
         checks.h4_held_out_unread(reads_path, data["held_out"], rnd["round_sha256"])
     try:

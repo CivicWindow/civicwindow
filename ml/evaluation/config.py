@@ -108,9 +108,23 @@ def load_round(path: str | Path) -> dict:
     if config["evaluate_test"]:
         _require(config, HELD_OUT_REQUIRED, round_path.name)
     _check_values(config)
-    config["round_sha256"] = sha256_bytes(data)
+    # With LF line ends, so a copy with CRLF is the same round file (H-4)
+    config["round_sha256"] = sha256_bytes(data.replace(b"\r\n", b"\n"))
     config["_dir"] = str(round_path.parent)
     return config
+
+
+def find_local_root(repo: Path) -> Path:
+    """Return the project's ``handoff/local/``: in ``repo``, or the nearest above it.
+
+    As ``find_local_root`` in ``ml/labelling/join_items.py``. If none is there, the
+    path in ``repo`` is returned, which git ignores.
+    """
+    for folder in (repo, *repo.parents):
+        root = folder / "handoff" / "local"
+        if root.is_dir():
+            return root
+    return repo / "handoff" / "local"
 
 
 def resolve(round_config: dict, value: str) -> Path:
