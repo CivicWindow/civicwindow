@@ -31,7 +31,7 @@ Per interest: `<table, or the JSON report's path and sha256>`
 - Primary judge: `<neutral mark>`, model `<model id>`; prompt: `<path, sha256>`
 - Only with a second judge's file: Second judge: `<neutral mark>` (`judges` in the report), model `<model id>`; prompt: `<path, sha256>`; file sha256: `<sha256>` (`input_sha256` in the report)
 - Only with a second judge's file: Agreement: `<value> (n=<pairs>)`; Cohen's kappa: `<value> (n=<pairs>)`, or `undefined (n=<pairs>)` when both judges used one label throughout. No pass or fail rides on either (no bar is set).
-- Judge ids as the report lists them (`judges`): `<primary>`, `<review>`
+- Judge ids as the report lists them (`judges`): `<primary>`, `<review>`, and `<second>` only with a second judge's file
 - Run parameters, **PROPOSED**, not decided (`run_parameters` in the report): interests `<15>`, pairs per interest `<12>`, at least `<150>` pairs and `<30>` near-matches
 - Owner review: `<none>`, or `<n>` pairs in all (`reviewed_pairs`): a random batch of `<n>` drawn with seed `<seed>` (`owner_batch`)
   - Primary judge's error rate against the owner: `<e>` errors in the `<n>` pairs of the batch, 95% Wilson interval `<low>` to `<high>` (`owner_review` in the report; not judge against judge)
@@ -56,6 +56,8 @@ The files with record titles are not in the repository. These commands build the
 ```
 python -m ml.evaluation.relevance.public_pairs restore --public <public file> --corpus <corpus.jsonl> --judge judge_1 --out <primary>
 python -m ml.evaluation.relevance.public_pairs restore --public <public file> --corpus <corpus.jsonl> --judge owner --out <review>
+# Only with a second judge's file:
+python -m ml.evaluation.relevance.public_pairs restore --public <public file> --corpus <corpus.jsonl> --judge judge_2 --out <second>
 ```
 
 | File | sha256 |
@@ -64,6 +66,7 @@ python -m ml.evaluation.relevance.public_pairs restore --public <public file> --
 | `corpus.jsonl`, `<n>` records | `<sha256>` |
 | Restored file of `judge_1` | `<sha256>` |
 | Restored file of `owner` | `<sha256>` |
+| Only with a second judge's file: restored file of `judge_2` | `<sha256>` |
 | Frozen prompt, `<path>` | `<sha256>` |
 | Model weights | `<sha256>` |
 

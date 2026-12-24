@@ -28,12 +28,12 @@ Of a pair, the judge sees the pair id, the interest description, the municipalit
 
 The primary judge is an AI model, and the baseline report names it. The owner reviews a random batch of its labels. **Labels come from the primary judge and the owner's review only; no other judge is a label source.**
 
-1. **Primary:** an AI model judges every pair. It judges blind, with one frozen prompt. A judge that has seen the ranking's output doesn't judge.
-2. **Owner review:** the owner reviews a randomized batch. The review is blind. Where the owner's label differs, the owner's label counts. The report gives the judge's error rate against the owner with its 95% Wilson interval, apart from the judge-to-judge figures, and for each of the judge's labels how many pairs of the batch have it and in how many the owner gave another label, as counts, without a rate or an interval (`by_label`).
+1. **Primary:** an AI model judges every pair. A judge that has seen the ranking's output doesn't judge.
+2. **Owner review:** the owner reviews a randomized batch. The owner's sheet shows no label. Where the owner's label differs, the owner's label counts. The report gives the judge's error rate against the owner with its 95% Wilson interval, apart from the judge-to-judge figures, and for each of the judge's labels how many pairs of the batch have it and in how many the owner gave another label, as counts, without a rate or an interval (`by_label`).
 
 A second judge's file can be given with `--second`; the ranking report then adds the agreement figures, the list of differing pairs (`flags`), the second judge's id and the file's sha256. Nothing passes or fails on agreement, and the file is never a label source. Then the second judge labels every pair. The second judge never changes a label. This draft has no optimized-track path; on that track another model may only flag disagreements, behind the licence gate, never on the baseline and never as a label source. Record a neutral mark for each judge in `judge_id`, and keep the prompt used with the data. **Blind, then compare:** the second judge never sees the primary's label; the ranking command compares the two blind labels pair by pair and lists every pair where they differ (`flags` in the report), and percent agreement and Cohen's kappa come from that same comparison, each with its count of pairs. Both files carry the same `prompt_sha256`; the checker refuses a second file on another prompt, with a pair outside the primary file, or with a pair of that file left out.
 
-**The batch:** a random draw from the kept pairs with a recorded seed, made before the owner's review. The project owner sets its size when the pairs are there. `owner_sheet make` draws it, with `--batch-size` and `--batch-seed`. No batch has been drawn. No agreement threshold is set, and nothing passes or fails on agreement or kappa.
+**The batch:** a random draw from the kept pairs with a recorded seed, made before the owner's review. Its size is not set. `owner_sheet make` draws it, with `--batch-size` and `--batch-seed`. No batch has been drawn. No agreement threshold is set, and nothing passes or fails on agreement or kappa.
 
 **Privacy:** interest descriptions are written for this set; none comes from a person. Only such descriptions, and records whose source terms allow it, are given to a judge.
 
@@ -47,7 +47,7 @@ At least 150 pairs and at least 30 near-matches (L118). **Proposed, not decided:
 | 4 | searched for on purpose as near-matches: same topic, other place, time or body |
 | 3 | seeded random records |
 
-Labels come only from judging, never from how a pair was found. If fewer than 30 near-matches result, add near-match candidates and judge again. Do that before the owner's batch is drawn.
+Labels come only from judging, never from how a pair was found. If fewer than 30 near-matches result, add near-match candidates and judge again. The ranking command draws the batch again from the judgment file and refuses a review with other pairs.
 
 `make_pairs` follows this plan. The model's top results and the near-match candidates come from two lists, with one JSON object per line that holds `interest_id` and `source_id`, best first. The random records are drawn by the seed. A record is used once for each interest. The `pair_id` comes from a hash and the pairs stand in its order, so neither tells how a pair was found. The pairs file holds record titles and is never committed: `make_pairs` refuses an `--out` inside the repository.
 
