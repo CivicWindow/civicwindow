@@ -9,8 +9,9 @@ library only. ``h2_label_error`` only estimates and stops nothing.
 
 import hashlib
 import json
+import os
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -233,33 +234,52 @@ def _record_keys(held_out: Iterable[tuple[str, str]]) -> list[str]:
     )
 
 
-def _reads_on_record(path: Path) -> list[dict]:
-    """Return the entries of the note of the reads; refuse a broken note (H-4)."""
-    if not path.exists():
-        return []
+def _reads_on_record(path: Path, shown: str = "") -> list[dict]:
+    """Return the entries of one note of the reads (H-4).
+
+    Only a name that is not there is no note. One that is there and can't be read,
+    or is broken, is a failed check and not a first read.
+    """
+    name = shown or path.name
     try:
+        try:
+            os.lstat(path)
+        except (FileNotFoundError, NotADirectoryError):
+            return []
         reads = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as error:
+        kind = type(error).__name__
+        raise CheckError(
+            "H-4", f"the note of the reads, {name}, can't be read ({kind})"
+        ) from None
     except ValueError:  # not UTF-8, or not JSON
         reads = None
     if not isinstance(reads, list) or not all(
         isinstance(entry, dict) and isinstance(entry.get("record_sha256"), list)
         for entry in reads
     ):
-        raise CheckError("H-4", f"the note of the reads, {path.name}, is broken")
+        raise CheckError("H-4", f"the note of the reads, {name}, is broken")
     return reads
 
 
 def h4_held_out_unread(
-    reads_path: str | Path, held_out: Iterable[tuple[str, str]], round_sha256: str
+    reads_path: str | Path,
+    held_out: Iterable[tuple[str, str]],
+    round_sha256: str,
+    other_notes: Mapping[str, Path] | None = None,
 ) -> list[dict]:
     """Return the reads on record; refuse a record that another round file read (H-4).
 
+    The reads are those of the note at ``reads_path``, where a new one is written,
+    and of ``other_notes``, each under the name a message gives it.
     The same round file may run again, so that a second run can show the same figures.
     The harness does not check that the code and the device are the same.
     Another round file is refused as soon as it shares one record with a read on
     record, so neither a copy of the split nor a changed record opens a second read.
     """
     reads = _reads_on_record(Path(reads_path))
+    for shown, path in (other_notes or {}).items():
+        reads += _reads_on_record(path, shown)
     keys = set(_record_keys(held_out))
     shared = max(
         (
@@ -283,14 +303,17 @@ def h4_record_held_out_read(
     held_out: Sequence[tuple[str, str]],
     round_id: str,
     round_sha256: str,
+    other_notes: Mapping[str, Path] | None = None,
 ) -> bool:
     """Record the read before any held-out text reaches a model (H-4).
 
-    Return True for a repeat of the same round file. A repeat adds an entry of its own:
-    the note has one for each run that reached the held-out read.
+    Return True for a repeat of the same round file, wherever that is on record. A
+    repeat adds an entry of its own, to the note at ``reads_path`` only: a note has
+    one for each run that reached the held-out read and wrote there.
     """
-    reads = h4_held_out_unread(reads_path, held_out, round_sha256)
-    repeat = any(entry.get("round_sha256") == round_sha256 for entry in reads)
+    found = h4_held_out_unread(reads_path, held_out, round_sha256, other_notes)
+    repeat = any(entry.get("round_sha256") == round_sha256 for entry in found)
+    reads = _reads_on_record(Path(reads_path))
     reads.append(
         {
             "record_sha256": _record_keys(held_out),

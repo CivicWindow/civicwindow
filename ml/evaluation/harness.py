@@ -6,12 +6,14 @@ A round scores one classifier: one checkpoint, or one for each of five training 
 to show the spread between seeds. Its validation set is optional. The held-out records
 are read for one round file only, which may run again, and only with the owner's review
 of exactly the 100 of the split. The read is noted in the project's ``handoff/local/``,
-with one hash for each record. Exit codes: 0 complete, 1 a run failed or the run stopped
-itself, 2 a check failed, 3 any other error, of which only the class is printed.
+with one hash for each record, and a note in any ``handoff/local/`` from the repository
+up counts. Exit codes: 0 complete, 1 a run failed or the run stopped itself, 2 a check
+failed, 3 any other error, of which only the class is printed.
 Offline only: nothing here opens a socket, downloads, changes a lock or pushes.
 """
 
 import argparse
+import os
 import sys
 import time
 from datetime import UTC, datetime
@@ -41,7 +43,9 @@ from ml.training import score as scoring  # noqa: E402
 PREFLIGHT_TEXT = "a made-up line for the run before the held-out read"
 # This file is ml/evaluation/harness.py, so the repository is two folders up. The note
 # of the held-out read stands here: the round file does not choose its place (H-4).
-LOCAL_ROOT = config.find_local_root(Path(__file__).resolve().parents[2])
+REPO = Path(__file__).resolve().parents[2]
+LOCAL_ROOT = config.find_local_root(REPO)  # the note of the held-out read goes here
+READS = "test_reads.json"
 
 
 def overall(truth: list, probs: list, threshold: float) -> dict[str, float]:
@@ -271,6 +275,17 @@ def _prepare(rnd: dict, entries: list[dict]) -> dict:
     }
 
 
+def _from_repository(path: Path) -> str:
+    """Return ``path`` as seen from the repository: no name of a user or a project."""
+    return Path(os.path.relpath(path, REPO)).as_posix()
+
+
+def _other_notes() -> dict[str, Path]:
+    """Return the notes of the reads in every ``handoff/local/`` but the own (H-4)."""
+    paths = [r / READS for r in config.find_local_roots(REPO) if r != LOCAL_ROOT]
+    return {_from_repository(path): path for path in paths}
+
+
 def _preflight(entries: list[dict], width: int, settings: dict) -> None:
     batch = [PREFLIGHT_TEXT] * settings["batch_size"]
     for entry in entries:
@@ -328,9 +343,11 @@ def run_round(
         raise CheckError("H-9", "fp16 needs a GPU lane")
     entries = _checkpoints(rnd)  # H-6, H-7
     data = _prepare(rnd, entries)  # H-1, H-2
-    reads_path = LOCAL_ROOT / "test_reads.json"  # H-4
+    reads_path = LOCAL_ROOT / READS  # H-4
     if rnd["evaluate_test"]:
-        checks.h4_held_out_unread(reads_path, data["held_out"], rnd["round_sha256"])
+        checks.h4_held_out_unread(
+            reads_path, data["held_out"], rnd["round_sha256"], _other_notes()
+        )
     try:
         # Every checkpoint has the same settings file, so the same thread count
         runtime = classifier.prepare(entries[0]["threads"])
@@ -404,13 +421,18 @@ def run_round(
             if split == "held_out" and not read_on_record:
                 # H-4: after the last stop check, directly before the first score
                 repeat = checks.h4_record_held_out_read(
-                    reads_path, data["held_out"], rnd["round_id"], rnd["round_sha256"]
+                    reads_path,
+                    data["held_out"],
+                    rnd["round_id"],
+                    rnd["round_sha256"],
+                    _other_notes(),
                 )
                 read_on_record = True
                 held_out_note = "read"
                 if repeat:
                     held_out_note = "read again with the same round file"
-                print("the held-out read is on record (H-4)", file=sys.stderr)
+                said = "the held-out read is on record (H-4) in "
+                print(said + _from_repository(reads_path), file=sys.stderr)
             began = time.monotonic()
             try:
                 probs = _predict(entry["folder"], part["texts"], len(topics), settings)
@@ -481,6 +503,7 @@ def run_round(
     info = {
         "round_id": rnd["round_id"],
         "held_out": held_out_note,
+        "read_note": _from_repository(reads_path) if read_on_record else "",
         "near_in_train": (data["near_in_train"], len(data["held_out"])),
         "threshold": rnd["threshold"],
         "topics": topics,

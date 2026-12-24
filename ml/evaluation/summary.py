@@ -102,6 +102,14 @@ def _label_error_lines(estimate: dict) -> list[str]:
     ]
 
 
+def _read_note_lines(info: dict) -> list[str]:
+    """Return the line that says where this run noted the held-out read, if it did."""
+    place = info.get("read_note")
+    if not place:
+        return []
+    return [f"- note of the held-out read, from the repository: {place}"]
+
+
 def render_summary(info: dict) -> str:
     """Render the summary text from a plain dict (see ``harness.run_round``)."""
     note = _label_error_note(info["label_error"])
@@ -110,6 +118,7 @@ def render_summary(info: dict) -> str:
         f"# Round {info['round_id']}: classifier",
         "",
         f"- held-out records: {info['held_out']}",
+        *_read_note_lines(info),
         "- held-out records with a near repeat on the training side: "
         f"{near} of {total}",
         f"- result checkpoint: seed {info['result_seed']}, "

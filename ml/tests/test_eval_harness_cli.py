@@ -5,12 +5,15 @@ without that check: the run would exit 0 or 3, or print another message.
 """
 
 import csv
+import errno
 import json
+import os
 import re
+from pathlib import Path
 
 import pytest
 
-from ml.evaluation import harness, inputs, lanes, provenance, stoprules
+from ml.evaluation import config, harness, inputs, lanes, provenance, stoprules
 from ml.labelling import build_rows as br
 
 TOPICS = ["housing", "taxes", "schools"]
@@ -277,6 +280,7 @@ def asked(monkeypatch, tmp_path) -> list:
         threads_asked.append(threads)
         return {"threads": threads, "deterministic": True}
 
+    monkeypatch.setattr(harness, "REPO", tmp_path)
     monkeypatch.setattr(harness, "LOCAL_ROOT", tmp_path)
     monkeypatch.setattr(harness.classifier, "prepare", prepare)
     return threads_asked
@@ -806,6 +810,121 @@ def test_the_same_round_file_runs_again_with_the_same_figures(tmp_path, seen) ->
     assert prov["test_reads_sha256"] == provenance.sha256_file(note_path)
 
 
+# The note's places: every handoff/local from the repository up.
+
+
+def project(tmp_path) -> tuple:
+    """Make a clone in a project; return it, the folder above and the nearer one."""
+    clone = tmp_path / "project" / "seat" / "clone"
+    clone.mkdir(parents=True)
+    above = tmp_path / "project" / "handoff" / "local"
+    above.mkdir(parents=True)
+    return clone, above, clone / "handoff" / "local"
+
+
+def start_in(monkeypatch, clone) -> None:
+    """Set the harness's two places as a new run from ``clone`` would."""
+    monkeypatch.setattr(harness, "REPO", clone)
+    monkeypatch.setattr(harness, "LOCAL_ROOT", config.find_local_root(clone))
+
+
+def another_round_file(made: Round) -> None:
+    """Change one value of the round, so that it is another round file."""
+    made.values["threshold"] = 0.4
+    made.write()
+
+
+@pytest.mark.parametrize("first_in", ["above", "nearer"])
+def test_a_read_noted_in_either_folder_refuses_another_round_file(
+    tmp_path, seen, capsys, monkeypatch, first_in
+) -> None:
+    """Check both folders there: the note in one of them, the other one empty."""
+    clone, above, nearer = project(tmp_path)
+    if first_in == "nearer":
+        nearer.mkdir(parents=True)
+    start_in(monkeypatch, clone)
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    nearer.mkdir(parents=True, exist_ok=True)  # for "above": it appears after the read
+    start_in(monkeypatch, clone)
+    seen.clear()
+    another_round_file(made)
+    assert made.run("out2") == 2
+    assert "by another round file is already on record" in capsys.readouterr().err
+    assert seen == []
+    noted, empty = (above, nearer) if first_in == "above" else (nearer, above)
+    assert (noted / "test_reads.json").exists()
+    assert not (empty / "test_reads.json").exists()
+
+
+def test_a_repeat_past_a_nearer_folder_names_where_it_is_noted(
+    tmp_path, seen, capsys, monkeypatch
+) -> None:
+    """Check the repeat, where the new entry goes, and that no full path is written."""
+    clone, above, nearer = project(tmp_path)
+    start_in(monkeypatch, clone)
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    first_said = capsys.readouterr().err
+    assert "(H-4) in ../../handoff/local/test_reads.json\n" in first_said
+    nearer.mkdir(parents=True)
+    start_in(monkeypatch, clone)
+    assert made.run("again") == 0
+    said = capsys.readouterr().err
+    assert "(H-4) in handoff/local/test_reads.json\n" in said
+    summary = made.summary("again")
+    assert "held-out records: read again with the same round file\n" in summary
+    line = "note of the held-out read, from the repository: "
+    assert f"- {line}handoff/local/test_reads.json\n" in summary
+    assert f"- {line}../../handoff/local/test_reads.json\n" in made.summary()
+    for folder in (above, nearer):
+        note = json.loads((folder / "test_reads.json").read_text(encoding="utf-8"))
+        assert len(note) == 1
+    for text in (first_said, said, summary, made.summary()):
+        assert str(tmp_path) not in text and tmp_path.as_posix() not in text
+
+
+@pytest.mark.parametrize(
+    ("fault", "words"),
+    [
+        ("denied", "../../handoff/local can't be looked at (PermissionError)"),
+        ("nowhere", "../../handoff/local can't be looked at (FileNotFoundError)"),
+        ("a folder", "../../handoff/local/test_reads.json, can't be read"),
+        ("broken", "../../handoff/local/test_reads.json, is broken"),
+    ],
+)
+def test_what_cannot_be_read_above_is_no_first_read(
+    tmp_path, seen, capsys, monkeypatch, fault, words
+) -> None:
+    """Check a folder or a note above that can't be read, beside an empty nearer one."""
+    clone, above, nearer = project(tmp_path)
+    nearer.mkdir(parents=True)
+    if fault == "a folder":
+        (above / "test_reads.json").mkdir()
+    elif fault == "broken":
+        write_text(above / "test_reads.json", "[{")
+    else:
+        # "denied": no right to look. "nowhere": the name is there, what it names not.
+        name, code = ("lstat", errno.EACCES)
+        if fault == "nowhere":
+            name, code = ("stat", errno.ENOENT)
+        real = getattr(os, name)
+
+        def refused(path, *args, **kwargs):
+            if isinstance(path, str | os.PathLike) and Path(path) == above:
+                raise OSError(code, "made-up")
+            return real(path, *args, **kwargs)
+
+        monkeypatch.setattr(os, name, refused)
+    start_in(monkeypatch, clone)
+    made = Round(tmp_path).write()
+    assert made.run() == 2
+    said = capsys.readouterr().err
+    assert "CHECK FAILED H-4" in said and words in said
+    assert seen == []
+    assert not (nearer / "test_reads.json").exists()
+
+
 def test_a_run_with_five_checkpoints_notes_one_read(tmp_path, seen) -> None:
     """Check that a run and its repeat add one entry each, not one for a checkpoint."""
     made = Round(tmp_path)
@@ -860,7 +979,8 @@ def test_an_error_after_the_note_still_says_the_read_is_on_record(
     made = Round(tmp_path).write()
     assert made.run() == 3
     err = capsys.readouterr().err
-    assert err == "the held-out read is on record (H-4)\nERROR OSError\n"
+    said = "the held-out read is on record (H-4) in test_reads.json\n"
+    assert err == said + "ERROR OSError\n"
 
 
 def test_a_checkpoint_that_does_not_run_uses_up_no_read(
