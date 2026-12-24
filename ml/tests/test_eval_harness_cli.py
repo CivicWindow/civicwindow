@@ -522,6 +522,47 @@ def test_labels_without_a_header_of_version_1_are_refused(
     assert_refused(made, seen, capsys, words)
 
 
+# Near repeats: titles that training's split keeps together, here on both sides.
+
+
+def distinct_training_titles(made: Round) -> None:
+    """Give each training record a title that is near no other title."""
+    for number, row in enumerate(made.rows[HELD:]):
+        row["title"] = "training entry " + "xy"[number % 2] * (number + 3)
+
+
+def near_count(made: Round) -> tuple[int, str]:
+    """Run the round; return the count in provenance.json, and the summary."""
+    assert made.run() == 0
+    path = made.folder / "out" / "provenance.json"
+    prov = json.loads(path.read_text(encoding="utf-8"))
+    return prov["eval_rows_near_in_train"], made.summary()
+
+
+def test_no_near_repeat_is_counted_as_none(tmp_path, seen) -> None:
+    """Check that titles far apart give the count 0, in both files."""
+    made = Round(tmp_path)
+    distinct_training_titles(made)
+    made.write()
+    count, summary = near_count(made)
+    assert count == 0
+    assert "near repeat on the training side: 0 of 100" in summary
+
+
+def test_held_out_records_with_a_near_repeat_are_counted(tmp_path, seen) -> None:
+    """Check that records are counted, not pairs, and that nothing is refused."""
+    made = Round(tmp_path)
+    distinct_training_titles(made)
+    # Two training titles that differ from held-out titles by their number only
+    made.rows[HELD]["title"] = "made-up notice 7777 about housing"
+    made.rows[HELD + 1]["title"] = "made-up notice 8888 about housing"
+    made.write()
+    count, summary = near_count(made)
+    wanted = sum(row["labels"] == ["housing"] for row in made.rows[:HELD])
+    assert count == wanted > 1
+    assert f"near repeat on the training side: {wanted} of 100" in summary
+
+
 def test_a_broken_note_of_the_read_is_a_failed_check(tmp_path, seen, capsys) -> None:
     """Check exit 2 and a clear message, with no held-out text read."""
     made = Round(tmp_path).write()

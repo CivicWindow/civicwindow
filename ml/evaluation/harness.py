@@ -34,6 +34,7 @@ from ml.evaluation import (  # noqa: E402
 from ml.evaluation.checks import CheckError  # noqa: E402
 from ml.evaluation.constants import HELD_OUT_SIZE  # noqa: E402
 from ml.evaluation.models import classifier  # noqa: E402
+from ml.training import data as training_data  # noqa: E402
 from ml.training import score as scoring  # noqa: E402
 
 # One made-up line: each checkpoint runs a full batch of it before the held-out read.
@@ -169,6 +170,11 @@ def _prepare(rnd: dict) -> dict:
         [checks.text_sha256(titles[pair]) for pair in held_out],
         {"train": [checks.text_sha256(titles[pair]) for pair in train]},
     )
+    # Counted as training's split calls two texts near. It refuses nothing.
+    near_in_train = training_data.split_counts(
+        [{"text": titles[pair]} for pair in train],
+        [{"text": titles[pair]} for pair in held_out],
+    )["eval_rows_near_in_train"]
     shas = {
         "labels_sha256": rnd["labels_sha256"],
         "split_sha256": rnd["split_sha256"],
@@ -209,6 +215,7 @@ def _prepare(rnd: dict) -> dict:
         "held_out": held_out,
         "estimate": estimate,
         "exclusion": exclusion,
+        "near_in_train": near_in_train,
         "shas": shas,
         "validation_sha256": validation_sha256,
     }
@@ -390,6 +397,7 @@ def run_round(
         topics=topics,
         threshold=rnd["threshold"],
         inputs=input_shas,
+        eval_rows_near_in_train=data["near_in_train"],
         checkpoints={str(e["seed"]): e["weights_sha256"] for e in entries},
         result_seed=rnd["result_seed"],
         locks={
@@ -414,6 +422,7 @@ def run_round(
     info = {
         "round_id": rnd["round_id"],
         "held_out": held_out_note,
+        "near_in_train": (data["near_in_train"], len(data["held_out"])),
         "threshold": rnd["threshold"],
         "topics": topics,
         "result_seed": rnd["result_seed"],

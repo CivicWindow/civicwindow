@@ -103,10 +103,13 @@ def _label_error_lines(estimate: dict) -> list[str]:
 def render_summary(info: dict) -> str:
     """Render the summary text from a plain dict (see ``harness.run_round``)."""
     note = _label_error_note(info["label_error"])
+    near, total = info["near_in_train"]
     lines = [
         f"# Round {info['round_id']}: classifier",
         "",
         f"- held-out records: {info['held_out']}",
+        "- held-out records with a near repeat on the training side: "
+        f"{near} of {total}",
         f"- result checkpoint: seed {info['result_seed']}, "
         f"weights {info['result_sha256']}",
         f"- chosen threshold: {info['threshold']}. {note}",
