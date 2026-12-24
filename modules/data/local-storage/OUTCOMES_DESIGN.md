@@ -1,6 +1,6 @@
 # local-storage: retrieval outcomes (L333, Phase A draft)
 
-**Status:** draft. The Kotlin sources are written and have never been compiled; nothing here has been run. The module is not registered in the build (BL-PRJ-009). **Owner:** Data Integration/Platform lead. This builds on `STORAGE_DESIGN.md` (L329) and `FILTERS_DESIGN.md` (L340).
+**Status:** draft. The Kotlin sources are written; this file records no build or test result for them. The module is registered in the build (`settings.gradle.kts` and `role-configs/data-platform.properties`) as an Android library; its build file is `build.gradle.kts`. **Owner:** Data Integration/Platform lead. This builds on `STORAGE_DESIGN.md` (L329) and `FILTERS_DESIGN.md` (L340).
 
 **Reading the sources.** "SDD line n" is `docs/design/SOFTWARE_DESIGN_DOCUMENT.md`. **[P]** marks a proposal made for this draft.
 
