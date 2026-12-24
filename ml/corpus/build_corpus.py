@@ -64,8 +64,8 @@ OUTPUT_FILES = (
     "corpus_header.json",
 )
 SUMS_LINE = re.compile(r"^([0-9a-fA-F]{64}) [ *](.+)$")
-# The privacy scan. A key is the shape label_batch.py refuses as a secret (:58,
-# 40 or more of A-Z a-z 0-9 _ -), here searched within a value. A token parameter
+# The privacy scan. A key is a run of 40 or more of A-Z a-z 0-9 _ -, searched
+# within a value. A token parameter
 # is the shape test_sources_legistar.py refuses (:458, 760093c7). The policy is
 # governance/SECURITY_POLICY.md :5: keep tokens and keys out of generated files.
 KEY_SHAPE = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{40,}(?![A-Za-z0-9_-])")

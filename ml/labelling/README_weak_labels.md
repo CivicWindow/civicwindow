@@ -34,6 +34,5 @@
    - Keyword rules match whole words, case-folded. A rule on `MatterName` reads `MatterTitle` when `MatterName` is null.
    - Source-category rules fire only when the whole field value (`MatterTypeName` in the current rules) equals a listed value, ignoring case and extra spaces.
 5. **How it feeds 3.2.** The review joins `weak_labels.jsonl` to the local corpus file `corpus.jsonl` on `id`.
-   - The join gives `label_batch.py`'s items reader the fields it requires: `id`, `text` (the corpus title) and `source` (the client).
-   - `label_batch.py` itself is not edited.
+   - Each joined item has the fields `id`, `text` (the corpus title) and `source` (the client).
 6. **Privacy rule.** Titles and record text stay in `handoff/local/` and are never staged. The three outputs here hold ids, labels, rule ids and counts only. A report quotes counts and sha256s, never a title.

@@ -25,26 +25,27 @@ import pytest
 
 from ml.labelling import check_labels
 
-TOPICS = ("housing", "zoning", "transportation")
+TOPICS = ("housing", "zoning", "transportation", "health")
 NONE_CODES = ("no_v0_topic", "title_unclear")
 MODELS = ("ai-review-1", "ai-review-2")
-PERSON = "ai_ml_lead"
+SECOND_REVIEWER = "ai-review-data-lead"
 MARK = "zzmark"
 PLANTED = "zzmark planted title"
 TAXONOMY = (
     "# Civic topics\n\n"
-    "| Version | v0 | Proposed |\n\n"
+    "| Version | v1 | Proposed |\n\n"
     "| Topic | Meaning |\n"
     "|---|---|\n"
     "| `housing` | homes |\n"
     "| `zoning` | land use |\n"
     "| `transportation` | roads |\n"
+    "| `health` | care |\n"
 )
 SPLIT_HEADER = ["client", "id", "split", "second_review"]
 LABELS = "labels_300.jsonl"
 SECOND = "second_labels_300.jsonl"
 SPLIT = "split_300.csv"
-TAXONOMY_FILE = "civic-topics-v0.md"
+TAXONOMY_FILE = "civic-topics-v1.md"
 COMPARE_OUT = "checkpoints/labels/label_comparison.jsonl"
 PUBLISH_OUT = "datasets/topic_labels/civic_topics_300_v0.jsonl"
 NETWORK_MODULES = {"socket", "http", "urllib", "requests", "httpx"}
@@ -88,6 +89,8 @@ def label_set(index):
     topics = {TOPICS[index % 3]}
     if index % 7 == 0:
         topics.add(TOPICS[(index + 1) % 3])
+    if index % 13 == 1:
+        topics.add("health")
     if index % 11 == 0:
         topics = set()
     return sorted(topics)
@@ -186,14 +189,14 @@ def run_compare(out=COMPARE_OUT, second=SECOND, taxonomy=TAXONOMY_FILE):
     return check_labels.main([*argv, "--taxonomy", taxonomy, "--out", out])
 
 
-def publish_argv(models=MODELS, person=PERSON, out=PUBLISH_OUT):
+def publish_argv(models=MODELS, second_reviewer=SECOND_REVIEWER, out=PUBLISH_OUT):
     """Return the publish arguments: --model once for each model."""
     argv = ["publish", "--labels", full_labels(), "--split", SPLIT]
     argv += ["--taxonomy", TAXONOMY_FILE]
     for model in models:
         argv += ["--model", model]
-    if person is not None:
-        argv += ["--person", person]
+    if second_reviewer is not None:
+        argv += ["--second-reviewer", second_reviewer]
     return [*argv, "--out", out]
 
 
@@ -296,6 +299,14 @@ def test_compare_does_not_compare_none_codes(capsys):
     assert json.loads(capsys.readouterr().out)["different"] == 0
 
 
+def test_compare_takes_two_files_in_the_form_of_a_review(capsys):
+    """Check that a first file with a right none_code on each row is compared."""
+    pairs = make_pairs()
+    make_inputs(first=second_rows(pairs))
+    assert run_compare() == 0
+    assert json.loads(capsys.readouterr().out)["different"] == 0
+
+
 def test_compare_writes_no_title_and_prints_no_id(capsys):
     """Check that a planted title is in no output file and no message."""
     make_inputs()
@@ -336,7 +347,7 @@ def client_differs(first, second):
 
 
 def label_outside(first, second):
-    """Give a record in the second file a label that taxonomy v0 does not have."""
+    """Give a record in the second file a label that taxonomy v1 does not have."""
     second[2]["labels"] = ["sewage"]
 
 
@@ -375,6 +386,16 @@ def not_an_object(first, second):
     first.append("[1, 2]")
 
 
+def code_on_labels_first(first, second):
+    """Set a none_code on a first-file row that has labels."""
+    first[1]["none_code"] = "no_v0_topic"
+
+
+def code_unknown_first(first, second):
+    """Give an empty first-file row a code that is not one of the two."""
+    empty_row(first)["none_code"] = "other"
+
+
 COMPARE_FAULTS = {
     "id-missing-in-second": (drop_second, "the id is not in the second labels"),
     "id-extra-in-second": (extra_second, "the id is not in the labels"),
@@ -389,6 +410,8 @@ COMPARE_FAULTS = {
     "label-repeated": (repeated_label, "a list of labels"),
     "bad-json": (bad_json, "not valid JSON"),
     "not-an-object": (not_an_object, "not an object"),
+    "first-code-on-labels": (code_on_labels_first, "the labels line 2: a none_code"),
+    "first-code-unknown": (code_unknown_first, "no none_code on a row without"),
 }
 
 
@@ -404,11 +427,11 @@ def test_compare_refuses_each_fault_and_writes_nothing(capsys, name):
     assert fragment in message
 
 
-def test_compare_refuses_a_taxonomy_that_is_not_v0(capsys):
+def test_compare_refuses_a_taxonomy_that_is_not_v1(capsys):
     """Check that a taxonomy of another version is refused."""
-    make_inputs(taxonomy=TAXONOMY.replace("| v0 |", "| v1 |"))
+    make_inputs(taxonomy=TAXONOMY.replace("| v1 |", "| v2 |"))
     message = refused(capsys, run_compare())
-    assert "the taxonomy is not version v0" in message
+    assert "the taxonomy is not version v1" in message
 
 
 def test_compare_refuses_an_input_it_cannot_read(capsys):
@@ -482,9 +505,9 @@ def test_publish_writes_the_five_keys_in_order_and_the_right_marks(capsys):
         client, record_id, side, asked = split[row["id"]]
         assert row["split"] == side
         assert row["labels"] == labels[record_id]
-        marks = list(MODELS) + ([PERSON] if asked == "yes" else [])
+        marks = list(MODELS) + ([SECOND_REVIEWER] if asked == "yes" else [])
         assert row["reviewed_by"] == marks
-    assert sum(1 for row in rows if PERSON in row["reviewed_by"]) == 30
+    assert sum(1 for row in rows if SECOND_REVIEWER in row["reviewed_by"]) == 30
     assert sum(1 for row in rows if row["split"] == "held_out") == 100
     assert MARK not in text.lower()
     shown = capsys.readouterr()
@@ -496,7 +519,7 @@ def test_publish_writes_the_five_keys_in_order_and_the_right_marks(capsys):
     sides = (summary["held_out"], summary["train"], summary["second_review"])
     assert sides == (100, 200, 30)
     assert summary["models"] == list(MODELS)
-    assert summary["person"] == PERSON
+    assert summary["second_reviewer"] == SECOND_REVIEWER
     counted = Counter(topic for row in rows for topic in row["labels"])
     assert summary["topics"] == {topic: counted[topic] for topic in TOPICS}
     assert summary["inputs"] == {
@@ -521,7 +544,7 @@ def test_publish_accepts_one_model(capsys):
     make_inputs()
     assert run_publish(models=["ai-review-1"]) == 0
     marks = {tuple(row["reviewed_by"]) for row in read_jsonl(PUBLISH_OUT)}
-    assert marks == {("ai-review-1",), ("ai-review-1", PERSON)}
+    assert marks == {("ai-review-1",), ("ai-review-1", SECOND_REVIEWER)}
 
 
 def drop_label(labels, split):
@@ -551,7 +574,7 @@ def client_differs_split(labels, split):
 
 
 def label_outside_split(labels, split):
-    """Give a record a label that taxonomy v0 does not have."""
+    """Give a record a label that taxonomy v1 does not have."""
     labels[2]["labels"] = ["sewage"]
 
 
@@ -635,37 +658,79 @@ def test_publish_refuses_a_split_with_other_columns(capsys):
     assert "the columns must be client,id,split,second_review" in message
 
 
-def test_publish_refuses_a_taxonomy_that_is_not_v0(capsys):
-    """Check that a taxonomy of another version is refused."""
-    make_inputs(taxonomy=TAXONOMY.replace("| v0 |", "| v1 |"))
+def test_publish_refuses_labels_of_the_first_pass(capsys):
+    """Check that a labels file with none of the four topics of v1 is refused."""
+    rows = first_rows(make_pairs())
+    for row in rows:
+        row["labels"] = [topic for topic in row["labels"] if topic != "health"]
+    make_inputs(first=rows)
     message = refused(capsys, run_publish())
-    assert "the taxonomy is not version v0" in message
+    assert "no row has a topic that v1 adds" in message
+
+
+def test_publish_refuses_a_review_file_of_the_four_topics(capsys):
+    """Check that a labels file with none of the nine topics is refused."""
+    rows = second_rows(make_pairs())
+    for row in rows:
+        row["labels"], row["none_code"] = ["health"], None
+    make_inputs(first=rows)
+    assert "no row has one of the nine" in refused(capsys, run_publish())
+
+
+def test_publish_refuses_a_taxonomy_that_is_not_v1(capsys):
+    """Check that a taxonomy of another version is refused."""
+    make_inputs(taxonomy=TAXONOMY.replace("| v1 |", "| v2 |"))
+    message = refused(capsys, run_publish())
+    assert "the taxonomy is not version v1" in message
 
 
 @pytest.mark.parametrize(
     ("kwargs", "fragment"),
     [
-        ({"person": "someone_else"}, "--person must be ai_ml_lead"),
-        ({"person": "Ai_ml_lead"}, "--person must be ai_ml_lead"),
-        ({"models": [MODELS[0], MODELS[0]]}, "a model or person name is repeated"),
-        ({"models": [MODELS[0], PERSON]}, "a model or person name is repeated"),
+        (
+            {"second_reviewer": "someone_else"},
+            "--second-reviewer must be ai-review-data-lead",
+        ),
+        (
+            {"second_reviewer": "AI-review-data-lead"},
+            "--second-reviewer must be ai-review-data-lead",
+        ),
+        (
+            {"second_reviewer": "ai_ml_lead"},
+            "--second-reviewer must be ai-review-data-lead",
+        ),
+        (
+            {"models": [MODELS[0], MODELS[0]]},
+            "a model or second reviewer name is repeated",
+        ),
+        (
+            {"models": [MODELS[0], SECOND_REVIEWER]},
+            "a model or second reviewer name is repeated",
+        ),
         ({"models": [MODELS[0], "  "]}, "a model name is blank"),
     ],
-    ids=["other-person", "other-case", "repeated-model", "model-is-person", "blank"],
+    ids=[
+        "other-reviewer",
+        "other-case",
+        "old-mark",
+        "repeated-model",
+        "model-is-reviewer",
+        "blank",
+    ],
 )
-def test_publish_refuses_a_bad_person_or_name_and_writes_nothing(
+def test_publish_refuses_a_bad_reviewer_or_name_and_writes_nothing(
     capsys, kwargs, fragment
 ):
-    """Check that a wrong person, a repeated name or a blank name exits 2."""
+    """Check that a wrong second reviewer, a repeated or a blank name exits 2."""
     make_inputs()
     message = refused(capsys, run_publish(**kwargs))
     assert fragment in message
 
 
-def test_publish_without_a_model_or_a_person_is_refused_by_the_parser(capsys):
-    """Check that a call without --model or --person exits 2 and writes nothing."""
+def test_publish_without_a_model_or_a_reviewer_is_refused_by_the_parser(capsys):
+    """Check that no --model, or no --second-reviewer, exits 2 and writes nothing."""
     make_inputs()
-    for argv in (publish_argv(models=[]), publish_argv(person=None)):
+    for argv in (publish_argv(models=[]), publish_argv(second_reviewer=None)):
         with pytest.raises(SystemExit) as stopped:
             check_labels.main(argv)
         assert stopped.value.code == 2
@@ -756,7 +821,7 @@ def test_the_check_options_are_the_same_and_the_new_commands_have_their_own():
     published = parser.parse_args(publish_argv(out="o"))
     assert published.command == "publish"
     assert published.model == list(MODELS)
-    assert published.person == PERSON
+    assert published.second_reviewer == SECOND_REVIEWER
     assert published.split == SPLIT
     assert published.out == "o"
 

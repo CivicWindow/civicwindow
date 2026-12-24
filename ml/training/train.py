@@ -76,6 +76,8 @@ data = _load_sibling("data")
 score = _load_sibling("score")
 synthetic = data.synthetic
 LABEL_IDS = data.LABEL_IDS
+# The ids that v1 adds to the nine of v0; synthetic.py lists them last.
+V1_ADDED = LABEL_IDS[9:]
 
 # Every key the run reads, with its type. A missing key or wrong type is refused.
 SCHEMA: dict[str, dict[str, type]] = {
@@ -400,6 +402,9 @@ def run(
     else:
         rows = data.load_rows(data_path)
         log.append(f"data: --data file, {len(rows)} rows")
+        used = {label for row in rows for label in row["labels"]}
+        if not used & set(V1_ADDED):
+            raise ValueError("--data: no row has one of the four topics that v1 adds")
     train_rows, eval_rows = data.split(
         rows, config["data"]["seed"], config["data"]["eval_size"]
     )

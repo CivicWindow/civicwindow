@@ -29,8 +29,8 @@ random.Random(seed).shuffle and .sample are fixed only within one Python
 version, so the header records sys.version. No message holds a title or an id, and
 a fault in a corpus line gives its number.
 
-Titles with the same form after step 2 stay on one side. Titles that say the
-same thing in other words are not found.
+Titles with the same non-empty form after step 2 stay on one side. Titles that
+say the same thing in other words are not found.
 """
 
 from __future__ import annotations
@@ -149,7 +149,10 @@ def has_title(row):
 
 
 def simplify(title):
-    """Return the simplified form of a title: equal forms make one group."""
+    """Return the simplified form of a title.
+
+    Equal forms make one group, an empty form excepted.
+    """
     text = unicodedata.normalize("NFKC", title).lower()
     text = DIGITS.sub("0", text)
     text = "".join(char if char.isalnum() else " " for char in text)

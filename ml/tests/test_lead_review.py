@@ -16,7 +16,7 @@ import pytest
 from ml.labelling import check_labels, held_out_split, join_items, lead_review
 
 ML_DIR = Path(check_labels.__file__).resolve().parents[1]
-TAXONOMY = ML_DIR / "taxonomy" / "civic-topics-v0.md"
+TAXONOMY = ML_DIR / "taxonomy" / "civic-topics-v1.md"
 TOPICS = check_labels.read_taxonomy(TAXONOMY)[0]
 A, B = TOPICS[:2]
 MARK = "zzmark"
@@ -264,6 +264,28 @@ def test_lead_labels_takes_blank_cells_beside_the_answer(folder):
     """Check blank cells past the header and under two blank names."""
     for name in ("first", "second"):
         widen(folder, name, ",,", ", ,,")
+    code, path = run_labels(folder)
+    assert code == 0
+    assert len(path.read_bytes().splitlines()) == 100
+
+
+def add_line(folder, name, *lines):
+    """Put whole lines under the first row of a filled sheet."""
+    path = folder / f"{name}.csv"
+    header, first, rest = path.read_bytes().decode().split("\n", 2)
+    path.write_bytes("\n".join([header, first, *lines, rest]).encode())
+
+
+def test_lead_labels_refuses_text_on_a_line_without_a_record(folder, capsys):
+    """Check that an answer typed alone on a new line is not lost without a word."""
+    add_line(folder, "second", B)
+    message = assert_refused(capsys, *run_labels(folder))
+    assert "the second sheet line 3: text on a line without a record" in message
+
+
+def test_lead_labels_skips_an_empty_line_and_a_line_of_commas(folder):
+    """Check that a line without any text is still no fault."""
+    add_line(folder, "second", "", ",,,,")
     code, path = run_labels(folder)
     assert code == 0
     assert len(path.read_bytes().splitlines()) == 100

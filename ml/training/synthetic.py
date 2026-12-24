@@ -20,8 +20,8 @@ import json
 import random
 from pathlib import Path
 
-# The nine topic ids of the taxonomy draft v0 (ml/taxonomy/civic-topics-v0.md, the
-# first topic set). The ids are fixed; a taxonomy change is a new version of this list.
+# The thirteen topic ids of taxonomy v1 (ml/taxonomy/civic-topics-v1.md): the nine of
+# v0, then the four that v1 adds. A taxonomy change is a new version of this list.
 LABEL_IDS: tuple[str, ...] = (
     "housing",
     "zoning",
@@ -32,6 +32,10 @@ LABEL_IDS: tuple[str, ...] = (
     "public_space",
     "development",
     "local_services",
+    "government_elections",
+    "courts_justice",
+    "health",
+    "business_work",
 )
 
 # Invented cue words, one short list per label. None is taken from a record.
@@ -51,6 +55,16 @@ CUE_WORDS: dict[str, tuple[str, ...]] = {
         "license",
         "ambulance",
     ),
+    "government_elections": (
+        "ballot",
+        "polling place",
+        "precinct",
+        "recount",
+        "charter",
+    ),
+    "courts_justice": ("courthouse", "judge", "jury", "probation", "public defender"),
+    "health": ("clinic", "vaccine", "mental health", "nursing", "disease"),
+    "business_work": ("small business", "wages", "vendor", "workforce", "hiring"),
 }
 
 FILLER_WORDS: tuple[str, ...] = (
@@ -79,8 +93,8 @@ FILLER_PER_TEXT = 6
 def generate(seed: int, size: int) -> list[dict[str, object]]:
     """Return ``size`` synthetic rows drawn with ``random.Random(seed)``.
 
-    Row ``i`` always carries label ``LABEL_IDS[i % 9]``, so every label appears once
-    ``size`` is 9 or more. One row in five, on average, carries a second label.
+    Row ``i`` always carries label ``LABEL_IDS[i % 13]``, so every label appears once
+    ``size`` is 13 or more. One row in five, on average, carries a second label.
     """
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise TypeError("seed must be an int")
