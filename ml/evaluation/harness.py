@@ -113,6 +113,31 @@ def _score_run(truth: list, probs: list, rnd: dict, with_intervals: bool) -> dic
     return run
 
 
+def _hold_to_training(rnd: dict, entries: list[dict]) -> None:
+    """Refuse a round that differs from the training runs it scores (H-6, H-7, H-9).
+
+    ``score.json`` has the seed, the threads, the validation ids and the hash of every
+    file of the checkpoint. It has no text length, batch size or precision, but it has
+    the hash of the settings file, which has them.
+    """
+    path = config.resolve(rnd, rnd["training_config"])
+    settings_data = inputs.read_bytes(path, "training settings")
+    settings_sha256 = provenance.sha256_bytes(settings_data)
+    for key, value in inputs.read_training_settings(settings_data).items():
+        if rnd[key] != value:
+            raise CheckError("H-9", f"{key} is not that of the training settings")
+    for entry in entries:
+        path = config.resolve(rnd, entry["score_file"])
+        data = inputs.pinned_bytes(path, entry["score_file_sha256"], "score")
+        score = inputs.read_score(data)
+        if score["config_sha256"] != settings_sha256:
+            raise CheckError("H-9", "a checkpoint was trained with other settings")
+        if score["seed"] != entry["seed"]:
+            raise CheckError("H-7", "a checkpoint's seed is not that of its training")
+        checks.h6_checkpoint_files(entry["folder"], score["files"])
+        entry.update(eval_ids=score["eval_ids"], threads=score["threads"])
+
+
 def _checkpoints(rnd: dict) -> list[dict]:
     entries = [
         dict(entry, folder=config.resolve(rnd, entry["folder"]))
@@ -123,6 +148,7 @@ def _checkpoints(rnd: dict) -> list[dict]:
         weights = str(entry["folder"] / checks.WEIGHTS_FILE)
         checks.h6_weight_hashes({weights: entry["weights_sha256"]})
         checks.h7_checkpoint_topics(entry["folder"], rnd["topics"])
+    _hold_to_training(rnd, entries)
     return sorted(entries, key=lambda e: e["seed"] != rnd["result_seed"])
 
 
@@ -131,7 +157,7 @@ def _pinned(rnd: dict, key: str, what: str) -> bytes:
     return inputs.pinned_bytes(path, rnd[f"{key}_sha256"], what)
 
 
-def _prepare(rnd: dict) -> dict:
+def _prepare(rnd: dict, entries: list[dict]) -> dict:
     """Read the round's data files and run the H-1 and H-2 checks on them."""
     topics = rnd["topics"]
     labels_data = _pinned(rnd, "labels", "labels")
@@ -160,6 +186,11 @@ def _prepare(rnd: dict) -> dict:
     if outside:
         raise CheckError(
             "H-2", f"{outside} validation record(s) are not on the training side"
+        )
+    ids = sorted(record_id for _, record_id in validation)
+    if validation and any(ids != entry["eval_ids"] for entry in entries):
+        raise CheckError(
+            "H-2", "the validation list is not that of a checkpoint's training run"
         )
     if not validation and not rnd["evaluate_test"]:
         raise CheckError("H-9", "no validation record and no held-out read: no score")
@@ -277,11 +308,17 @@ def run_round(
     if rnd["precision"] == "fp16" and device == "cpu":
         raise CheckError("H-9", "fp16 needs a GPU lane")
     entries = _checkpoints(rnd)  # H-6, H-7
-    data = _prepare(rnd)  # H-1, H-2
+    data = _prepare(rnd, entries)  # H-1, H-2
     # H-4: the note stands beside the pinned split file, wherever --out points
     reads_path = config.resolve(rnd, rnd["split"]).parent / "test_reads.json"
     if rnd["evaluate_test"]:
         checks.h4_held_out_unread(reads_path, data["held_out"], rnd["round_sha256"])
+    try:
+        # Every checkpoint has the same settings file, so the same thread count
+        runtime = classifier.prepare(entries[0]["threads"])
+    except Exception as error:
+        kind = type(error).__name__
+        raise CheckError("H-6", f"the model's libraries do not start: {kind}") from None
     out.mkdir(parents=True, exist_ok=True)
     if monitor is None:
         rules = stoprules.StopRules.from_lane(lane)
@@ -308,7 +345,7 @@ def run_round(
         cuda=rnd.get("cuda", "none"),
         driver=rnd.get("driver", "none"),
         torch_build=rnd.get("torch_build", "none"),
-        deterministic=str(bool(rnd.get("deterministic", False))).lower(),
+        deterministic=str(runtime["deterministic"]).lower(),
         hardware_id=rnd.get("hardware_id", "unknown"),
         tier=rnd.get("tier", "none"),
         device_profile_sha256=rnd.get("device_profile_sha256", "none"),
@@ -410,6 +447,7 @@ def run_round(
             "driver": base_row["driver"],
             "torch_build": base_row["torch_build"],
             "deterministic": base_row["deterministic"],
+            "threads": runtime["threads"],
         },
         conversion=rnd.get("conversion", {}),
         test_reads_sha256=reads_sha256,

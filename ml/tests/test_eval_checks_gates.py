@@ -22,7 +22,8 @@ def test_the_example_round_parses_and_names_every_required_key() -> None:
     with pytest.raises(CheckError, match="is an example"):
         config.load_round(path)
     text = path.read_text(encoding="utf-8")
-    for key in (*config.ROUND_REQUIRED, *config.HELD_OUT_REQUIRED):
+    required = (*config.ROUND_REQUIRED, *config.HELD_OUT_REQUIRED)
+    for key in (*required, *config.CHECKPOINT_REQUIRED):
         given = rf"^(?:# )?{key} = |^\[\[{key}\]\]$"  # a line of its own, or a table
         assert re.search(given, text, re.MULTILINE), key
 

@@ -285,6 +285,27 @@ def h6_weight_hashes(expected: dict[str, str]) -> None:
             raise CheckError("H-6", f"sha256 mismatch for {name}")
 
 
+def h6_checkpoint_files(folder: str | Path, expected: dict[str, str]) -> None:
+    """Refuse a checkpoint folder whose files are not those of its training (H-6).
+
+    ``expected`` is ``checkpoint_files`` of the run's ``score.json``: the sha256 of
+    every file by its path in the folder, so the tokenizer's files count too. A file
+    more or a file less is a difference.
+    """
+    root = Path(folder)
+    found = {
+        path.relative_to(root).as_posix(): sha256_file(path)
+        for path in root.rglob("*")
+        if path.is_file()
+    }
+    names = found.keys() | expected.keys()
+    count = sum(1 for name in names if found.get(name) != expected.get(name))
+    if count:
+        raise CheckError(
+            "H-6", f"{count} file(s) of {root.name} are not those of its training run"
+        )
+
+
 def h7_checkpoints(checkpoints: Sequence[dict], result_seed: int) -> None:
     """Refuse anything but one checkpoint or five different ones (H-7).
 

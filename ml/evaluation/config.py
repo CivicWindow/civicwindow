@@ -31,6 +31,7 @@ ROUND_REQUIRED = (
     "bootstrap_resamples",
     "bootstrap_seed",
     "result_seed",
+    "training_config",
     "checkpoints",
 )
 HELD_OUT_REQUIRED = (
@@ -39,7 +40,13 @@ HELD_OUT_REQUIRED = (
     "settled_file",
     "settled_file_sha256",
 )
-CHECKPOINT_REQUIRED = ("seed", "folder", "weights_sha256")
+CHECKPOINT_REQUIRED = (
+    "seed",
+    "folder",
+    "weights_sha256",
+    "score_file",
+    "score_file_sha256",
+)
 PRECISIONS = ("fp32", "fp16")
 
 

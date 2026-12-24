@@ -9,6 +9,7 @@ Standard library only.
 import csv
 import io
 import json
+import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -196,3 +197,33 @@ def read_record_list(data: bytes) -> list[tuple[str, str]]:
             raise CheckError("H-2", f"validation line {number}: a record listed twice")
         pairs.append(pair)
     return pairs
+
+
+def read_score(data: bytes) -> dict:
+    """Return what a round is held to from the bytes of a run's ``score.json``."""
+    try:
+        score = json.loads(_text(data, "score"))
+        return {
+            "seed": score["seeds"]["seed"],
+            "threads": score["seeds"]["threads"],
+            "config_sha256": score["config_sha256"],
+            "eval_ids": sorted(score["eval_ids"]),
+            "files": dict(score["checkpoint_files"]),
+        }
+    except (ValueError, KeyError, TypeError) as error:
+        kind = type(error).__name__
+        raise CheckError("H-2", f"cannot use the score file: {kind}") from None
+
+
+def read_training_settings(data: bytes) -> dict:
+    """Return the settings of a training run that a round has to share."""
+    try:
+        train = tomllib.loads(_text(data, "training settings"))["train"]
+        return {
+            "max_length": train["max_length"],
+            "batch_size": train["batch_size"],
+            "precision": "fp16" if train.get("fp16") else "fp32",
+        }
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        kind = type(error).__name__
+        raise CheckError("H-9", f"cannot use the training settings: {kind}") from None
