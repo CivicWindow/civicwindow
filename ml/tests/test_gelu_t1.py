@@ -24,7 +24,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "conversion" / "convert_models.py
 # The tanh GELU's constants, written out here (independent of the script).
 TANH_C = math.sqrt(2.0 / math.pi)
 TANH_K = 0.044715
-# The code that the converted EmbeddingGemma 2 runs (AC-3): no call of these.
+# The code that the converted EmbeddingGemma 2 runs: no call of these.
 EXPORTED_FUNCTIONS = ("tanh_gelu_t1", "make_tanh_gelu_t1", "gemma_attention_fix")
 BANNED_CALLS = (
     "torch.tanh(",
