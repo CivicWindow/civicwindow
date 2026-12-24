@@ -1,5 +1,5 @@
 # Enforcement: ml/training/tests/test_train.py tests this file (T-1, T-5 to T-8b,
-# T-10 to T-33); Ruff checks it in the python-checks job of CI.
+# T-10 to T-34); Ruff checks it in the python-checks job of CI.
 # T-9, the real fine-tune, is a separate run, not a test. A CUDA device mismatch is
 # shown only by the GPU smoke run, not by a CPU test.
 """Scored first fine-tune on the synthetic set.
@@ -180,6 +180,10 @@ def fix_seeds(seed: int, threads: int) -> dict[str, Any]:
     torch.manual_seed(seed)
     torch.use_deterministic_algorithms(True)
     torch.set_num_threads(threads)
+    # A call on one element, right after the thread count is set. Measured on one
+    # computer: in 40 new processes without it one gave another first loss, in 40
+    # with it none did. Which call goes wrong is not known.
+    torch.exp(torch.zeros(1))
     return {
         "seed": seed,
         "threads": threads,
