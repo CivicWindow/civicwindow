@@ -64,10 +64,18 @@ def overall(truth: list, probs: list, threshold: float) -> dict[str, float]:
 
 
 def figures(truth: list, probs: list, threshold: float, topics: list) -> dict:
-    """Return every figure of one set of records: ``score()``'s, then the four."""
+    """Return every figure of one set of records.
+
+    They are those of ``score()`` and the four of ``overall``. Macro precision and
+    macro recall are means over every topic, also one scored 0.0, as macro F1 is.
+    """
     scored = scoring.score(truth, probs, threshold, labels=topics)
+    per_topic = scored["per_topic"]
     flat = {"macro_f1": scored["macro_f1"], "micro_f1": scored["micro_f1"]}
-    for topic, values in scored["per_topic"].items():
+    for name in ("precision", "recall"):
+        total = sum(values[name] for values in per_topic.values())
+        flat[f"macro_{name}"] = total / len(per_topic)
+    for topic, values in per_topic.items():
         for name, value in values.items():
             flat[f"{name}:{topic}"] = value
     flat.update(overall(truth, probs, threshold))

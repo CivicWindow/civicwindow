@@ -897,6 +897,8 @@ def test_five_checkpoints_give_one_result_and_a_spread(tmp_path, monkeypatch) ->
     assert "5 checkpoints" in summary
     assert "not measured" not in summary
     assert "| macro_f1 | 0.6000 | 0.5477 | 0.0000 | 1.0000 |" in summary
+    assert "- overall macro precision: " in summary
+    assert "- overall macro recall: " in summary
 
 
 def test_the_summary_counts_the_records_of_each_topic(tmp_path, seen) -> None:
