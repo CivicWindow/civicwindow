@@ -88,7 +88,7 @@ the four topics that v1 adds, or in which no row has one of the other nine, a
 split without exactly 100 held_out rows and 30 second_review rows, a
 second_review row that is not held_out, a second reviewer other than
 ai-review-data-lead, a repeated name, a call without a model, and a --model
-name that holds anything but letters, digits, dots and hyphens. The out path
+name that is not ai-review- and a number. The out path
 must be a new file. A file system without hard links exits 1. No message holds a
 record's id; a fault in a row names its file and line.
 """
@@ -124,9 +124,9 @@ REASON_CODES = {
 ROW_FIELDS = ("id", "client", "labels", "label_source", "decision", "reason_code")
 # The topics that v1 adds. A labels file of the first pass has none of them.
 NEW_TOPICS = {"government_elections", "courts_justice", "health", "business_work"}
-# publish writes a --model name as it is typed. This form keeps out an e-mail
-# address, and a name with a blank in it.
-MODEL_NAME = re.compile(r"[A-Za-z0-9.-]+")
+# publish writes a --model name as it is typed. This form, the one of the review
+# marks, keeps out an address, a person's name and a model's id.
+MODEL_NAME = re.compile(r"ai-review-[0-9]+")
 
 
 class InputError(Exception):
@@ -641,7 +641,7 @@ def check_reviewers(models, second_reviewer):
     if len(set(names)) != len(names):
         raise InputError("a model or second reviewer name is repeated")
     if not all(map(MODEL_NAME.fullmatch, models)):
-        message = "a --model name may hold only letters, digits, dots and hyphens"
+        message = "a --model name must be ai-review- and a number"
         raise InputError(message)
 
 

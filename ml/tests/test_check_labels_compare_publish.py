@@ -798,8 +798,9 @@ def test_publish_refuses_a_taxonomy_that_is_not_v1(capsys):
             {"models": [MODELS[0], PERSON]},
             "a model or second reviewer name is repeated",
         ),
-        ({"models": [MODELS[0], "someone@example.org"]}, "may hold only letters"),
-        ({"models": [MODELS[0], "Some Person"]}, "may hold only letters"),
+        ({"models": [MODELS[0], "someone@example.org"]}, "must be ai-review- and"),
+        ({"models": [MODELS[0], "Some Person"]}, "must be ai-review- and"),
+        ({"models": [MODELS[0], "Madeupname"]}, "must be ai-review- and"),
         ({"models": [MODELS[0], ""]}, "a model name is blank"),
     ],
     ids=[
@@ -812,6 +813,7 @@ def test_publish_refuses_a_taxonomy_that_is_not_v1(capsys):
         "model-is-person",
         "address",
         "name-with-blank",
+        "single-word",
         "empty",
     ],
 )
