@@ -22,6 +22,8 @@ ROUND_REQUIRED = (
     "batch_size",
     "labels",
     "labels_sha256",
+    "labels_header",
+    "labels_header_sha256",
     "split",
     "split_sha256",
     "corpus",

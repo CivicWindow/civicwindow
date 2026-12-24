@@ -20,6 +20,9 @@ SIDES = ("train", "held_out")
 LIST_COLUMNS = ("client", "id")
 SETTLED_COLUMNS = ("client", "id", "labels")
 DECISIONS = ("confirm", "correct", "none_fits")
+# The sha256 of ml/taxonomy/civic-topics-v1.md with LF line ends, the one value that
+# ml/labelling/build_rows.py takes. A test holds the two equal.
+TAXONOMY_V1_SHA256 = "eea461d0a4f220a3dcdd2935bc12edcbd9cc4557e16c790383b82a25dde5806a"
 
 
 def read_bytes(path: str | Path, what: str) -> bytes:
@@ -95,6 +98,24 @@ def read_split(data: bytes) -> dict[tuple[str, str], str]:
             raise CheckError("H-2", f"split line {number}: unknown side")
         sides[pair] = row["split"]
     return sides
+
+
+def check_labels_header(data: bytes, labels_sha256: str) -> None:
+    """Refuse labels whose header does not name topic list version 1 (H-2).
+
+    The header is the label file's ``labels_300_header.json``. It names the topic list
+    and the label file, each by its sha256. No label row is read for the version.
+    """
+    try:
+        header = json.loads(_text(data, "labels header"))
+    except json.JSONDecodeError:
+        raise CheckError("H-2", "the labels header is not JSON") from None
+    if not isinstance(header, dict):
+        raise CheckError("H-2", "the labels header is not an object")
+    if header.get("taxonomy_sha256") != TAXONOMY_V1_SHA256:
+        raise CheckError("H-2", "the labels header does not name topic list version 1")
+    if header.get("labels_sha256") != labels_sha256:
+        raise CheckError("H-2", "the labels header is for another label file")
 
 
 def read_labels(data: bytes, topics: Sequence[str]) -> dict:

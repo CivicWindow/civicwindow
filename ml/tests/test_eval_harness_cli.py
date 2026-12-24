@@ -10,7 +10,8 @@ import re
 
 import pytest
 
-from ml.evaluation import harness, lanes, provenance, stoprules
+from ml.evaluation import harness, inputs, lanes, provenance, stoprules
+from ml.labelling import build_rows as br
 
 TOPICS = ["housing", "taxes", "schools"]
 HELD = 100
@@ -97,6 +98,8 @@ class Round:
         # The rows of the settled file; None lists each record that differs.
         self.settled: list[dict] | None = None
         self.unlabelled = ""
+        # The labels' header: keys that replace the right ones, or the file's text.
+        self.header: dict | str = {}
         self.checkpoints = [self.checkpoint(1)]
         self.values = {
             "round_id": "made-up",
@@ -111,6 +114,7 @@ class Round:
             "bootstrap_seed": 7,
             "result_seed": 1,
             "labels": "labels.jsonl",
+            "labels_header": "labels_header.json",
             "split": "split.csv",
             "corpus": "corpus.jsonl",
             "owner_file": "owner.jsonl",
@@ -138,6 +142,14 @@ class Round:
         """Write every file of the round, with the pins of what was written."""
         labelled = [r for r in self.rows if r["id"] != self.unlabelled]
         write_text(self.folder / "labels.jsonl", json_lines(map(label_row, labelled)))
+        header = self.header
+        if isinstance(header, dict):
+            right = {
+                "labels_sha256": provenance.sha256_file(self.folder / "labels.jsonl"),
+                "taxonomy_sha256": br.TAXONOMY_V1_SHA256,
+            }
+            header = json.dumps(right | header)
+        write_text(self.folder / "labels_header.json", header)
         split = "".join(f"{r['client']},{r['id']},{r['side']},no\n" for r in self.rows)
         split_path = self.folder / self.values["split"]
         split_path.parent.mkdir(exist_ok=True)
@@ -156,7 +168,8 @@ class Round:
         lines = "".join(f"{r.get('client')},{r.get('id')},none\n" for r in settled)
         write_text(self.folder / "settled.csv", "client,id,labels\n" + lines)
         values = dict(self.values)
-        for key in ("labels", "split", "corpus", "owner_file", "settled_file"):
+        pinned = ("labels", "labels_header", "split", "corpus")
+        for key in (*pinned, "owner_file", "settled_file"):
             if values.get(key):
                 digest = provenance.sha256_file(self.folder / values[key])
                 values.setdefault(f"{key}_sha256", digest)
@@ -477,6 +490,47 @@ def test_the_morning_report_lists_every_input_hash(tmp_path, seen) -> None:
     hashed = [prov["round_file_sha256"], prov["lane"]["sha256"]]
     hashed += [*prov["inputs"].values(), *prov["checkpoints"].values()]
     assert [digest for digest in hashed if digest not in report] == []
+    header = provenance.sha256_file(tmp_path / "labels_header.json")
+    assert prov["inputs"]["labels_header_sha256"] == header
+
+
+# The label file's header names the topic list that the labels were made with.
+
+
+def test_the_topic_list_is_the_one_that_build_rows_takes() -> None:
+    """Check that the two constants for topic list version 1 are one value."""
+    assert inputs.TAXONOMY_V1_SHA256 == br.TAXONOMY_V1_SHA256
+
+
+@pytest.mark.parametrize(
+    "header, words",
+    [
+        ({"taxonomy_sha256": "b" * 64}, "does not name topic list version 1"),
+        ({"taxonomy_sha256": None}, "does not name topic list version 1"),
+        ({"labels_sha256": "b" * 64}, "is for another label file"),
+        ("[]", "the labels header is not an object"),
+        ("{", "the labels header is not JSON"),
+    ],
+)
+def test_labels_without_a_header_of_version_1_are_refused(
+    tmp_path, seen, capsys, header, words
+) -> None:
+    """Check that the header names version 1 and the label file the round pins."""
+    made = Round(tmp_path)
+    made.header = header
+    made.write()
+    assert_refused(made, seen, capsys, words)
+
+
+def test_a_check_round_needs_the_header_too(tmp_path, seen, capsys) -> None:
+    """Check that a round with validation records only is refused the same way."""
+    made = Round(tmp_path)
+    made.values["evaluate_test"] = False
+    made.validation(made.rows[HELD:])
+    made.header = {"taxonomy_sha256": "b" * 64}
+    made.write()
+    assert_refused(made, seen, capsys, "does not name topic list version 1")
+    assert seen == []
 
 
 def test_the_label_error_stands_beside_the_figures_and_the_threshold(
@@ -783,6 +837,8 @@ def test_a_held_out_record_in_the_validation_list_is_refused(
         "corpus_sha256",
         "owner_file_sha256",
         "settled_file_sha256",
+        "labels_header",
+        "labels_header_sha256",
     ],
 )
 def test_a_round_without_a_deciding_key_is_refused(tmp_path, seen, capsys, key) -> None:

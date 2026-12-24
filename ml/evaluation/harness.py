@@ -134,6 +134,8 @@ def _prepare(rnd: dict) -> dict:
     """Read the round's data files and run the H-1 and H-2 checks on them."""
     topics = rnd["topics"]
     labels_data = _pinned(rnd, "labels", "labels")
+    header_data = _pinned(rnd, "labels_header", "labels header")
+    inputs.check_labels_header(header_data, rnd["labels_sha256"])
     split_data = _pinned(rnd, "split", "split")
     corpus_data = _pinned(rnd, "corpus", "corpus")
     labels = inputs.read_labels(labels_data, topics)
@@ -376,13 +378,18 @@ def run_round(
     if read_on_record:
         reads_sha256 = provenance.sha256_file(reads_path)
     lane_sha256 = provenance.sha256_file(lane_path)
+    input_shas = dict(
+        data["shas"],
+        validation_sha256=data["validation_sha256"],
+        labels_header_sha256=rnd["labels_header_sha256"],
+    )
     prov = provenance.build_provenance(
         round_file_sha256=rnd["round_sha256"],
         code={"commit": rnd["code_commit"]},
         lane={"id": lane["lane_id"], "sha256": lane_sha256},
         topics=topics,
         threshold=rnd["threshold"],
-        inputs=dict(data["shas"], validation_sha256=data["validation_sha256"]),
+        inputs=input_shas,
         checkpoints={str(e["seed"]): e["weights_sha256"] for e in entries},
         result_seed=rnd["result_seed"],
         locks={
@@ -435,8 +442,7 @@ def run_round(
     hashed = {
         "round file": rnd["round_sha256"],
         "lane file": lane_sha256,
-        **data["shas"],
-        "validation_sha256": data["validation_sha256"],
+        **input_shas,
         **{f"weights, seed {e['seed']}": e["weights_sha256"] for e in entries},
     }
     info["morning_report"] = stoprules.morning_report(
