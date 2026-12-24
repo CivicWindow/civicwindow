@@ -34,6 +34,7 @@ compileSdk = "37"
 # recorded at the first build.
 composeBom = "2026.09.00"
 coreKtx = "1.19.1"
+espressoCore = "3.7.0"
 # JDK 17: the minimum and default of AGP 9.3 (ADR-0002).
 jdk = "17"
 # JUnit 4 (ADR-0009): the unit-test framework and the framework of the device-test runner.
@@ -51,6 +52,7 @@ ktlintGradle = "14.2.0"
 lifecycleRuntimeKtx = "2.11.0"
 minSdk = "26"
 mockk = "1.14.12"
+navigationCompose = "2.9.6"
 targetSdk = "36"
 turbine = "1.2.1"
 
@@ -75,8 +77,15 @@ androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-te
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 # libs.androidx.core.ktx
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+# libs.androidx.espressoCore.ktx
+androidx-espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espressoCore" }
 # libs.androidx.lifecycle.runtime.ktx
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+# libs.androidx.navigation.compose
+androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
+# libs.androidx.navigation.testing (androidTestImplementation)
+# open: add navigationTesting to [versions] and confirm version alignment with navigation-compose.
+androidx-navigation-testing = { group = "androidx.navigation", name = "navigation-testing", version.ref = "navigationCompose" }
 # libs.androidx.test.core
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
 # libs.androidx.test.ext.junit
