@@ -1,0 +1,301 @@
+"""The enforced checks. Each raises ``CheckError``; the harness exits 2.
+
+H-1 leak, H-2 the held-out gate and the label error, H-4 the held-out read of one round
+file, H-6 the checkpoint weights, H-7 the checkpoints. H-3 lives in ``results.py``, H-9
+in ``config.py``, H-13 in ``lanes.py`` and H-14 in ``stoprules.py``. A message gives
+counts, never a record id, a title, a record's labels or a title's hash. Standard
+library only. ``h2_label_error`` only estimates and stops nothing.
+"""
+
+import hashlib
+import json
+import unicodedata
+from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+from ml.evaluation import stats
+from ml.evaluation.constants import (
+    HELD_OUT_SIZE,
+    SEEDED_CHECKPOINTS,
+)
+from ml.evaluation.provenance import sha256_bytes, sha256_file
+
+NORM_VERSION = "norm_v1"
+WEIGHTS_FILE = "model.safetensors"
+# The row keys of the owner's file, as ml/labelling/lead_review.py writes them
+BLIND_KEY = "blind_labels"
+SETTLED_KEY = "settled_labels"
+TIME_KEY = "reviewed_at"
+
+
+class CheckError(Exception):
+    """A harness check failed; ``check_id`` is the H-number."""
+
+    def __init__(self, check_id: str, message: str) -> None:
+        """Keep the check's id and its message."""
+        super().__init__(f"{check_id}: {message}")
+        self.check_id = check_id
+        self.message = message
+
+
+def normalise_text(text: str) -> str:
+    """``norm_v1``: NFC, collapse whitespace, strip, casefold."""
+    return " ".join(unicodedata.normalize("NFC", text).split()).casefold()
+
+
+def text_sha256(text: str) -> str:
+    """Return the sha256 of the normalised text's UTF-8 bytes."""
+    return hashlib.sha256(normalise_text(text).encode("utf-8")).hexdigest()
+
+
+def h1_hash_exclusion(
+    test_hashes: Iterable[str], other_lists: dict[str, Iterable[str]]
+) -> dict:
+    """Refuse a held-out text that is also in another list (H-1).
+
+    The message gives the number of matching texts and no hash: the hash of a public
+    title leads to its record.
+    """
+    test = list(test_hashes)
+    matched: set[str] = set()
+    where = []
+    for name, hashes in other_lists.items():
+        overlap = set(test) & set(hashes)
+        if overlap:
+            matched |= overlap
+            where.append(name)
+    if matched:
+        raise CheckError(
+            "H-1", f"{len(matched)} held-out text(s) also in {sorted(where)}"
+        )
+    return {"test_items": len(test), "test_repeats": len(test) - len(set(test))}
+
+
+def _label_list(value: object) -> frozenset[str] | None:
+    if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
+        return None
+    return frozenset(value)
+
+
+def _review_time(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def h2_held_out_gate(
+    held_out: Sequence[tuple[str, str]],
+    owner_rows: Sequence[dict],
+    topics: Sequence[str],
+) -> dict[tuple[str, str], dict]:
+    """Refuse a held-out read without the owner's review of exactly the 100 (H-2).
+
+    Nothing in the owner's file says who filled the sheets: that it was a person rests
+    on the record of the review, not on this check.
+
+    ``held_out`` holds the split's held-out (client, id) pairs. ``owner_rows`` are the
+    rows of the owner's file. An empty list of labels is the answer "no topic"; a
+    missing key or null is no answer. Returns
+    ``{pair: {"blind", "settled", "reviewed"}}``.
+    """
+    wanted = set(held_out)
+    if len(wanted) != HELD_OUT_SIZE or len(held_out) != HELD_OUT_SIZE:
+        raise CheckError(
+            "H-2",
+            f"the split holds {len(wanted)} held-out records, not {HELD_OUT_SIZE}",
+        )
+    pairs = [(row.get("client"), row.get("id")) for row in owner_rows]
+    unnamed = sum(
+        1 for pair in pairs if not all(isinstance(part, str) and part for part in pair)
+    )
+    if unnamed:
+        raise CheckError("H-2", f"{unnamed} owner row(s) lack a client or an id")
+    repeats = len(pairs) - len(set(pairs))
+    if repeats:
+        raise CheckError("H-2", f"{repeats} row(s) of the owner's file repeat a pair")
+    missing = len(wanted - set(pairs))
+    extra = len(set(pairs) - wanted)
+    if missing or extra:
+        raise CheckError(
+            "H-2",
+            f"the owner's file is not exactly the held-out set: {missing} record(s) "
+            f"missing, {extra} not held out",
+        )
+    records = {}
+    lacking = {"blind labels": 0, "settled labels": 0, "review time": 0}
+    unlisted = 0
+    for pair, row in zip(pairs, owner_rows, strict=True):
+        blind = _label_list(row.get(BLIND_KEY))
+        settled = _label_list(row.get(SETTLED_KEY))
+        reviewed = _review_time(row.get(TIME_KEY))
+        lacking["blind labels"] += blind is None
+        lacking["settled labels"] += settled is None
+        lacking["review time"] += reviewed is None
+        given = (blind or frozenset()) | (settled or frozenset())
+        unlisted += bool(given - set(topics))
+        records[pair] = {"blind": blind, "settled": settled, "reviewed": reviewed}
+    for what, count in lacking.items():
+        if count:
+            raise CheckError("H-2", f"{count} held-out record(s) have no {what}")
+    if unlisted:
+        raise CheckError(
+            "H-2", f"{unlisted} held-out record(s) carry a topic the round doesn't list"
+        )
+    return records
+
+
+def h2_settled_in_labels(records: dict, file_labels: dict) -> None:
+    """Refuse settled labels that are not those of the label file (H-2).
+
+    The owner's file takes its settled labels from the label file, so that there is one
+    truth. A difference means one of the two files is stale.
+    """
+    stale = sum(1 for p in records if records[p]["settled"] != file_labels[p])
+    if stale:
+        raise CheckError(
+            "H-2", f"{stale} held-out record(s): settled labels differ from the file"
+        )
+
+
+def h2_settled_rows(records: dict, settled: Sequence[tuple[str, str]]) -> None:
+    """Refuse a settled file that does not fit the owner's file (H-2).
+
+    The settled file has a row for each record whose blind answer differed
+    from the label file. So each record whose blind answer differs from its settled
+    labels needs a row, and each row must be one of the held-out records.
+    """
+    listed = set(settled)
+    unlisted = sum(
+        1
+        for pair, record in records.items()
+        if record["blind"] != record["settled"] and pair not in listed
+    )
+    outside = len(listed - set(records))
+    if unlisted or outside:
+        raise CheckError(
+            "H-2",
+            f"the settled file does not fit the owner's file: {unlisted} record(s) "
+            f"without a row, {outside} row(s) not held out",
+        )
+
+
+def h2_label_error(total: int, errors: int) -> dict[str, float]:
+    """Estimate the label error from the blind review.
+
+    ``errors`` is the number of rows of the settled file: the held-out records whose
+    blind answer differed from the label file before anything was settled. The label
+    file now holds the settled labels, so comparing with it would not show a record
+    that was settled for the blind answer. It only estimates and stops nothing.
+    """
+    estimate = stats.stratified_error(
+        [{"name": "held_out", "n": total, "errors": errors, "share": 1.0}]
+    )
+    estimate.update(n=total, errors=errors)
+    return estimate
+
+
+def _set_key(held_out: Iterable[tuple[str, str]]) -> str:
+    lines = sorted(f"{client}\t{record_id}\n" for client, record_id in held_out)
+    return sha256_bytes("".join(lines).encode("utf-8"))
+
+
+def h4_held_out_unread(
+    reads_path: str | Path, held_out: Iterable[tuple[str, str]], round_sha256: str
+) -> list[dict]:
+    """Return the reads on record; refuse a set that another round file read (H-4).
+
+    The same round file may run again, so that a second run can show the same figures:
+    a repeat of an unchanged round file can't be used to choose anything. A read is
+    keyed on the sha256 of the sorted pairs, so a rewritten copy of the split counts as
+    the same set.
+    """
+    path = Path(reads_path)
+    reads = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    key = _set_key(held_out)
+    if any(
+        entry["held_out_sha256"] == key and entry.get("round_sha256") != round_sha256
+        for entry in reads
+    ):
+        raise CheckError(
+            "H-4",
+            "a read of these held-out records by another round file is already on "
+            "record",
+        )
+    return reads
+
+
+def h4_record_held_out_read(
+    reads_path: str | Path,
+    held_out: Sequence[tuple[str, str]],
+    round_id: str,
+    round_sha256: str,
+) -> bool:
+    """Record the read before any held-out text reaches a model (H-4).
+
+    Return True for a repeat of the same round file. A repeat adds an entry of its own,
+    so the note shows how often the round ran.
+    """
+    reads = h4_held_out_unread(reads_path, held_out, round_sha256)
+    key = _set_key(held_out)
+    repeat = any(entry["held_out_sha256"] == key for entry in reads)
+    reads.append(
+        {
+            "held_out_sha256": key,
+            "round_id": round_id,
+            "round_sha256": round_sha256,
+            "read_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+    )
+    text = json.dumps(reads, indent=2) + "\n"
+    Path(reads_path).write_text(text, encoding="utf-8", newline="\n")
+    return repeat
+
+
+def h6_weight_hashes(expected: dict[str, str]) -> None:
+    """H-6: every weight file matches its recorded sha256, before anything loads."""
+    for path, wanted in expected.items():
+        name = f"{Path(path).parent.name}/{Path(path).name}"  # no local path
+        if not Path(path).exists():
+            raise CheckError("H-6", f"weight file missing: {name}")
+        if sha256_file(path) != wanted:
+            raise CheckError("H-6", f"sha256 mismatch for {name}")
+
+
+def h7_checkpoints(checkpoints: Sequence[dict], result_seed: int) -> None:
+    """Refuse anything but one checkpoint or five different ones (H-7).
+
+    Each is ``{"seed", "folder", "weights_sha256"}``. Two with the same weights are one
+    checkpoint listed twice. ``result_seed`` names the one whose score is the result.
+    """
+    count = len(checkpoints)
+    if count not in (1, SEEDED_CHECKPOINTS):
+        raise CheckError(
+            "H-7", f"{count} checkpoints listed: give 1, or {SEEDED_CHECKPOINTS}"
+        )
+    seeds = [c["seed"] for c in checkpoints]
+    if len(set(seeds)) != count:
+        raise CheckError("H-7", "a seed is listed twice")
+    if len({c["weights_sha256"] for c in checkpoints}) != count:
+        raise CheckError("H-7", "the same checkpoint is listed twice (equal sha256)")
+    if result_seed not in seeds:
+        raise CheckError("H-7", "result_seed names no listed checkpoint")
+
+
+def h7_checkpoint_topics(folder: str | Path, topics: Sequence[str]) -> None:
+    """Refuse a checkpoint whose outputs are not the round's topics, in order (H-7)."""
+    try:
+        config = json.loads((Path(folder) / "config.json").read_text(encoding="utf-8"))
+        names = config["id2label"]
+        found = [names[str(index)] for index in range(len(names))]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        kind = type(error).__name__
+        raise CheckError(
+            "H-7", f"no topic list in a checkpoint's config.json: {kind}"
+        ) from None
+    if found != list(topics):
+        raise CheckError("H-7", "a checkpoint's topics differ from the round's topics")
