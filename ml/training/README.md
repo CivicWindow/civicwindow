@@ -49,12 +49,22 @@ uv run --locked --offline python train.py --config config_ft1.toml --out <new di
 - `--out` must name a directory that doesn't exist yet, outside the repository. An existing directory, or one inside the repository, is refused.
 - `--data <file.jsonl>` replaces the synthetic set with rows `{"id", "text", "labels"}`. A file in which no row has one of the four topics that v1 adds is refused.
 - `--train-seed <n>` replaces the training seed of the config, for runs that differ only in that seed. The split into training and validation rows stays the same. `seeds` in `score.json` has the seed that was used.
+- **Rows whose texts repeat stay on one side of the split.** Texts that differ only in case, signs, numbers, names of months or one letter count as repeats; a text made up only of numbers and names of months keeps its months. Names of weekdays do part two texts, and so can a letter written onto a number (5a) or a word of one letter that only one of them has. A sign is read as a space, so U.S.A. and USA part too. Where nothing repeats in this sense, the split goes row by row.
+- `--split-only` prints counts on the split as one JSON line and stops: nothing is trained or written. `eval_rows_exact_in_train` and `eval_rows_near_in_train` must be 0. `eval_texts` says how many different texts the validation rows have, with all repeats counted once. `--out` is still asked for, but its path isn't checked and the directory isn't made. It counts a `--data` file even if a run would refuse it for having no row of the four topics that v1 adds.
 - The run writes, all under `--out`:
   - `score.json`;
   - `resources.json`;
   - `run.log`;
   - `checkpoint/`.
 - **Never commit anything from `--out`.**
+
+**One sample record** from a finished run:
+
+```
+uv run --locked --offline python train.py --config <its settings file> --out <its directory> --show-sample
+```
+
+Here `--out` names the folder of a finished run, so the rule on a new directory above is for training runs. It loads the checkpoint offline, trains and writes nothing, and prints one JSON line: a made-up record, its `label` (the topic with the highest probability), its `confidence` (that probability), each topic's probability, the threshold of the settings file, the topics that reach it (there may be none) and the sha256 of the model file. Each probability is for its own topic: they do not add up to 1, and none is calibrated. The output shows that the checkpoint works, not how good the model is.
 
 ### Fine-tune on the reviewed labels
 
@@ -82,7 +92,7 @@ uv run --locked --offline python train.py --config config_labels_1.toml --data <
 |---|---|
 | `metrics` | per-topic precision, recall and F1; micro and macro F1; the eval row count |
 | `score_kind` | `validation`: the rows are split off from the rows the run is given |
-| `threshold_table` | for each threshold from 0.1 to 0.9: the metrics, precision and recall over all topics, the share of results below it, and the rows left without a topic |
+| `threshold_table` | for each threshold from 0.1 to 0.9: the metrics, precision and recall over all topics, the share of results below it, and the rows left without a topic. A threshold picked from the validation rows looks too good on those same rows |
 | `baseline` | the most frequent topic of the training rows, and the metrics of a rule that always names it |
 | `eval_rows_per_topic` | the number of validation rows for each topic |
 | `checkpoint_files` | the sha256 of each file in `checkpoint/` |

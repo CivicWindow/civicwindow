@@ -1,4 +1,4 @@
-"""Tests for G-4's scoring and output folder in conversion/convert_models.py (T-018).
+"""Tests for G-4's scoring and output folder in conversion/convert_models.py.
 
 They need numpy, not torch, for the scoring tests, which skip without it. They
 test the scoring functions with made-up vectors and counts, and the "--out"

@@ -36,13 +36,13 @@ Install the packages once, online:
 uv sync --locked --extra conversion
 ```
 
-Run the smoke checks first. They write no file. They import `litert_torch` and `torchao`, make the first conversion call on a tiny module, load EmbeddingGemma 2 for text only, and encode one made-up string. The encoded output must have length 768, only finite values, and a norm within 0.001 of 1. Loading EmbeddingGemma 2 fails on any missing or mismatched weight outside the unused image and audio parts. Before encoding, the checks print the made-up string's token count and its first two and last token ids, as a reading only.
+The smoke checks can be run first. They write no file. They import `litert_torch` and `torchao`, make the first conversion call on a tiny module, load EmbeddingGemma 2 for text only, and encode one made-up string. The encoded output must have length 768, only finite values, and a norm within 0.001 of 1. Loading EmbeddingGemma 2 fails on any missing or mismatched weight outside the unused image and audio parts. Before encoding, the checks print the made-up string's token count and its first two and last token ids, as a reading only.
 
 ```bash
 uv run --locked --offline --extra conversion python conversion/convert_models.py --smoke
 ```
 
-Then run the preflight before any full conversion:
+To run the preflight:
 
 ```bash
 uv run --locked --offline --extra conversion python conversion/convert_models.py --preflight
@@ -56,7 +56,7 @@ Then convert:
 uv run --locked --offline --extra conversion python conversion/convert_models.py
 ```
 
-`--offline` limits uv, not the program that it starts. Disconnect the outside network before the smoke checks and the conversion. The preflight does not need this.
+`--offline` limits uv, not the program that it starts. You can disconnect the outside network before the smoke checks and the conversion. The preflight does not need this.
 
 ## Direct packages
 
