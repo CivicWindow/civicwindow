@@ -145,7 +145,7 @@ def write_inputs(folder):
     extra = {**weak[0], "id": UNKNOWN_ID, "client": "synthgamma"}
     write_jsonl(folder / "weak.jsonl", [*weak, extra])
     write_join_header(folder, UNTITLED_IDS)
-    lines = ["| Version | v0 |", "", "| id | name |", "|---|---|"]
+    lines = ["| Version | v1 |", "", "| id | name |", "|---|---|"]
     lines += [f"| `{topic}` | {topic} |" for topic in TOPICS]
     (folder / "taxonomy.md").write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
     write_jsonl(folder / "corpus.jsonl", [{"id": UNKNOWN_ID, "title": "Synthetic"}])
@@ -476,10 +476,10 @@ def test_unknown_stale_client_is_refused(inputs, capsys, stale):
 
 
 def test_other_taxonomy_version_is_refused(inputs, capsys):
-    """Check a taxonomy file that is not version v0 is refused."""
+    """Check a taxonomy file that is not version v1 is refused."""
     path = inputs / "taxonomy.md"
-    path.write_bytes(path.read_bytes().replace(b"| v0 |", b"| v1 |"))
-    assert_refused(inputs, capsys, 2, "the taxonomy is not version v0")
+    path.write_bytes(path.read_bytes().replace(b"| v1 |", b"| v2 |"))
+    assert_refused(inputs, capsys, 2, "the taxonomy is not version v1")
 
 
 def test_repeated_json_key_is_refused(inputs, capsys):

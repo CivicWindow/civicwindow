@@ -2,6 +2,8 @@
 
 **Status:** A dry run and a scored fine-tune exist, with tests. No model is chosen.
 
+`dry_run.py` trains on weak labels, which cover the nine topics of v0 only. Its model has thirteen outputs, and the four that v1 adds have no positive row there. It computes no score.
+
 Future training recipes must pin inputs, code, dependencies and random state and produce retained model identity and evaluation evidence.
 
 ## Scored fine-tune on the synthetic set
@@ -45,7 +47,7 @@ uv run --locked --offline python train.py --config config_ft1.toml --out <new di
 ```
 
 - `--out` must name a directory that doesn't exist yet, outside the repository. An existing directory, or one inside the repository, is refused.
-- `--data <file.jsonl>` replaces the synthetic set with rows `{"id", "text", "labels"}`.
+- `--data <file.jsonl>` replaces the synthetic set with rows `{"id", "text", "labels"}`. A file in which no row has one of the four topics that v1 adds is refused.
 - `--train-seed <n>` replaces the training seed of the config, for runs that differ only in that seed. The split into training and validation rows stays the same. `seeds` in `score.json` has the seed that was used.
 - The run writes, all under `--out`:
   - `score.json`;
@@ -70,7 +72,7 @@ uv run --locked --offline python train.py --config config_labels_1.toml --data <
 
 - **The score is a validation score.** The builder leaves out every held-out record. The run splits 40 validation rows off from the rest. The held-out records are not scored here.
 - **The settings were fixed before the first run** and are compared on the validation rows only. So the best of the three scores is a little too good.
-- **Read each topic's score together with `eval_rows_per_topic`.** 40 rows over nine topics is little for each topic.
+- **Read each topic's score together with `eval_rows_per_topic`.** 40 rows over thirteen topics is little for each topic.
 - **Read the score beside `baseline`.** A model that isn't better than that rule has learned little.
 - **They are pipeline runs on ModernBERT-base,** not a model choice.
 

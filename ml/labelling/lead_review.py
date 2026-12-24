@@ -144,6 +144,8 @@ def read_answers(path, name, topics):
             cells = row + [""] * (len(header) - len(row))
             client, record_id, cell = (cells[place[key]] for key in ANSWER_COLUMNS)
             if not client and not record_id and not cell:
+                if any(part.strip() for part in row):
+                    raise ReviewError(f"{where}: text on a line without a record")
                 continue
             if (client, record_id) in answers:
                 raise ReviewError(f"{where}: a repeated record")

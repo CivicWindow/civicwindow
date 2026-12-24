@@ -1,17 +1,15 @@
-"""Join weak labels to the corpus into label_batch.py's items file.
+"""Join weak labels to the corpus into an items file.
 
-weak_labels.jsonl holds no text, and label_batch.py's items reader needs
-`id`, `text` and `source` (check_item_row, :271-289). This step joins the weak
-labels to corpus.jsonl on `id` and writes that items file. label_batch.py
-is not edited.
+weak_labels.jsonl holds no text, and an item needs `id`, `text` and `source`.
+This step joins the weak labels to corpus.jsonl on `id` and writes that items
+file.
 
 Command:
   join --weak weak_labels.jsonl --corpus corpus.jsonl --out DIR [--class-by-queue]
 
 Each item is {"id", "text": the corpus title, "source": the client}, plus
-"class": the queue reason when --class-by-queue is given (on every item, so the
-reader's all-or-none class rule holds). Items are sorted by id, as load_items
-sorts them.
+"class": the queue reason when --class-by-queue is given (on every item or on
+none). Items are sorted by id.
 
 A weak-label id that cannot become an item is a counted refusal, not a stop:
   missing_in_corpus  the id is not in corpus.jsonl
@@ -27,22 +25,22 @@ before its write; a failed write. An out folder whose file system cannot make
 hard links exits 1, also with nothing written.
 
 Outputs:
-  items.jsonl       the reader's items, with text; it stays under handoff/local/
+  items.jsonl       the items, with text; it stays under handoff/local/
   join_header.json  input and code sha256s, counts, refused ids; no text
 
 A second command draws the held-out split of the 300 labelled records:
   split --corpus corpus.jsonl --out DIR
 It reads only corpus.jsonl and writes split_300.csv, split_header.json and
 second_review_sheet.csv into DIR. The sheet holds 30 titles, so DIR is under
-handoff/local/ as for join. The draw is in held_out_split.py, which this file
-loads only for this command. The exit codes are join's: 2 for a refused input
+handoff/local/ as for join. The draw is in held_out_split.py.
+The exit codes are join's: 2 for a refused input
 or a draw that cannot reach 100 held-out records, 1 for a file system without
 hard links; nothing is written in either case.
 
 Two more commands serve the lead's blind review of the 100 held-out records:
   rest-sheet --corpus corpus.jsonl --split split_300.csv --out DIR
   lead-labels --split split_300.csv --labels labels_300.jsonl
-        --taxonomy civic-topics-v0.md --first FILE --first-time UTC
+        --taxonomy civic-topics-v1.md --first FILE --first-time UTC
         --second FILE --second-time UTC --settled FILE --out DIR
 rest-sheet writes the sheet of the 70 held-out records not in split's sheet.
 lead-labels writes one file with the answers to all 100 and the settled labels.
@@ -323,7 +321,7 @@ def make_parser():
         prog="join_items", description="Join weak labels to the corpus."
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    join_parser = commands.add_parser("join", help="write label_batch.py items")
+    join_parser = commands.add_parser("join", help="write the items file")
     join_parser.add_argument("--weak", required=True, help="weak_labels.jsonl")
     join_parser.add_argument("--corpus", required=True, help="corpus.jsonl")
     join_parser.add_argument("--out", required=True, help="under handoff/local/")
@@ -348,7 +346,7 @@ def make_parser():
     )
     lead_parser.add_argument("--split", required=True, help="split_300.csv")
     lead_parser.add_argument("--labels", required=True, help="labels_300.jsonl")
-    lead_parser.add_argument("--taxonomy", required=True, help="civic-topics-v0.md")
+    lead_parser.add_argument("--taxonomy", required=True, help="civic-topics-v1.md")
     lead_parser.add_argument("--first", required=True, help="split's filled sheet")
     lead_parser.add_argument("--first-time", required=True, help="its time, in UTC")
     lead_parser.add_argument("--second", required=True, help="the other filled sheet")
