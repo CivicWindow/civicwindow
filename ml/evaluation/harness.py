@@ -5,9 +5,9 @@
 A round scores one classifier: one checkpoint, or one for each of five training seeds,
 to show the spread between seeds. Its validation set is optional. The held-out records
 are read for one round file only, which may run again, and only with the owner's review
-of exactly the 100 of the split. The read is noted beside the split file, for that set
-of records. Exit codes: 0 complete, 1 a run failed or the run stopped itself, 2 a check
-failed, 3 any other error, of which only the class is printed.
+of exactly the 100 of the split. The read is noted in the project's ``handoff/local/``,
+with one hash for each record. Exit codes: 0 complete, 1 a run failed or the run stopped
+itself, 2 a check failed, 3 any other error, of which only the class is printed.
 Offline only: nothing here opens a socket, downloads, changes a lock or pushes.
 """
 
@@ -39,6 +39,9 @@ from ml.training import score as scoring  # noqa: E402
 
 # One made-up line: each checkpoint runs a full batch of it before the held-out read.
 PREFLIGHT_TEXT = "a made-up line for the run before the held-out read"
+# This file is ml/evaluation/harness.py, so the repository is two folders up. The note
+# of the held-out read stands here: the round file does not choose its place (H-4).
+LOCAL_ROOT = config.find_local_root(Path(__file__).resolve().parents[2])
 
 
 def overall(truth: list, probs: list, threshold: float) -> dict[str, float]:
@@ -113,6 +116,35 @@ def _score_run(truth: list, probs: list, rnd: dict, with_intervals: bool) -> dic
     return run
 
 
+def _hold_to_training(rnd: dict, entries: list[dict]) -> None:
+    """Refuse a round that differs from the training runs it scores (H-6, H-7, H-9).
+
+    ``score.json`` has the seed, the threads, the validation ids and the hash of every
+    file of the checkpoint. It has no text length, batch size or precision, but it has
+    the hash of the settings file, which has them.
+    """
+    settings_path = config.resolve(rnd, rnd["training_config"])
+    settings_data = inputs.read_bytes(settings_path, "training settings")
+    settings_sha256 = provenance.sha256_bytes(settings_data)
+    for key, value in inputs.read_training_settings(settings_data).items():
+        if rnd[key] != value:
+            raise CheckError("H-9", f"{key} is not that of the training settings")
+    for entry in entries:
+        path = config.resolve(rnd, entry["score_file"])
+        data = inputs.pinned_bytes(path, entry["score_file_sha256"], "score")
+        score = inputs.read_score(data)
+        if score["config_sha256"] != settings_sha256:
+            raise CheckError(
+                "H-9",
+                f"the bytes of the training settings file, {settings_path.name}, "
+                "differ from those a checkpoint was trained with",
+            )
+        if score["seed"] != entry["seed"]:
+            raise CheckError("H-7", "a checkpoint's seed is not that of its training")
+        checks.h6_checkpoint_files(entry["folder"], score["files"])
+        entry.update(eval_ids=score["eval_ids"], threads=score["threads"])
+
+
 def _checkpoints(rnd: dict) -> list[dict]:
     entries = [
         dict(entry, folder=config.resolve(rnd, entry["folder"]))
@@ -123,6 +155,7 @@ def _checkpoints(rnd: dict) -> list[dict]:
         weights = str(entry["folder"] / checks.WEIGHTS_FILE)
         checks.h6_weight_hashes({weights: entry["weights_sha256"]})
         checks.h7_checkpoint_topics(entry["folder"], rnd["topics"])
+    _hold_to_training(rnd, entries)
     return sorted(entries, key=lambda e: e["seed"] != rnd["result_seed"])
 
 
@@ -131,7 +164,7 @@ def _pinned(rnd: dict, key: str, what: str) -> bytes:
     return inputs.pinned_bytes(path, rnd[f"{key}_sha256"], what)
 
 
-def _prepare(rnd: dict) -> dict:
+def _prepare(rnd: dict, entries: list[dict]) -> dict:
     """Read the round's data files and run the H-1 and H-2 checks on them."""
     topics = rnd["topics"]
     labels_data = _pinned(rnd, "labels", "labels")
@@ -160,6 +193,11 @@ def _prepare(rnd: dict) -> dict:
     if outside:
         raise CheckError(
             "H-2", f"{outside} validation record(s) are not on the training side"
+        )
+    ids = sorted(record_id for _, record_id in validation)
+    if validation and any(ids != entry["eval_ids"] for entry in entries):
+        raise CheckError(
+            "H-2", "the validation list is not that of a checkpoint's training run"
         )
     if not validation and not rnd["evaluate_test"]:
         raise CheckError("H-9", "no validation record and no held-out read: no score")
@@ -277,11 +315,16 @@ def run_round(
     if rnd["precision"] == "fp16" and device == "cpu":
         raise CheckError("H-9", "fp16 needs a GPU lane")
     entries = _checkpoints(rnd)  # H-6, H-7
-    data = _prepare(rnd)  # H-1, H-2
-    # H-4: the note stands beside the pinned split file, wherever --out points
-    reads_path = config.resolve(rnd, rnd["split"]).parent / "test_reads.json"
+    data = _prepare(rnd, entries)  # H-1, H-2
+    reads_path = LOCAL_ROOT / "test_reads.json"  # H-4
     if rnd["evaluate_test"]:
         checks.h4_held_out_unread(reads_path, data["held_out"], rnd["round_sha256"])
+    try:
+        # Every checkpoint has the same settings file, so the same thread count
+        runtime = classifier.prepare(entries[0]["threads"])
+    except Exception as error:
+        kind = type(error).__name__
+        raise CheckError("H-6", f"the model's libraries do not start: {kind}") from None
     out.mkdir(parents=True, exist_ok=True)
     if monitor is None:
         rules = stoprules.StopRules.from_lane(lane)
@@ -308,7 +351,7 @@ def run_round(
         cuda=rnd.get("cuda", "none"),
         driver=rnd.get("driver", "none"),
         torch_build=rnd.get("torch_build", "none"),
-        deterministic=str(bool(rnd.get("deterministic", False))).lower(),
+        deterministic=str(runtime["deterministic"]).lower(),
         hardware_id=rnd.get("hardware_id", "unknown"),
         tier=rnd.get("tier", "none"),
         device_profile_sha256=rnd.get("device_profile_sha256", "none"),
@@ -317,6 +360,7 @@ def run_round(
     writer = results.ResultsWriter(results_path)
     runs: dict[str, dict[int, dict]] = {}
     failed = False
+    result_failed = []  # the splits on which the result checkpoint's run failed
     stop_reason = "none"
     held_out_note = "not asked for"
     if rnd["evaluate_test"]:
@@ -361,6 +405,8 @@ def run_round(
                 run = _score_run(part["truth"], probs, rnd, is_result)
             except Exception as error:  # a failed run is a row, never a crash
                 failed = True
+                if is_result:
+                    result_failed.append(split)
                 row.update(metric="run", run_status="failed")
                 row["error_text"] = type(error).__name__
                 row["seconds"] = f"{time.monotonic() - began:.3f}"
@@ -410,6 +456,7 @@ def run_round(
             "driver": base_row["driver"],
             "torch_build": base_row["torch_build"],
             "deterministic": base_row["deterministic"],
+            "threads": runtime["threads"],
         },
         conversion=rnd.get("conversion", {}),
         test_reads_sha256=reads_sha256,
@@ -433,6 +480,7 @@ def run_round(
             for split, by_seed in runs.items()
             if rnd["result_seed"] in by_seed
         },
+        "result_failed": result_failed,
         "spread": spread,
         "label_error": data["estimate"],
         "checks": [

@@ -200,9 +200,15 @@ def h2_label_error(total: int, errors: int) -> dict[str, float]:
     return estimate
 
 
-def _set_key(held_out: Iterable[tuple[str, str]]) -> str:
-    lines = sorted(f"{client}\t{record_id}\n" for client, record_id in held_out)
-    return sha256_bytes("".join(lines).encode("utf-8"))
+def _record_keys(held_out: Iterable[tuple[str, str]]) -> list[str]:
+    """Return one sha256 for each held-out record.
+
+    Who has the list of records can match them, so the note stays a local file.
+    """
+    return sorted(
+        sha256_bytes(f"{client}\t{record_id}\n".encode())
+        for client, record_id in held_out
+    )
 
 
 def _reads_on_record(path: Path) -> list[dict]:
@@ -214,7 +220,8 @@ def _reads_on_record(path: Path) -> list[dict]:
     except ValueError:  # not UTF-8, or not JSON
         reads = None
     if not isinstance(reads, list) or not all(
-        isinstance(entry, dict) and "held_out_sha256" in entry for entry in reads
+        isinstance(entry, dict) and isinstance(entry.get("record_sha256"), list)
+        for entry in reads
     ):
         raise CheckError("H-4", f"the note of the reads, {path.name}, is broken")
     return reads
@@ -223,23 +230,28 @@ def _reads_on_record(path: Path) -> list[dict]:
 def h4_held_out_unread(
     reads_path: str | Path, held_out: Iterable[tuple[str, str]], round_sha256: str
 ) -> list[dict]:
-    """Return the reads on record; refuse a set that another round file read (H-4).
+    """Return the reads on record; refuse a record that another round file read (H-4).
 
     The same round file may run again, so that a second run can show the same figures.
-    The harness does not check that the code, the device and the checkpoint folder's
-    other files are the same. A read is keyed on the sha256 of the sorted pairs, so a
-    rewritten copy of the split in the same folder counts as the same set.
+    The harness does not check that the code and the device are the same.
+    Another round file is refused as soon as it shares one record with a read on
+    record, so neither a copy of the split nor a changed record opens a second read.
     """
     reads = _reads_on_record(Path(reads_path))
-    key = _set_key(held_out)
-    if any(
-        entry["held_out_sha256"] == key and entry.get("round_sha256") != round_sha256
-        for entry in reads
-    ):
+    keys = set(_record_keys(held_out))
+    shared = max(
+        (
+            len(keys.intersection(entry["record_sha256"]))
+            for entry in reads
+            if entry.get("round_sha256") != round_sha256
+        ),
+        default=0,
+    )
+    if shared:
         raise CheckError(
             "H-4",
-            "a read of these held-out records by another round file is already on "
-            "record",
+            f"a read of {shared} of these held-out records by another round file is "
+            "already on record",
         )
     return reads
 
@@ -256,11 +268,10 @@ def h4_record_held_out_read(
     the note has one for each run that reached the held-out read.
     """
     reads = h4_held_out_unread(reads_path, held_out, round_sha256)
-    key = _set_key(held_out)
-    repeat = any(entry["held_out_sha256"] == key for entry in reads)
+    repeat = any(entry.get("round_sha256") == round_sha256 for entry in reads)
     reads.append(
         {
-            "held_out_sha256": key,
+            "record_sha256": _record_keys(held_out),
             "round_id": round_id,
             "round_sha256": round_sha256,
             "read_utc": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -269,6 +280,7 @@ def h4_record_held_out_read(
     text = json.dumps(reads, indent=2) + "\n"
     # Beside the note first, then put in its place: a write that breaks leaves the old
     note = Path(reads_path)
+    note.parent.mkdir(parents=True, exist_ok=True)
     part = note.with_name(f".{note.name}.tmp")
     part.write_text(text, encoding="utf-8", newline="\n")
     part.replace(note)
@@ -283,6 +295,27 @@ def h6_weight_hashes(expected: dict[str, str]) -> None:
             raise CheckError("H-6", f"weight file missing: {name}")
         if sha256_file(path) != wanted:
             raise CheckError("H-6", f"sha256 mismatch for {name}")
+
+
+def h6_checkpoint_files(folder: str | Path, expected: dict[str, str]) -> None:
+    """Refuse a checkpoint folder whose files are not those of its training (H-6).
+
+    ``expected`` is ``checkpoint_files`` of the run's ``score.json``: the sha256 of
+    every file by its path in the folder, so the tokenizer's files count too. A file
+    more or a file less is a difference.
+    """
+    root = Path(folder)
+    found = {
+        path.relative_to(root).as_posix(): sha256_file(path)
+        for path in root.rglob("*")
+        if path.is_file()
+    }
+    names = found.keys() | expected.keys()
+    count = sum(1 for name in names if found.get(name) != expected.get(name))
+    if count:
+        raise CheckError(
+            "H-6", f"{count} file(s) of {root.name} are not those of its training run"
+        )
 
 
 def h7_checkpoints(checkpoints: Sequence[dict], result_seed: int) -> None:

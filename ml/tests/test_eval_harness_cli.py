@@ -101,6 +101,9 @@ class Round:
         # The labels' header: keys that replace the right ones, or the file's text.
         self.header: dict | str = {}
         self.checkpoints = [self.checkpoint(1)]
+        self.validated: list[dict] = []
+        self.training = {"max_length": 16, "batch_size": 8, "fp16": False}
+        self.score_changes: dict = {}
         self.values = {
             "round_id": "made-up",
             "code_commit": "abc123",
@@ -119,6 +122,7 @@ class Round:
             "corpus": "corpus.jsonl",
             "owner_file": "owner.jsonl",
             "settled_file": "settled.csv",
+            "training_config": "training.toml",
         }
 
     def checkpoint(self, seed: int, weights: str = "") -> dict:
@@ -134,9 +138,27 @@ class Round:
 
     def validation(self, records: list[dict]) -> None:
         """Name a validation list in the round."""
+        self.validated = records
         lines = "".join(f"{r['client']},{r['id']}\n" for r in records)
         write_text(self.folder / "validation.csv", "client,id\n" + lines)
         self.values["validation_records"] = "validation.csv"
+
+    def score(self, table: dict) -> dict:
+        """Write score.json of a checkpoint's training run and return its two keys."""
+        folder = self.folder / table["folder"]
+        score = {
+            "seeds": {"seed": table["seed"], "threads": 2},
+            "config_sha256": provenance.sha256_file(self.folder / "training.toml"),
+            "eval_ids": [r["id"] for r in self.validated],
+            "checkpoint_files": {
+                p.name: provenance.sha256_file(p) for p in folder.iterdir()
+            },
+        }
+        score.update(self.score_changes)
+        name = f"score{table['seed']}.json"
+        write_text(self.folder / name, json.dumps(score))
+        digest = provenance.sha256_file(self.folder / name)
+        return {"score_file": name, "score_file_sha256": digest}
 
     def write(self) -> "Round":
         """Write every file of the round, with the pins of what was written."""
@@ -176,9 +198,12 @@ class Round:
         lines = [f"{k} = {json.dumps(v)}" for k, v in values.items() if v is not None]
         if not self.checkpoints:
             lines.append("checkpoints = []")
+        settings = [f"{k} = {json.dumps(v)}\n" for k, v in self.training.items()]
+        write_text(self.folder / "training.toml", "[train]\n" + "".join(settings))
         for table in self.checkpoints:
             lines += ["", "[[checkpoints]]"]
-            lines += [f"{k} = {json.dumps(v)}" for k, v in table.items()]
+            keys = {**table, **self.score(table)}
+            lines += [f"{k} = {json.dumps(v)}" for k, v in keys.items()]
         write_text(self.folder / "round.toml", "\n".join(lines) + "\n")
         write_text(self.folder / "LANE-001.toml", LANE.format(digest="a" * 64))
         return self
@@ -238,6 +263,20 @@ def seen(monkeypatch) -> list:
 
     monkeypatch.setattr(harness.classifier, "predict", fake)
     return texts_seen
+
+
+@pytest.fixture(autouse=True)
+def asked(monkeypatch, tmp_path) -> list:
+    """Stand in for torch's settings, and keep the note in the test's folder."""
+    threads_asked: list[int] = []
+
+    def prepare(threads):
+        threads_asked.append(threads)
+        return {"threads": threads, "deterministic": True}
+
+    monkeypatch.setattr(harness, "LOCAL_ROOT", tmp_path)
+    monkeypatch.setattr(harness.classifier, "prepare", prepare)
+    return threads_asked
 
 
 def assert_refused(made: Round, seen: list, capsys, words: str) -> None:
@@ -306,6 +345,7 @@ def test_no_output_names_a_record_or_a_title(tmp_path, seen, capsys) -> None:
         ("owner.jsonl", "the owner's file is not the one the round file pins"),
         ("settled.csv", "the settled file is not the one the round file pins"),
         ("corpus.jsonl", "the corpus file is not the one the round file pins"),
+        ("score1.json", "the score file is not the one the round file pins"),
     ],
 )
 def test_a_file_other_than_the_pinned_one_is_refused(
@@ -324,6 +364,8 @@ def test_a_file_other_than_the_pinned_one_is_refused(
         ("owner.jsonl", "cannot read the owner's file"),
         ("settled.csv", "cannot read the settled file"),
         ("corpus.jsonl", "cannot read the corpus file"),
+        ("score1.json", "cannot read the score file"),
+        ("training.toml", "cannot read the training settings file"),
     ],
 )
 def test_a_missing_pinned_file_is_refused(tmp_path, seen, capsys, name, words) -> None:
@@ -553,12 +595,16 @@ def test_held_out_records_with_a_near_repeat_are_counted(tmp_path, seen) -> None
     """Check that records are counted, not pairs, and that nothing is refused."""
     made = Round(tmp_path)
     distinct_training_titles(made)
-    # Two training titles that differ from held-out titles by their number only
+    # Three training titles that differ from held-out titles by their number only.
+    # The third is a validation record, and the only one near its held-out titles.
     made.rows[HELD]["title"] = "made-up notice 7777 about housing"
     made.rows[HELD + 1]["title"] = "made-up notice 8888 about housing"
+    made.rows[HELD + 2]["title"] = "made-up notice 9999 about taxes"
+    made.validation([made.rows[HELD + 2]])
     made.write()
     count, summary = near_count(made)
-    wanted = sum(row["labels"] == ["housing"] for row in made.rows[:HELD])
+    near = (["housing"], ["taxes"])
+    wanted = sum(row["labels"] in near for row in made.rows[:HELD])
     assert count == wanted > 1
     assert f"near repeat on the training side: {wanted} of 100" in summary
 
@@ -687,12 +733,13 @@ def test_a_second_read_of_the_same_records_is_refused(tmp_path, seen, capsys) ->
 
 
 def test_another_results_folder_allows_no_second_read(tmp_path, seen, capsys) -> None:
-    """Check that the note stands beside the split file, wherever --out points."""
+    """Check that the note stands in the project's folder, wherever --out points."""
     made = Round(tmp_path)
     made.values["split"] = "frozen/split.csv"
     made.write()
     assert made.run() == 0
-    assert (tmp_path / "frozen" / "test_reads.json").exists()
+    assert not (tmp_path / "frozen" / "test_reads.json").exists()
+    assert (tmp_path / "test_reads.json").exists()
     seen.clear()
     made.values["threshold"] = 0.4  # one changed value: another round file
     made.write()
@@ -890,6 +937,7 @@ def test_a_held_out_record_in_the_validation_list_is_refused(
         "settled_file_sha256",
         "labels_header",
         "labels_header_sha256",
+        "training_config",
     ],
 )
 def test_a_round_without_a_deciding_key_is_refused(tmp_path, seen, capsys, key) -> None:
@@ -1115,3 +1163,136 @@ def test_a_missing_lane_file_is_refused(tmp_path, seen, capsys) -> None:
     made = Round(tmp_path).write()
     (tmp_path / "LANE-001.toml").unlink()
     assert_refused(made, seen, capsys, "H-13")
+
+
+# The training run that a round is held to.
+
+
+@pytest.mark.parametrize(
+    ("change", "words"),
+    [
+        ({"eval_ids": ["rec-101"]}, "the validation list is not that of"),
+        ({"seeds": {"seed": 2, "threads": 2}}, "seed is not that of its training"),
+        ({"config_sha256": "0" * 64}, "settings file, training.toml, differ"),
+        ({"checkpoint_files": {}}, "2 file(s) of ck1 are not those of its training"),
+        ({"seeds": None}, "cannot use the score file: TypeError"),
+    ],
+)
+def test_a_round_unlike_its_training_run_is_refused(
+    tmp_path, seen, capsys, change, words
+) -> None:
+    """Check each part of score.json that a round is compared with."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.score_changes = change
+    made.write()
+    assert_refused(made, seen, capsys, words)
+    assert seen == []
+
+
+def test_one_more_file_in_the_checkpoint_folder_is_refused(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that a tokenizer file that the training didn't write is found."""
+    made = Round(tmp_path).write()
+    write_text(tmp_path / "ck1" / "tokenizer.json", "{}")
+    assert_refused(made, seen, capsys, "1 file(s) of ck1 are not those of its training")
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "name"),
+    [
+        ("max_length", 32, "max_length"),
+        ("batch_size", 4, "batch_size"),
+        ("fp16", True, "precision"),
+    ],
+)
+def test_a_setting_unlike_the_training_is_refused(
+    tmp_path, seen, capsys, key, value, name
+) -> None:
+    """Check the three settings that score.json doesn't have."""
+    made = Round(tmp_path)
+    made.training[key] = value
+    made.write()
+    assert_refused(made, seen, capsys, f"{name} is not that of the training settings")
+
+
+def test_the_threads_are_those_of_the_training_run(tmp_path, seen, asked) -> None:
+    """Check that torch is set once, and that its own report goes into the files."""
+    made = Round(tmp_path)
+    made.values["deterministic"] = False  # no longer read
+    made.write()
+    assert made.run() == 0
+    assert asked == [2]
+    assert {r["deterministic"] for r in made.results()} == {"true"}
+    path = tmp_path / "out" / "provenance.json"
+    hardware = json.loads(path.read_text(encoding="utf-8"))["hardware"]
+    assert (hardware["threads"], hardware["deterministic"]) == (2, "true")
+
+
+def test_a_computer_without_the_models_libraries_is_refused(
+    tmp_path, seen, monkeypatch, capsys
+) -> None:
+    """Check the message, and that no results folder is made."""
+
+    def broken(threads):
+        raise ImportError("made-up")
+
+    monkeypatch.setattr(harness.classifier, "prepare", broken)
+    made = Round(tmp_path).write()
+    assert_refused(made, seen, capsys, "libraries do not start: ImportError")
+    assert not (tmp_path / "out").exists()
+
+
+# The held-out read, the round file and the summary.
+
+
+def test_a_copy_of_the_split_with_one_other_record_gets_no_read(
+    tmp_path, seen, capsys
+) -> None:
+    """Check a second round on 99 of the same records, from another folder."""
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    seen.clear()
+    made.rows[0]["side"], made.rows[110]["side"] = "train", "held_out"
+    made.owner[0] = owner_row(made.rows[110])
+    made.values["split"] = "copy/split.csv"
+    made.write()
+    assert made.run("out2") == 2
+    assert "a read of 99 of these held-out records" in capsys.readouterr().err
+    assert seen == []
+
+
+def test_other_line_ends_are_the_same_round_file(tmp_path, seen) -> None:
+    """Check that a copy of the round file with CRLF may run again."""
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    path = tmp_path / "round.toml"
+    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    assert made.run("again") == 0
+    assert "read again with the same round file" in made.summary("again")
+
+
+def test_a_value_that_json_cannot_write_is_refused(tmp_path, seen, capsys) -> None:
+    """Check an unquoted date: refused at load, not after all scoring."""
+    made = Round(tmp_path).write()
+    path = tmp_path / "round.toml"
+    text = path.read_text(encoding="utf-8")
+    write_text(path, text + "\n[conversion]\nmade_on = 2026-12-24\n")
+    assert_refused(made, seen, capsys, "a value that JSON can't write")
+    assert seen == []
+
+
+def test_the_summary_names_a_failed_held_out_run_beside_validation_figures(
+    tmp_path, monkeypatch
+) -> None:
+    """Check the line that a reader of summary.md needs."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.write()
+    fake = failing_on(made.rows[:HELD])
+    monkeypatch.setattr(harness.classifier, "predict", fake)
+    assert made.run() == 1
+    summary = made.summary()
+    assert "## Result checkpoint, validation (20 records)" in summary
+    assert "The result checkpoint's run on the held-out records failed." in summary

@@ -1,10 +1,13 @@
 """Loading and validating a round file. Standard library only.
 
 A round file is the pre-registration. The files it pins that a run reads are checked
-against their SHA-256 before a model runs. A file it names without a pin, such as the
-validation list, is not fixed by it. No key that decides a figure has a default.
+against their SHA-256 before a model runs. The training settings file and the
+validation list have no pin of their own: the harness holds the bytes of the first and
+the record ids of the second to the pinned score file of each checkpoint. No key that
+decides a figure has a default.
 """
 
+import json
 import tomllib
 from pathlib import Path
 
@@ -31,6 +34,7 @@ ROUND_REQUIRED = (
     "bootstrap_resamples",
     "bootstrap_seed",
     "result_seed",
+    "training_config",
     "checkpoints",
 )
 HELD_OUT_REQUIRED = (
@@ -39,7 +43,13 @@ HELD_OUT_REQUIRED = (
     "settled_file",
     "settled_file_sha256",
 )
-CHECKPOINT_REQUIRED = ("seed", "folder", "weights_sha256")
+CHECKPOINT_REQUIRED = (
+    "seed",
+    "folder",
+    "weights_sha256",
+    "score_file",
+    "score_file_sha256",
+)
 PRECISIONS = ("fp32", "fp16")
 
 
@@ -101,9 +111,29 @@ def load_round(path: str | Path) -> dict:
     if config["evaluate_test"]:
         _require(config, HELD_OUT_REQUIRED, round_path.name)
     _check_values(config)
-    config["round_sha256"] = sha256_bytes(data)
+    try:
+        json.dumps(config)
+    except TypeError:
+        raise CheckError(
+            "H-9", "the round file has a value that JSON can't write, such as a date"
+        ) from None
+    # With LF line ends, so a copy with CRLF is the same round file (H-4)
+    config["round_sha256"] = sha256_bytes(data.replace(b"\r\n", b"\n"))
     config["_dir"] = str(round_path.parent)
     return config
+
+
+def find_local_root(repo: Path) -> Path:
+    """Return the project's ``handoff/local/``: in ``repo``, or the nearest above it.
+
+    As ``find_local_root`` in ``ml/labelling/join_items.py``. If none is there, the
+    path in ``repo`` is returned, which git ignores.
+    """
+    for folder in (repo, *repo.parents):
+        root = folder / "handoff" / "local"
+        if root.is_dir():
+            return root
+    return repo / "handoff" / "local"
 
 
 def resolve(round_config: dict, value: str) -> Path:

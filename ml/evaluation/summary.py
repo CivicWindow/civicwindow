@@ -116,6 +116,11 @@ def render_summary(info: dict) -> str:
     ]
     if not info["results"]:
         lines += ["", "No run of the result checkpoint finished."]
+    for split in info["result_failed"]:
+        lines += [
+            "",
+            f"The result checkpoint's run on the {HEADINGS[split]} records failed.",
+        ]
     for split, run in info["results"].items():
         lines += _result_lines(split, run, info["topics"], note)
     lines += _spread_lines(info, note)
