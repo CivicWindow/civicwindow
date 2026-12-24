@@ -14,7 +14,7 @@ Future training recipes must pin inputs, code, dependencies and random state and
 - the data splits;
 - the model trains with fixed seeds;
 - the score is computed;
-- a repeat run on the CPU with the same seed gives metrics equal within 1e-6.
+- a repeat run on the CPU with the same seed is checked against it: each metric must match within 1e-6.
 
 **What the score means.** On the synthetic set, the score proves the training loop works, not model quality. A real quality score needs reviewed real labels, and this run doesn't use them. Don't quote these numbers as a model result.
 
@@ -56,7 +56,7 @@ uv run --locked --offline python train.py --config config_ft1.toml --out <new di
   - `resources.json`;
   - `run.log`;
   - `checkpoint/`.
-- **Never commit anything from `--out`.**
+- **Never commit anything from `--out`.** `checkpoint_reference.json` in this folder is not from there. It was written for the repository and repeats some lines of a run's `score.json`, with hashes, sizes, seeds and versions, and no weights, record id or score.
 
 **One sample record** from a finished run:
 
@@ -85,6 +85,7 @@ uv run --locked --offline python train.py --config config_labels_1.toml --data <
 - **Read each topic's score together with `eval_rows_per_topic`.** 40 rows over thirteen topics is little for each topic.
 - **Read the score beside `baseline`.** A model that isn't better than that rule has learned little.
 - **They are pipeline runs on ModernBERT-base,** not a model choice.
+- **The runs on the reviewed labels:** `checkpoint_reference.json` names the checkpoint of the chosen one. The figures are in `docs/ai-ml/L116-scored-finetune.md`. They are provisional, because no person has confirmed the labels yet.
 
 ### score.json
 
@@ -111,5 +112,5 @@ uv run --locked --offline python train.py --config config_labels_1.toml --data <
 | `checkpoint_bytes` | the checkpoint size, in bytes |
 
 - **To check a repeat:** run twice on the CPU, with the same config and the same seed, into two new directories. The two hashes of `model.safetensors` in `checkpoint_files` must be equal, and every value in `metrics` must match within 1e-6. Two runs that score zero everywhere show nothing by their scores.
-- **One call before the model:** a training run and `--show-sample` call `torch.exp` on one element right after they set the thread count, because a first loss can differ from one process to the next: measured on one computer, in 40 new processes without the call one gave another first loss, in 40 with it none did, and which call goes wrong is not known.
+- **One call before the model:** a training run and `--show-sample` call `torch.exp` on one element right after they set the thread count. A first loss can differ from one process to the next: measured on one computer, in 40 new processes without the call one gave another first loss, in 40 with it none did. That is too few to show that the call is the reason, and which call goes wrong is not known.
 - **Design and test map:** see `docs/ai-ml/L116-scored-finetune.md`.
