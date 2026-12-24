@@ -5,8 +5,9 @@
 A round scores one classifier: one checkpoint, or one for each of five training seeds,
 to show the spread between seeds. Its validation set is optional. The held-out records
 are read for one round file only, which may run again, and only with the owner's review
-of exactly the 100 of the split. Exit codes: 0 complete, 1 a run failed or the run
-stopped itself, 2 a check failed, 3 any other error, of which only the class is printed.
+of exactly the 100 of the split. The read is noted beside the split file, for that set
+of records. Exit codes: 0 complete, 1 a run failed or the run stopped itself, 2 a check
+failed, 3 any other error, of which only the class is printed.
 Offline only: nothing here opens a socket, downloads, changes a lock or pushes.
 """
 
@@ -122,7 +123,7 @@ def _pinned(rnd: dict, key: str, what: str) -> bytes:
 
 
 def _prepare(rnd: dict) -> dict:
-    """Read the round's files and run every check that needs no model (H-1, H-2)."""
+    """Read the round's data files and run the H-1 and H-2 checks on them."""
     topics = rnd["topics"]
     labels_data = _pinned(rnd, "labels", "labels")
     split_data = _pinned(rnd, "split", "split")

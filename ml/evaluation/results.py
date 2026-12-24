@@ -34,7 +34,7 @@ RUN_STATUSES = ("ok", "failed", "skipped")
 def validate_row(row: dict) -> None:
     """Refuse a row with a missing or unknown key.
 
-    A held-out row without its label-error interval is refused too (H-3).
+    A held-out ``ok`` row without its label-error interval is refused too (H-3).
     """
     missing = [c for c in COLUMNS if c not in row]
     unknown = [c for c in row if c not in COLUMNS]

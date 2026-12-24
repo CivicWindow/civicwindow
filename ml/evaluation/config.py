@@ -1,7 +1,8 @@
 """Loading and validating a round file. Standard library only.
 
-A round file is the pre-registration: what it pins and names is fixed before the
-held-out records are read. No key that decides a figure has a default.
+A round file is the pre-registration. The files it pins that a run reads are checked
+against their SHA-256 before a model runs. A file it names without a pin, such as the
+validation list, is not fixed by it. No key that decides a figure has a default.
 """
 
 import tomllib

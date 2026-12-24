@@ -165,7 +165,7 @@ def h2_settled_in_labels(records: dict, file_labels: dict) -> None:
 def h2_settled_rows(records: dict, settled: Sequence[tuple[str, str]]) -> None:
     """Refuse a settled file that does not fit the owner's file (H-2).
 
-    The settled file has a row for each record whose blind answer differed
+    The settled file is to have a row for each record whose blind answer differed
     from the label file. So each record whose blind answer differs from its settled
     labels needs a row, and each row must be one of the held-out records.
     """
@@ -187,8 +187,9 @@ def h2_settled_rows(records: dict, settled: Sequence[tuple[str, str]]) -> None:
 def h2_label_error(total: int, errors: int) -> dict[str, float]:
     """Estimate the label error from the blind review.
 
-    ``errors`` is the number of rows of the settled file: the held-out records whose
-    blind answer differed from the label file before anything was settled. The label
+    ``errors`` is the number of rows of the settled file. Its rows are to be the
+    held-out records whose blind answer differed from the label file before anything
+    was settled; no check shows that each listed record did differ. The label
     file now holds the settled labels, so comparing with it would not show a record
     that was settled for the blind answer. It only estimates and stops nothing.
     """
@@ -209,10 +210,10 @@ def h4_held_out_unread(
 ) -> list[dict]:
     """Return the reads on record; refuse a set that another round file read (H-4).
 
-    The same round file may run again, so that a second run can show the same figures:
-    a repeat of an unchanged round file can't be used to choose anything. A read is
-    keyed on the sha256 of the sorted pairs, so a rewritten copy of the split counts as
-    the same set.
+    The same round file may run again, so that a second run can show the same figures.
+    The harness does not check that the code, the device and the checkpoint folder's
+    other files are the same. A read is keyed on the sha256 of the sorted pairs, so a
+    rewritten copy of the split in the same folder counts as the same set.
     """
     path = Path(reads_path)
     reads = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []

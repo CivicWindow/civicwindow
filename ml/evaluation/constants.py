@@ -1,4 +1,4 @@
-"""The one place for module-level numeric constants. Each stands with its reason.
+"""The one place for the harness's module-level numeric constants, each with its reason.
 
 No decision threshold belongs here: the round file gives it, with no default. It is to
 be chosen from validation figures; the harness applies the round file's value and does
