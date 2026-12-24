@@ -2,11 +2,11 @@
 
 Method: `/engineering:system-design`; tests by `/engineering:testing-strategy`.
 
-**State:** the Kotlin is not compiled by any role build until BLD-1 and this module's build file are both merged. The Python tests have not been run yet. Lines marked **WAITS** depend on an open input; lines marked **[P]** are a proposal of this design.
+**State:** Lines marked **WAITS** depend on an open input; lines marked **[P]** are a proposal of this design.
 
 ## 1. What it does
 
-It gets up to *n* bills of one state's session from the Open States API v3 and hands them on as civic records (L327 v0.1) to L330's normalization step. When the API answers HTTP 429, it reads the same bills from a bulk file it was handed as bytes.
+It gets up to *n* bills of one state's session from the Open States API v3 and hands them on as civic records (L327 v0.2) to L330's normalization step. When the API answers HTTP 429, it reads the same bills from a bulk file it was handed as bytes.
 
 ```
 KeyProvider -> ApiClient --(limited)--> BulkReader -> mapper -> L327 records -> L330 step
@@ -40,8 +40,7 @@ KeyProvider -> ApiClient --(limited)--> BulkReader -> mapper -> L327 records -> 
 
 **Constraints:**
 
-- Kotlin JVM library (`civicwindow.kotlin-library`, as the build plan lists for this module).
-- Uncompiled until BLD-1 and this module's build file are both merged.
+- Android library (`civicwindow.android-library`), namespace `org.civicwindow.data.statelegislative`.
 - Nobody working on this module reads, receives or types the key.
 
 ## 3. Calls
@@ -60,7 +59,7 @@ KeyProvider -> ApiClient --(limited)--> BulkReader -> mapper -> L327 records -> 
 
 Each address is checked before sending. It must be `https`, with host `v3.openstates.org`, no port, no user part and no `apikey` query.
 
-## 4. Mapping (L327 v0.1)
+## 4. Mapping (L327 v0.2)
 
 | record field | from | rule |
 |---|---|---|
@@ -69,11 +68,11 @@ Each address is checked before sending. It must be `https`, with host `v3.openst
 | `source_link` | `https://v3.openstates.org/bills/` + `id` | built, never fetched, no key part |
 | `retrieved_at` | API: the clock after each reply. Bulk: `obtained_at`, when the file was obtained, never when parsed | UTC to the second |
 | `jurisdiction_kind` | the constant `state` | |
-| `item_identifier` | bill `identifier` | `^\S+$` (**OI-3**) |
+| `item_identifier` | bill `identifier` | `^\S+( \S+)*$` (settled by ADR 0011) |
 | `title` | bill `title` | `^\S.*$`; left out when absent or empty |
 | `official_page_link` | never written | `openstates_url` is Open States' page, not the government's |
 
-**Nothing is stripped or repaired.** An identifier with whitespace ends the run with `identifier_whitespace`. For real data, the lead stops `question` (OI-3).
+**Nothing is stripped or repaired.** A single space between non-space parts of an identifier is kept as written. An identifier with any other whitespace (a leading, trailing or repeated space, a tab, a no-break space or another whitespace character) ends the run with `identifier_whitespace`.
 
 **OP-1 [P]:** a `title` the schema refuses (leading whitespace, or a line break, since `.` does not match one and a final `$` is the end of text in the checker) ends the run with `title_shape`. The ticket doesn't name this case. The alternative is to leave such a title out. That loses data silently, so it isn't taken without a ruling.
 
@@ -112,7 +111,7 @@ OpenStatesSourceConnector is held out of L331's commit until L334's branch exist
 
 It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
 
-**Source:** L334's `RefreshPorts.kt:13` (`interface CollectedBatch`, no members) and `:19-34`. L334 is not on role/data-platform at `ffc24924`, so OI-4 stays open until L334 is merged. The build line for `:modules:data:refresh` is commented out until the refresh module is registered.
+**Source:** L334's `RefreshPorts.kt:13` (`interface CollectedBatch`, no members) and `:19-34`. L334 is not on role/data-platform at `ffc24924`, so OI-4 stays open until L334 is merged. The build file names the `:modules:data:refresh` project line in a comment, to be added once that module is a project.
 
 **[P]:** the adapter asks its `BulkSource` for the file before the API call, since the file is handed over as bytes and isn't fetched.
 
@@ -138,11 +137,10 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
 | id | what | owner | here |
 |---|---|---|---|
 | P-1 | the state and session | L326 | `OpenStatesEntry` values; none set |
-| BLD-1 | module registered; catalog entries | build setup | `build.gradle.kts`; all Kotlin uncompiled |
 | input 48 | bulk CSV headers | L325 | `BULK_COLUMNS` empty |
 | OI-1 | key source on a device | Android | `KeyProvider` binding |
 | OI-2 | bulk download | owner (HA-20) | `BulkSource` binding |
-| OI-3 | whitespace in identifiers | L325 | `identifier_whitespace` stop |
+| OI-3 | whitespace in identifiers | L325 | settled by ADR 0011: single inner spaces are accepted; any other whitespace is an `identifier_whitespace` stop |
 | OI-4 | `CollectedBatch` fields | L331 at dev start | `OpenStatesSourceConnector.kt`; OpenStatesSourceConnector is held out of L331's commit until L334's branch exists |
 | OI-5 | the `id` shape | L325 | `ocd-bill/` check |
 | OP-1 | a title the schema refuses | ruling [P] | `title_shape` stop |
@@ -167,7 +165,7 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
   Beyond that list, it adds:
   - stop at the wanted count;
   - the bulk wait (input 48);
-  - nothing repaired (OI-3, OI-5, OP-1), with a no-break space and U+001F in an identifier ([GK]);
+  - nothing repaired (OI-3, OI-5, OP-1): an identifier such as "AB 1" is accepted as written, and one with a repeated, leading or trailing space, a no-break space or U+001F is refused ([GK]);
   - line breaks other than `\n` (`\r`, U+2028, U+0085) kept in a title ([GK]);
   - duplicate ids;
   - malformed bulk rows, an open quote, and the field limit before and after the wanted row;
@@ -175,7 +173,7 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
   - the field limit is Python's default;
   - the address guard;
   - the Kotlin text carries the same names.
-- **`src/test/kotlin/.../OpenStatesClientTest.kt`**: the same cases in JUnit 4 with `runTest`, not yet compiled. Two are left out because only Python can run them: the L327 checker test and the Kotlin-text test.
-- **Regex parity [GK]:** the Kotlin patterns use `(?U)`, `[^\s\x1C-\x1F]` for Python's `\S` (Java's Unicode `\s` lacks U+001C to U+001F) and `[^\n]` for Python's `.`. Confirm at the first compile and test run.
+- **`src/test/kotlin/.../OpenStatesClientTest.kt`**: the same cases in JUnit 4 with `runTest`. Two are left out because only Python can run them: the L327 checker test and the Kotlin-text test.
+- **Regex parity [GK]:** the Kotlin patterns spell Python's `\S` out as a class of escapes (`ITEM_ID_CHAR` in `OpenStatesMapper.kt`), with no regex flag, and write Python's `.` as `[^\n]`. Confirm at the first compile and test run.
 
 **A green run would show only that the rules agree with synthetic data.** It wouldn't show anything about the real API, the real bulk file or the Kotlin.

@@ -50,6 +50,17 @@
       },
       "preimage": "municipality=12:Example City\nsource_id=3:556\nsource_link=39:https://example.invalid/api/matters/556\ntitle=0:\n",
       "sha256": "db17af6f74718a4cef411156e4ef565e1f20beb4582ea068fc959d1526237cc6"
+    },
+    {
+      "name": "item identifier with one inner space",
+      "record": {
+        "municipality": "Example City",
+        "source_id": "556",
+        "source_link": "https://example.invalid/api/matters/556",
+        "item_identifier": "AB 1"
+      },
+      "preimage": "municipality=12:Example City\nsource_id=3:556\nsource_link=39:https://example.invalid/api/matters/556\nitem_identifier=4:AB 1\n",
+      "sha256": "1d8b0ae2aa3a6ea72e14c9c17612c881c7de1b6320dcc1283e2c5252f229d872"
     }
   ]
 }
