@@ -379,6 +379,14 @@ def test_ac6_every_client_has_a_terms_row():
     assert set(rows.values()) <= {"permits", "not found"}
 
 
+def test_ac6_the_warning_stays_beside_the_terms_table():
+    """Check that the page and the README still say what `not found` doesn't mean."""
+    page = TERMS_FILE.read_text(encoding="utf-8")
+    readme = TERMS_TABLE.with_name("README.md").read_text(encoding="utf-8")
+    assert '**Rule g:** "No terms found" is not permission' in page
+    assert "**`not found` is not a permission.**" in readme
+
+
 def test_ac6_refused_names_are_listed():
     """Check that the terms record lists every refused name."""
     text = TERMS_FILE.read_text(encoding="utf-8")
