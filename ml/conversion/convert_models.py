@@ -111,11 +111,11 @@ GELU_POLY_REST = (
 GELU_EXP_QUADRATIC = 0.166673735
 GELU_EXP_LINEAR = 0.50005281
 
-# T-1, EmbeddingGemma 2's tanh GELU from basic operations (T-013c 3.1).
+# T-1, EmbeddingGemma 2's tanh GELU from basic operations.
 GELU_TANH_C = 0.7978845608028654
 GELU_TANH_K = 0.044715
 
-# The preflight: bounds and sizes (T-011 section 5).
+# The preflight: bounds and sizes.
 PROBE_ATOL = 1e-5
 PROBE_RTOL = 1e-5
 TIGHT_ATOL = 1e-6
@@ -141,7 +141,7 @@ GEMMA_REPEAT_CALLS = (48, 8)
 GEMMA_EAGER_CALLS = (24, 4)
 NOT_PASSED = "not passed"
 
-# P-T1 (T-013c 3.2): Gemma's range times 1.25, at least [-12.5, 12.5].
+# P-T1: Gemma's range times 1.25, at least [-12.5, 12.5].
 T1_GRID_HALF = 12.5
 T1_WIDTH = 2048
 REL_HIGH = 1e-5
@@ -149,7 +149,7 @@ T1_TAIL_RULE = "for x < 0 with |x| >= 2 only E_a <= E_t + u, u at the largest |G
 # P-T1R: T-1 against torch's own tanh GELU, both in float64; rounding gives ~1e-15.
 T1_REFERENCE_BOUND = 1e-12
 
-# The P-11 table (T-013c:122-133): the outcome each hypothesis allows, per probe.
+# The P-11 table: the outcome each hypothesis allows, per probe.
 P11_HYPOTHESES = ("H-11b", "H-11r", "H-11c", "H-11d")
 P11_TABLE = {
     "P-11 (2, 256)": ("pass", "pass", "pass", "pass"),
@@ -183,7 +183,7 @@ PREFLIGHT_PARTS = {
     "probes": ("probes",),
     "whole": ("whole",),
 }
-# Unscored rows whose failure is reported, not held (P-T0: R-2, A-029 C-2).
+# Unscored rows whose failure is reported, not held (P-T0).
 REPORT_ONLY = frozenset({"P-T0"})
 # P-SELF must return exactly this many rows; a dropped row is a failure.
 SELF_CHECK_ROWS = 6
@@ -347,10 +347,13 @@ def load_gemma():
     settings = json.loads(
         (folder / "config_sentence_transformers.json").read_text(encoding="utf-8")
     )
-    tokenizer = AutoTokenizer.from_pretrained(str(folder), local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(
+        str(folder), local_files_only=True, trust_remote_code=False
+    )
     config = AutoConfig.from_pretrained(
         str(folder),
         local_files_only=True,
+        trust_remote_code=False,
         vision_config=None,
         audio_config=None,
     )
@@ -358,6 +361,7 @@ def load_gemma():
         str(folder),
         config=config,
         local_files_only=True,
+        trust_remote_code=False,
         use_safetensors=True,
         dtype=torch.float32,
         output_loading_info=True,
@@ -410,10 +414,13 @@ def load_modernbert():
     from transformers import AutoModel, AutoTokenizer
 
     folder = source_folder(MODERNBERT)
-    tokenizer = AutoTokenizer.from_pretrained(str(folder), local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(
+        str(folder), local_files_only=True, trust_remote_code=False
+    )
     model = AutoModel.from_pretrained(
         str(folder),
         local_files_only=True,
+        trust_remote_code=False,
         use_safetensors=True,
         dtype=torch.float32,
         attn_implementation="eager",
@@ -631,7 +638,7 @@ def tanh_gelu_t1(x, exp):
     """Return the tanh GELU as x / (1 + exp(-2u)), with u = c (x + k x^3) (T-1).
 
     It is torch's tanh GELU in exact math, written with no tanh, gelu, erf or fma
-    op and with no cancellation for negative x (T-013c 3.1). In float64 it is
+    op and with no cancellation for negative x. In float64 it is
     also P-T1's reference. The same steps run on tensors and on Python floats.
     """
     u = GELU_TANH_C * (x + GELU_TANH_K * (x * x * x))
@@ -653,7 +660,7 @@ def make_tanh_gelu_t1():
 
 
 def tanh_gelu_slots(module):
-    """Return (parent path, attribute, child) for each tanh-GELU leaf (T-013c 3.3).
+    """Return (parent path, attribute, child) for each tanh-GELU leaf.
 
     A child is tested only if it has no children and no parameters of its own. It
     is called on a fixed grid inside try; one that raises is not an activation. It
@@ -684,7 +691,7 @@ def tanh_gelu_slots(module):
 def swap_tanh_gelu(module, label):
     """Put T-1 in every tanh-GELU slot under module; print and return the slots.
 
-    It prints "T-1 swap: n slots (label)", then one line per slot (AC-2, P-SW).
+    It prints "T-1 swap: n slots (label)", then one line per slot (P-SW).
     """
     slots = tanh_gelu_slots(module)
     print(f"T-1 swap: {len(slots)} slots ({label})")
@@ -695,7 +702,7 @@ def swap_tanh_gelu(module, label):
 
 
 def make_gemma_s(encoder):
-    """Return S: a copy of the text encoder with T-1 in each tanh-GELU slot (AC-1).
+    """Return S: a copy of the text encoder with T-1 in each tanh-GELU slot.
 
     The tokenizer is shared, not copied: it holds no weights. The slot count must
     be GEMMA_T1_SLOTS, or ValueError is raised.
@@ -711,7 +718,7 @@ def make_gemma_s(encoder):
 
 
 def gemma_modeling():
-    """Return transformers' EmbeddingGemma 2 modeling module (T-013h F-3)."""
+    """Return transformers' EmbeddingGemma 2 modeling module."""
     from transformers.models.embedding_gemma2 import modeling_embedding_gemma2
 
     return modeling_embedding_gemma2
@@ -721,7 +728,7 @@ def attention_configs(model):
     """Return each distinct config of model's modules, parent configs first.
 
     A config's text_config is collected too; the text configs come after the
-    others (T-013i D-1, A-022g N-5).
+    others.
     """
     found = []
     seen = set()
@@ -784,13 +791,13 @@ def counts_are(counts, factor):
 
 @contextlib.contextmanager
 def gemma_attention_fix(model, counts, library=None):
-    """Run Gemma's attention on the eager path with B-CAT, then restore it (AC-5).
+    """Run Gemma's attention on the eager path with B-CAT, then restore it.
 
     Every config of model's modules, and each one's text config, is set to eager,
     parent configs first, and the library's repeat_kv and eager_attention_forward
     are replaced by counting wrappers. repeat_kv repeats a single KV head with
-    torch.cat (B-CAT, fix (b)); every other call goes to the library function
-    (T-013h 5.2, A-022g N-2). Everything is put back in finally. library is
+    torch.cat (B-CAT); every other call goes to the library function.
+    Everything is put back in finally. library is
     transformers' modeling module unless a check passes a stand-in.
     """
     import torch
@@ -1014,7 +1021,7 @@ def scored_line(results, label, measured, reference):
     """Print a comparison, score it against the model bounds, and record it.
 
     A row passes when the cosine is at least MODEL_COSINE and the max-abs, taken
-    on vectors scaled to length 1, is at most MODEL_MAX_ABS (G-4, A-029b N-1).
+    on vectors scaled to length 1, is at most MODEL_MAX_ABS.
     """
     cos, worst = compare_line(label, measured, reference)
     ok = cos >= MODEL_COSINE and worst <= MODEL_MAX_ABS
@@ -1226,7 +1233,7 @@ def convert_gemma(results, out):
         "in this script to match 1_Pooling/config.json and 2_Normalize/config.json "
         "as read when the script was planned; the prompts table is read from "
         "config_sentence_transformers.json. No image, audio or video processor is "
-        "built by design, and smoke check 3 tests this at run time. Its match with "
+        "built by design; smoke check 3 does not look for one. Its match with "
         "the sentence-transformers vector rests on reading those config files, and "
         "the ONNX and source cosine checks the export, not the load. "
         "Text-only use of a multimodal model."
@@ -1259,10 +1266,10 @@ def convert_gemma(results, out):
     caps = sorted({str(value) for value in counts.softcaps})
     caps_ok = bool(caps) and set(caps) <= {NOT_PASSED, "None"}
     restored = same_state(before, attention_state(swapped_model.model))
-    print(f"     softcap values seen: {caps}; fix restored: {restored} (AC-5)")
+    print(f"     softcap values seen: {caps}; fix restored: {restored}")
     results.append(("EmbeddingGemma 2 fix counts", counts_ok))
-    results.append(("EmbeddingGemma 2 no softcap passed (R-1)", caps_ok))
-    results.append(("EmbeddingGemma 2 fix restored (AC-5)", restored))
+    results.append(("EmbeddingGemma 2 no softcap passed", caps_ok))
+    results.append(("EmbeddingGemma 2 fix restored", restored))
 
 
 def print_run_facts():
@@ -1374,7 +1381,7 @@ def smoke():
     return 0 if all(results) else 1
 
 
-# --- The preflight (T-011). One conversion test per op class, the expected outcome
+# --- The preflight. One conversion test per op class, the expected outcome
 # --- of each stated before it runs, with time and memory. It writes nothing in
 # --- the repository: converted files go to a temporary folder that is removed.
 
@@ -1749,7 +1756,7 @@ def probe_stock_gelu():
 
 
 def probe_erf(mods):
-    """P-2, a diagnostic: erf alone. Expected to fail like P-1."""
+    """P-2, a diagnostic: erf alone. Expected to convert."""
     import torch
 
     torch.manual_seed(0)
@@ -1768,7 +1775,7 @@ def probe_gelu_tanh():
 
 
 def probe_bare_tanh(mods):
-    """P-T0, report only: bare tanh at EmbeddingGemma 2's width (R-2)."""
+    """P-T0, report only: bare tanh at EmbeddingGemma 2's width."""
     import torch
 
     torch.manual_seed(0)
@@ -1949,10 +1956,10 @@ def probe_p11f(mods, transpose):
 
 
 def p11_verdict(results):
-    """P-11V: the columns of T-013c:122-133 that the P-11 outcomes fit.
+    """P-11V: the columns of the P-11 table that the P-11 outcomes fit.
 
     Each row is judged at the layer bounds (layer_check), not at the unit
-    tolerance; that choice was made after the step-2 run (RPT-PLN-054 R-3). Only
+    tolerance; that choice was made after an earlier run. Only
     H-11b is expected. A row that did not convert fails the verdict.
     """
 
@@ -2024,11 +2031,11 @@ def doubling_edges(absx):
 def rule_band_lines(points, g64, g32, lite):
     """Return the rows by band and sign, and whether every row meets the rule.
 
-    The bands double until every grid point is in one (T-013c D-1). The rule is
-    A-014 R-2's (D-2): E_a <= E_t + u and E_a <= 4u, with u the float32 spacing at
+    The bands double until every grid point is in one. The rule is
+    E_a <= E_t + u and E_a <= 4u, with u the float32 spacing at
     the band's lower edge, at least spacing(1). For x < 0 with |x| >= 2, u is the
     spacing at the band's largest |G64| and only E_a <= E_t + u applies. P-4 and
-    P-T1 both use it (AC-9).
+    P-T1 both use it.
     """
     import numpy
 
@@ -2068,12 +2075,12 @@ def rule_band_lines(points, g64, g32, lite):
 
 
 def probe_a1_grid(state):
-    """P-4: ExactGeluA1 converts, and its error by band meets the band rule (AC-9).
+    """P-4: ExactGeluA1 converts, and its error by band meets the band rule.
 
-    The bands double until every grid point is in one, with A-014 R-2's tail rule.
+    The bands double until every grid point is in one, with the tail rule.
     The reference G64 is 0.5 x erfc(-x / sqrt(2)) in float64: torch's float64
     GELU, 0.5 x (1 + erf(x / sqrt(2))), rounds to 0 in the negative tail, as the
-    tanh form does for P-T1 (RPT-PLN-054 R-1).
+    tanh form does for P-T1.
     """
     import numpy
     import torch
@@ -2113,7 +2120,7 @@ def probe_a1_grid(state):
         f"float64 GELU for x >= -2, max-abs {agree:.1e}",
         "     a-1 in eager torch float32: max |error vs G64| "
         f"{float(numpy.abs(eager - g64).max()):.2e}",
-        f"     rule (T-013c 3.2): E_a <= E_t + u and E_a <= 4u; {T1_TAIL_RULE}",
+        f"     rule: E_a <= E_t + u and E_a <= 4u; {T1_TAIL_RULE}",
         "     REL-HIGH: relative error over 1e-5 where |G64| > 1e-3 (not scored)",
     ]
     detail = "converted; band rule per row below"
@@ -2121,11 +2128,11 @@ def probe_a1_grid(state):
 
 
 def probe_t1_grid(state):
-    """P-T1: T-1 converts, and its error by band meets T-013c's rule (AC-9).
+    """P-T1: T-1 converts, and its error by band meets the band rule.
 
     The reference G64 is T-1's formula in float64, x / (1 + exp(-2u)). Torch's
     tanh GELU in float64 rounds 1 + tanh(u) to 0 below x of about -7.2, so it can't
-    score the negative tail (RPT-PLN-054 R-1); this replaces T-013c:70's G64.
+    score the negative tail.
     P-T1R checks this reference against torch's own tanh GELU.
     """
     import numpy
@@ -2160,7 +2167,7 @@ def probe_t1_grid(state):
         "     reference G64: x / (1 + exp(-2u)) in float64 (checked by P-T1R)",
         "     T-1 in eager torch float32: max |error vs G64| "
         f"{float(numpy.abs(eager - g64).max()):.2e}",
-        f"     rule (T-013c 3.2): E_a <= E_t + u and E_a <= 4u; {T1_TAIL_RULE}",
+        f"     rule: E_a <= E_t + u and E_a <= 4u; {T1_TAIL_RULE}",
         "     REL-HIGH: relative error over 1e-5 where |G64| > 1e-3 (not scored)",
     ]
     detail = "converted; band rule per row below"
@@ -2249,7 +2256,7 @@ def layer_probe(
     """Convert one layer of converted_model; compare it with torch (and with U).
 
     The capture, the torch runs and the export happen inside context(). With
-    required, that argument of the layer must be a tensor (SC-10).
+    required, that argument of the layer must be a tensor.
     """
     import torch
 
@@ -2261,7 +2268,7 @@ def layer_probe(
             forward = type(converted_layer).forward
             bound = inspect.signature(forward).bind(converted_layer, *args, **kwargs)
             if not isinstance(bound.arguments.get(required), torch.Tensor):
-                detail = f"SC-10: no tensor {required} in layer {index}'s inputs"
+                detail = f"no tensor {required} in layer {index}'s inputs"
                 return Outcome(True, False, detail)
         key = None if args else "hidden_states"
         hidden = args[0] if args else kwargs["hidden_states"]
@@ -2321,10 +2328,10 @@ def probe_whole_gemma(encoder, swapped):
 
     S has T-1 in its tanh-GELU slots and is exported with gemma_attention_fix on.
     It passes only if: LiteRT(S) is within the model bounds of encode(U); torch(S)
-    with the fix is within them of torch(U) (SC-6); U's attention modules read
-    sdpa (SC-7); the fix's counts are one forward for S's torch run and a whole
-    number of forwards for the export; no softcap is passed (R-1); and every
-    changed value is back afterwards (AC-5).
+    with the fix is within them of torch(U); U's attention modules read
+    sdpa; the fix's counts are one forward for S's torch run and a whole
+    number of forwards for the export; no softcap is passed; and every
+    changed value is back afterwards.
     """
     import torch
 
@@ -2361,11 +2368,11 @@ def probe_whole_gemma(encoder, swapped):
     caps_ok = bool(caps) and set(caps) <= {NOT_PASSED, "None"}
     checks = (ends_ok, eq_ok, sdpa_ok, counts_ok, caps_ok, restored)
     ok = all(checks)
-    caps_note = "none passed; R-1 cleared" if caps_ok else "R-1 NOT cleared"
+    caps_note = "none passed" if caps_ok else "NOT as expected"
     one = f"one forward: {GEMMA_REPEAT_CALLS}, {GEMMA_EAGER_CALLS}"
     lines = (
         f"     torch(S, T-1 and B-CAT, eager) vs torch(U): cos {eq_cos:.9f}, "
-        f"max-abs {eq_max:.2e}; SC-6 model bounds {'ok' if eq_ok else 'FAIL'}",
+        f"max-abs {eq_max:.2e}; model bounds {'ok' if eq_ok else 'FAIL'}",
         f"     LiteRT(S) vs torch(S) [conversion]: cos {cosine(lite, ref_s):.9f}, "
         f"max-abs {float(abs(lite - ref_s).max()):.2e}",
         f"     LiteRT(S) vs torch(U) module: cos {cosine(lite, ref_u):.9f}, "
@@ -2374,8 +2381,8 @@ def probe_whole_gemma(encoder, swapped):
         attention_count_line("S export", export) + f" ({factor} forwards)",
         f"     counts as expected: {counts_ok}",
         f"     softcap values seen: {caps} ({caps_note})",
-        f"     U attention modules read: {reads}; SC-7 sdpa {sdpa_ok}",
-        f"     fix restored: {restored} (AC-5)",
+        f"     U attention modules read: {reads}; sdpa {sdpa_ok}",
+        f"     fix restored: {restored}",
         f"     vector length {lite.size}",
     )
     detail = f"converted, LiteRT(S) vs encode(U): cos {cos:.7f}, max-abs {worst:.2e}"
@@ -2435,7 +2442,7 @@ def probe_gelu_range(model, tokenizer, expected, state):
 def probe_tanh_ranges(encoder, state):
     """P-RG: the input range of each tanh-GELU leaf of U, and P-T1's grid from it.
 
-    The grid is the range times 1.25, at least [-12.5, 12.5] (T-013c 3.2).
+    The grid is the range times 1.25, at least [-12.5, 12.5].
     """
     slots = tanh_gelu_slots(encoder.model)
     if not slots:
@@ -2599,19 +2606,19 @@ def probe_op_inventory(graphs, state):
 
 
 def probe_s_graph(state, label, banned):
-    """P-I0 and P-I0G: the S graph named label holds none of the banned ops (AC-4)."""
+    """P-I0 and P-I0G: the S graph named label holds none of the banned ops."""
     found = state["s_ops"].get(label)
     if found is None:
         return Outcome(False, False, f"failed: P-I did not list {label}")
     counts = {name: found.get(name, 0) for name in banned}
     ok = not any(counts.values())
     text = ", ".join(f"{name} {count}" for name, count in counts.items())
-    detail = f"converted; {label}: {text} ops" + ("" if ok else " (SC-3)")
+    detail = f"converted; {label}: {text} ops"
     return Outcome(True, ok, detail)
 
 
 def attention_fix_check():
-    """Return the AC-5 row: gemma_attention_fix on stand-ins, then everything back."""
+    """Return one row: gemma_attention_fix on stand-ins, then everything back."""
     import torch
 
     def repeat_kv(hidden_states, n_rep):
@@ -2659,11 +2666,11 @@ def attention_fix_check():
         f"inside: {seen}, cat equals expand {exact}, counts {tallies}; "
         f"after a failure: restored {restored}"
     )
-    return "attention fix: eager, B-CAT and restore (AC-5)", ok, text
+    return "attention fix: eager, B-CAT and restore", ok, text
 
 
 def self_checks():
-    """Return (name, ok, text) for each T-1 and attention-fix check (AC-5, AC-6).
+    """Return (name, ok, text) for each T-1 and attention-fix check.
 
     tests/test_gelu_t1.py runs them under pytest where torch is installed, and
     the preflight runs them as P-SELF.
@@ -2683,7 +2690,7 @@ def self_checks():
     g32 = gelu(x32, approximate="tanh").numpy().astype(numpy.float64)
     g64 = tanh_gelu_t1(x32.double(), torch.exp).numpy()
     _rows, ok = rule_band_lines(points, g64, g32, eager)
-    rows.append(("T-1 in eager float32, by band", ok, "the band rule of T-013c 3.2"))
+    rows.append(("T-1 in eager float32, by band", ok, "the band rule"))
 
     limits = torch.tensor([10.06, -10.06, 1e3, -1e3])
     with torch.no_grad():
@@ -2804,7 +2811,7 @@ def preflight(part="all"):
 
     Part "whole" is P-G3 alone; part "probes" is every other probe; "all" runs
     both. It returns 0 only with no MISMATCH and no unscored row that failed,
-    apart from the report-only rows (A-028 C-1). The last line is the result.
+    apart from the report-only rows. The last line is the result.
     """
     for model_name in (MODERNBERT, GEMMA):
         source_folder(model_name)
@@ -2975,11 +2982,11 @@ def preflight(part="all"):
     s_bert = functools.partial(probe_s_graph, state, "S", ("gelu",))
     s_gemma = functools.partial(probe_s_graph, state, "Gemma S", ("gelu", "tanh"))
     t0 = functools.partial(probe_bare_tanh, mods)
-    t0_expect = "measured; report only (R-2)"
+    t0_expect = "measured; report only"
     exact = "converts, exactly equal"
     add(p, "P-R", f"{expected} ranges", (120, 3000), False, bert_range)
     add(p, "P-I", "op lists", (120, 3000), False, bert_ops)
-    add(p, "P-I0", "converts; no gelu in S (AC-4)", small, True, s_bert)
+    add(p, "P-I0", "converts; no gelu in S", small, True, s_bert)
     add(p, "P-0", "converts", small, True, probe_linear)
     add(p, "P-1", "fails", small, True, probe_stock_gelu)
     add(p, "P-2", "converts", small, True, lambda: probe_erf(mods))
