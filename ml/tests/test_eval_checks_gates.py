@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from ml.evaluation import checks, config
+from ml.evaluation import checks, config, harness
 from ml.evaluation.checks import CheckError
 
 PAIRS = [("c1", "made-up-1"), ("c2", "made-up-2")]
@@ -81,6 +81,25 @@ def test_the_note_has_its_place_in_the_project(tmp_path) -> None:
     above = tmp_path / "project" / "handoff" / "local"
     above.mkdir(parents=True)
     assert config.find_local_root(repo) == above
+
+
+def test_every_handoff_local_upward_is_looked_in(tmp_path) -> None:
+    """Check the nearest first, the one above after it, and a file that is no folder."""
+    repo = tmp_path / "project" / "seat" / "clone"
+    nearer = repo / "handoff" / "local"
+    above = tmp_path / "project" / "handoff" / "local"
+    nearer.mkdir(parents=True)
+    above.mkdir(parents=True)
+    (tmp_path / "project" / "seat" / "handoff").write_text("made-up")
+    assert config.find_local_roots(repo)[:2] == [nearer, above]
+
+
+def test_the_harness_takes_both_places_from_its_own_repository() -> None:
+    """Hold REPO and LOCAL_ROOT as the module makes them, neither one replaced."""
+    repo = Path(__file__).resolve().parents[2]
+    assert harness.REPO == repo
+    there = config.find_local_roots(repo)
+    assert harness.LOCAL_ROOT == (there[0] if there else repo / "handoff" / "local")
 
 
 def test_h4_a_write_that_breaks_leaves_the_note_whole(tmp_path, monkeypatch) -> None:

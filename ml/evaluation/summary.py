@@ -92,12 +92,22 @@ def _label_error_lines(estimate: dict) -> list[str]:
         "",
         "## Label error (held-out records)",
         "",
-        "- counted: the rows of the settled file, which is to hold one for each blind "
-        "answer that differed from the label file before anything was settled",
+        "- counted: the records whose blind answer differed from the label file before "
+        "anything was settled, as the owner's file marks them; the settled file lists "
+        "the same records. Not checked: that the label file the marks were made from "
+        "was the one from before the settling",
         f"- records that differ: {estimate['errors']} of {estimate['n']}, "
         f"rate {estimate['rate']:.4f}, 95% Wilson interval "
         f"[{estimate['low']:.4f}, {estimate['upper']:.4f}]",
     ]
+
+
+def _read_note_lines(info: dict) -> list[str]:
+    """Return the line that says where this run noted the held-out read, if it did."""
+    place = info.get("read_note")
+    if not place:
+        return []
+    return [f"- note of the held-out read, from the repository: {place}"]
 
 
 def render_summary(info: dict) -> str:
@@ -108,6 +118,7 @@ def render_summary(info: dict) -> str:
         f"# Round {info['round_id']}: classifier",
         "",
         f"- held-out records: {info['held_out']}",
+        *_read_note_lines(info),
         "- held-out records with a near repeat on the training side: "
         f"{near} of {total}",
         f"- result checkpoint: seed {info['result_seed']}, "

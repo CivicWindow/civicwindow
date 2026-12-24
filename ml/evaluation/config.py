@@ -2,12 +2,14 @@
 
 A round file is the pre-registration. The files it pins that a run reads are checked
 against their SHA-256 before a model runs. The training settings file and the
-validation list have no pin of their own: the harness holds the bytes of the first and
-the record ids of the second to the pinned score file of each checkpoint. No key that
-decides a figure has a default.
+validation list have no pin of their own: the harness holds the first, with either
+line end, and the record ids of the second to the pinned score file of each
+checkpoint. No key that decides a figure has a default.
 """
 
 import json
+import os
+import stat
 import tomllib
 from pathlib import Path
 
@@ -131,9 +133,41 @@ def find_local_root(repo: Path) -> Path:
     """
     for folder in (repo, *repo.parents):
         root = folder / "handoff" / "local"
-        if root.is_dir():
+        if os.path.isdir(root):  # no error here: find_local_roots refuses on one
             return root
     return repo / "handoff" / "local"
+
+
+def find_local_roots(repo: Path) -> list[Path]:
+    """Return every ``handoff/local/`` in ``repo`` and above it, nearest first.
+
+    An earlier read of the held-out set is looked for in each of them. A ``handoff``
+    or a ``handoff/local`` that is there and can't be looked at fails H-4, as does a
+    link that leads nowhere: a note behind it can't be ruled out.
+    """
+    roots = []
+    for up, folder in enumerate((repo, *repo.parents)):
+        root = folder / "handoff" / "local"
+        try:
+            if _is_folder(root.parent) and _is_folder(root):
+                roots.append(root)
+        except OSError as error:
+            kind = type(error).__name__
+            raise CheckError(
+                "H-4",
+                f"{'../' * up}handoff/local can't be looked at ({kind}), so an earlier "
+                "read can't be ruled out",
+            ) from None
+    return roots
+
+
+def _is_folder(path: Path) -> bool:
+    """Say whether ``path`` is a folder; raise ``OSError`` if that can't be told."""
+    try:
+        os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False  # nothing has this name
+    return stat.S_ISDIR(os.stat(path).st_mode)  # a link that leads nowhere raises
 
 
 def resolve(round_config: dict, value: str) -> Path:

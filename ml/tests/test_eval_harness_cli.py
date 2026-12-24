@@ -5,12 +5,15 @@ without that check: the run would exit 0 or 3, or print another message.
 """
 
 import csv
+import errno
 import json
+import os
 import re
+from pathlib import Path
 
 import pytest
 
-from ml.evaluation import harness, inputs, lanes, provenance, stoprules
+from ml.evaluation import config, harness, inputs, lanes, provenance, stoprules
 from ml.labelling import build_rows as br
 
 TOPICS = ["housing", "taxes", "schools"]
@@ -72,7 +75,14 @@ def owner_row(record: dict) -> dict:
         "blind_labels": list(record["labels"]),
         "settled_labels": list(record["labels"]),
         "reviewed_at": "2026-12-23T20:00:00Z",
+        "differed": False,
     }
+
+
+def differ(*rows: dict) -> None:
+    """Mark owner's rows as differing from the label file before the settling."""
+    for row in rows:
+        row["differed"] = True
 
 
 def label_row(record: dict) -> dict:
@@ -95,7 +105,7 @@ class Round:
         self.folder = folder
         self.rows = record_rows()
         self.owner = [owner_row(r) for r in self.rows[:HELD]]
-        # The rows of the settled file; None lists each record that differs.
+        # The rows of the settled file; None lists each record marked as differed.
         self.settled: list[dict] | None = None
         self.unlabelled = ""
         # The labels' header: keys that replace the right ones, or the file's text.
@@ -181,11 +191,7 @@ class Round:
         write_text(self.folder / "owner.jsonl", json_lines(self.owner))
         settled = self.settled
         if settled is None:
-            settled = [
-                r
-                for r in self.owner
-                if r.get("blind_labels") != r.get("settled_labels")
-            ]
+            settled = [r for r in self.owner if r.get("differed")]
         # The harness reads the client and the id of a row, not its labels.
         lines = "".join(f"{r.get('client')},{r.get('id')},none\n" for r in settled)
         write_text(self.folder / "settled.csv", "client,id,labels\n" + lines)
@@ -274,6 +280,7 @@ def asked(monkeypatch, tmp_path) -> list:
         threads_asked.append(threads)
         return {"threads": threads, "deterministic": True}
 
+    monkeypatch.setattr(harness, "REPO", tmp_path)
     monkeypatch.setattr(harness, "LOCAL_ROOT", tmp_path)
     monkeypatch.setattr(harness.classifier, "prepare", prepare)
     return threads_asked
@@ -322,6 +329,7 @@ def test_no_output_names_a_record_or_a_title(tmp_path, seen, capsys) -> None:
     made = Round(tmp_path)
     made.validation(made.rows[HELD:])
     made.owner[0]["blind_labels"] = []  # one record that the settled file names
+    differ(made.owner[0])
     made.write()
     assert made.run() == 0
     written = "".join(
@@ -346,6 +354,8 @@ def test_no_output_names_a_record_or_a_title(tmp_path, seen, capsys) -> None:
         ("settled.csv", "the settled file is not the one the round file pins"),
         ("corpus.jsonl", "the corpus file is not the one the round file pins"),
         ("score1.json", "the score file is not the one the round file pins"),
+        # An added empty line leaves the header right in all else: only the pin sees it.
+        ("labels_header.json", "labels header file is not the one the round file pins"),
     ],
 )
 def test_a_file_other_than_the_pinned_one_is_refused(
@@ -434,6 +444,9 @@ def test_a_pair_listed_twice_is_refused(tmp_path, seen, capsys) -> None:
         ("reviewed_at", "yesterday", "have no review time"),
         ("settled_labels", ["weather"], "a topic the round doesn't list"),
         ("id", None, "lack a client or an id"),
+        ("differed", None, 'have no true or false under "differed"'),
+        ("differed", "true", 'have no true or false under "differed"'),
+        ("differed", 1, 'have no true or false under "differed"'),
     ],
 )
 def test_an_incomplete_owner_row_is_refused(
@@ -446,7 +459,9 @@ def test_an_incomplete_owner_row_is_refused(
     assert_refused(made, seen, capsys, words)
 
 
-@pytest.mark.parametrize("key", ["blind_labels", "settled_labels", "reviewed_at"])
+@pytest.mark.parametrize(
+    "key", ["blind_labels", "settled_labels", "reviewed_at", "differed"]
+)
 def test_an_absent_owner_key_is_refused(tmp_path, seen, capsys, key) -> None:
     """Check that an absent key is refused like a null one."""
     made = Round(tmp_path)
@@ -494,7 +509,7 @@ def test_a_held_out_title_in_training_is_refused(tmp_path, seen, capsys) -> None
 def test_a_label_error_above_10_percent_stops_nothing(tmp_path, seen) -> None:
     """Check 5 of 100: the read happens, and the files give the figure."""
     made = Round(tmp_path)
-    made.settled = made.owner[:5]  # the label file now holds the owner's answers
+    differ(*made.owner[:5])  # settled for the blind answer: the answers are equal now
     made.write()
     assert made.run() == 0
     rows = made.results()
@@ -503,12 +518,12 @@ def test_a_label_error_above_10_percent_stops_nothing(tmp_path, seen) -> None:
     assert "records that differ: 5 of 100" in made.summary()
 
 
-def test_each_row_of_the_settled_file_is_one_error(tmp_path, seen) -> None:
-    """Check that each row of the settled file is one label error."""
+def test_each_record_marked_as_differed_is_one_error(tmp_path, seen) -> None:
+    """Check that each record marked as differed is one label error."""
     made = Round(tmp_path)
     for row in made.owner[:2]:
         row["blind_labels"] = []
-    made.settled = made.owner[:4]  # two more were settled for the owner
+    differ(*made.owner[:4])  # two more were settled for the blind answer
     made.write()
     assert made.run() == 0
     summary = made.summary()
@@ -578,7 +593,9 @@ def near_count(made: Round) -> tuple[int, str]:
     assert made.run() == 0
     path = made.folder / "out" / "provenance.json"
     prov = json.loads(path.read_text(encoding="utf-8"))
-    return prov["eval_rows_near_in_train"], made.summary()
+    # Not training's name: there a count above 0 is a fault, and here it is not.
+    assert "eval_rows_near_in_train" not in prov
+    return prov["held_out_rows_near_in_train"], made.summary()
 
 
 def test_no_near_repeat_is_counted_as_none(tmp_path, seen) -> None:
@@ -636,7 +653,7 @@ def test_the_label_error_stands_beside_the_figures_and_the_threshold(
     """Check the one line in its three places: two headings and the threshold."""
     made = Round(tmp_path)
     made.validation(made.rows[HELD:])
-    made.settled = made.owner[:4]
+    differ(*made.owner[:4])
     made.write()
     assert made.run() == 0
     summary = made.summary()
@@ -673,7 +690,7 @@ def test_the_label_error_stands_under_the_headings_of_the_spread(
     """Check the line under each sub-heading of the spread between five seeds."""
     made = Round(tmp_path)
     made.validation(made.rows[HELD:])
-    made.settled = made.owner[:4]
+    differ(*made.owner[:4])
     made.values["evaluate_test"] = held_out
     made.checkpoints = [made.checkpoint(s) for s in (1, 2, 3, 4, 5)]
     made.write()
@@ -684,16 +701,40 @@ def test_the_label_error_stands_under_the_headings_of_the_spread(
         assert f"### {heading}, 5 checkpoints\n\n{note}\n\n| figure |" in summary
 
 
+@pytest.mark.parametrize("blind", [[], None], ids=["for-the-file", "for-the-blind"])
 def test_a_differing_record_without_a_settled_row_is_refused(
-    tmp_path, seen, capsys
+    tmp_path, seen, capsys, blind
 ) -> None:
-    """Check that the settled file names each blind answer unlike what was settled."""
+    """Check each record marked as differed, whichever answer it was settled for."""
     made = Round(tmp_path)
-    made.owner[0]["blind_labels"] = []
+    if blind is not None:
+        made.owner[0]["blind_labels"] = blind
+    differ(made.owner[0])
     made.settled = []
     made.write()
-    words = "1 record(s) without a row, 0 row(s) not held out"
+    assert_refused(made, seen, capsys, "1 record(s) without a row, 0 row(s) for")
+
+
+def test_a_settled_row_of_a_record_that_did_not_differ_is_refused(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that a row too many, which would raise the label error, is refused."""
+    made = Round(tmp_path)
+    made.settled = made.owner[:1]
+    made.write()
+    words = "0 record(s) without a row, 1 row(s) for a record not marked as differed"
     assert_refused(made, seen, capsys, words)
+
+
+def test_an_unlike_blind_answer_of_a_record_not_marked_is_refused(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that the mark cannot deny what the two answers show."""
+    made = Round(tmp_path)
+    made.owner[0]["blind_labels"] = []
+    made.settled = made.owner[:1]
+    made.write()
+    assert_refused(made, seen, capsys, "1 record(s) not marked as differed")
 
 
 def test_a_settled_row_that_is_not_held_out_is_refused(tmp_path, seen, capsys) -> None:
@@ -701,8 +742,7 @@ def test_a_settled_row_that_is_not_held_out_is_refused(tmp_path, seen, capsys) -
     made = Round(tmp_path)
     made.settled = [made.rows[110]]
     made.write()
-    words = "0 record(s) without a row, 1 row(s) not held out"
-    assert_refused(made, seen, capsys, words)
+    assert_refused(made, seen, capsys, "1 row(s) not held out")
 
 
 def test_settled_labels_that_differ_from_the_label_file_are_refused(
@@ -711,6 +751,7 @@ def test_settled_labels_that_differ_from_the_label_file_are_refused(
     """Check that the owner's file and the label file must hold one truth."""
     made = Round(tmp_path)
     made.owner[0]["settled_labels"] = []
+    differ(made.owner[0])  # so that the settled file names it
     made.write()
     assert_refused(made, seen, capsys, "settled labels differ from the file")
 
@@ -769,6 +810,121 @@ def test_the_same_round_file_runs_again_with_the_same_figures(tmp_path, seen) ->
     assert prov["test_reads_sha256"] == provenance.sha256_file(note_path)
 
 
+# The note's places: every handoff/local from the repository up.
+
+
+def project(tmp_path) -> tuple:
+    """Make a clone in a project; return it, the folder above and the nearer one."""
+    clone = tmp_path / "project" / "seat" / "clone"
+    clone.mkdir(parents=True)
+    above = tmp_path / "project" / "handoff" / "local"
+    above.mkdir(parents=True)
+    return clone, above, clone / "handoff" / "local"
+
+
+def start_in(monkeypatch, clone) -> None:
+    """Set the harness's two places as a new run from ``clone`` would."""
+    monkeypatch.setattr(harness, "REPO", clone)
+    monkeypatch.setattr(harness, "LOCAL_ROOT", config.find_local_root(clone))
+
+
+def another_round_file(made: Round) -> None:
+    """Change one value of the round, so that it is another round file."""
+    made.values["threshold"] = 0.4
+    made.write()
+
+
+@pytest.mark.parametrize("first_in", ["above", "nearer"])
+def test_a_read_noted_in_either_folder_refuses_another_round_file(
+    tmp_path, seen, capsys, monkeypatch, first_in
+) -> None:
+    """Check both folders there: the note in one of them, the other one empty."""
+    clone, above, nearer = project(tmp_path)
+    if first_in == "nearer":
+        nearer.mkdir(parents=True)
+    start_in(monkeypatch, clone)
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    nearer.mkdir(parents=True, exist_ok=True)  # for "above": it appears after the read
+    start_in(monkeypatch, clone)
+    seen.clear()
+    another_round_file(made)
+    assert made.run("out2") == 2
+    assert "by another round file is already on record" in capsys.readouterr().err
+    assert seen == []
+    noted, empty = (above, nearer) if first_in == "above" else (nearer, above)
+    assert (noted / "test_reads.json").exists()
+    assert not (empty / "test_reads.json").exists()
+
+
+def test_a_repeat_past_a_nearer_folder_names_where_it_is_noted(
+    tmp_path, seen, capsys, monkeypatch
+) -> None:
+    """Check the repeat, where the new entry goes, and that no full path is written."""
+    clone, above, nearer = project(tmp_path)
+    start_in(monkeypatch, clone)
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    first_said = capsys.readouterr().err
+    assert "(H-4) in ../../handoff/local/test_reads.json\n" in first_said
+    nearer.mkdir(parents=True)
+    start_in(monkeypatch, clone)
+    assert made.run("again") == 0
+    said = capsys.readouterr().err
+    assert "(H-4) in handoff/local/test_reads.json\n" in said
+    summary = made.summary("again")
+    assert "held-out records: read again with the same round file\n" in summary
+    line = "note of the held-out read, from the repository: "
+    assert f"- {line}handoff/local/test_reads.json\n" in summary
+    assert f"- {line}../../handoff/local/test_reads.json\n" in made.summary()
+    for folder in (above, nearer):
+        note = json.loads((folder / "test_reads.json").read_text(encoding="utf-8"))
+        assert len(note) == 1
+    for text in (first_said, said, summary, made.summary()):
+        assert str(tmp_path) not in text and tmp_path.as_posix() not in text
+
+
+@pytest.mark.parametrize(
+    ("fault", "words"),
+    [
+        ("denied", "../../handoff/local can't be looked at (PermissionError)"),
+        ("nowhere", "../../handoff/local can't be looked at (FileNotFoundError)"),
+        ("a folder", "../../handoff/local/test_reads.json, can't be read"),
+        ("broken", "../../handoff/local/test_reads.json, is broken"),
+    ],
+)
+def test_what_cannot_be_read_above_is_no_first_read(
+    tmp_path, seen, capsys, monkeypatch, fault, words
+) -> None:
+    """Check a folder or a note above that can't be read, beside an empty nearer one."""
+    clone, above, nearer = project(tmp_path)
+    nearer.mkdir(parents=True)
+    if fault == "a folder":
+        (above / "test_reads.json").mkdir()
+    elif fault == "broken":
+        write_text(above / "test_reads.json", "[{")
+    else:
+        # "denied": no right to look. "nowhere": the name is there, what it names not.
+        name, code = ("lstat", errno.EACCES)
+        if fault == "nowhere":
+            name, code = ("stat", errno.ENOENT)
+        real = getattr(os, name)
+
+        def refused(path, *args, **kwargs):
+            if isinstance(path, str | os.PathLike) and Path(path) == above:
+                raise OSError(code, "made-up")
+            return real(path, *args, **kwargs)
+
+        monkeypatch.setattr(os, name, refused)
+    start_in(monkeypatch, clone)
+    made = Round(tmp_path).write()
+    assert made.run() == 2
+    said = capsys.readouterr().err
+    assert "CHECK FAILED H-4" in said and words in said
+    assert seen == []
+    assert not (nearer / "test_reads.json").exists()
+
+
 def test_a_run_with_five_checkpoints_notes_one_read(tmp_path, seen) -> None:
     """Check that a run and its repeat add one entry each, not one for a checkpoint."""
     made = Round(tmp_path)
@@ -823,7 +979,8 @@ def test_an_error_after_the_note_still_says_the_read_is_on_record(
     made = Round(tmp_path).write()
     assert made.run() == 3
     err = capsys.readouterr().err
-    assert err == "the held-out read is on record (H-4)\nERROR OSError\n"
+    said = "the held-out read is on record (H-4) in test_reads.json\n"
+    assert err == said + "ERROR OSError\n"
 
 
 def test_a_checkpoint_that_does_not_run_uses_up_no_read(
@@ -1187,6 +1344,60 @@ def test_a_round_unlike_its_training_run_is_refused(
     made.score_changes = change
     made.write()
     assert_refused(made, seen, capsys, words)
+    assert seen == []
+
+
+def trained_with(made: Round, form: str) -> dict:
+    """Write the round as if the run read the settings file in ``form``.
+
+    Returns the file's bytes with LF, with CRLF and with both kinds of line end.
+    """
+    made.write()
+    lf = (made.folder / "training.toml").read_bytes().replace(b"\r\n", b"\n")
+    crlf = lf.replace(b"\n", b"\r\n")
+    forms = {"lf": lf, "crlf": crlf, "mixed": lf.replace(b"\n", b"\r\n", 1)}
+    made.score_changes = {"config_sha256": provenance.sha256_bytes(forms[form])}
+    made.write()
+    return forms
+
+
+@pytest.mark.parametrize(
+    ("trained", "on_disk"),
+    [(a, b) for a in ("lf", "crlf") for b in ("lf", "crlf")] + [("mixed", "mixed")],
+)
+def test_the_settings_file_is_taken_whatever_the_clone_made_of_its_line_ends(
+    tmp_path, seen, trained, on_disk
+) -> None:
+    """Check the file as its bytes are, with LF and with CRLF."""
+    made = Round(tmp_path)
+    forms = trained_with(made, trained)
+    (tmp_path / "training.toml").write_bytes(forms[on_disk])
+    assert made.run() == 0
+
+
+@pytest.mark.parametrize("on_disk", ["lf", "crlf"])
+@pytest.mark.parametrize("trained", ["lf", "crlf"])
+def test_another_value_in_the_settings_file_is_refused_with_either_line_end(
+    tmp_path, seen, capsys, trained, on_disk
+) -> None:
+    """Check a value that no other check compares."""
+    made = Round(tmp_path)
+    made.training["epochs"] = 3
+    changed = trained_with(made, trained)[on_disk].replace(b"= 3", b"= 4")
+    (tmp_path / "training.toml").write_bytes(changed)
+    assert_refused(made, seen, capsys, "settings file, training.toml, differ")
+    assert seen == []
+
+
+def test_a_named_validation_list_without_a_record_is_compared_too(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that a list with its header only is held to the training run."""
+    made = Round(tmp_path)
+    made.validation([])
+    made.score_changes = {"eval_ids": [r["id"] for r in made.rows[HELD:]]}
+    made.write()
+    assert_refused(made, seen, capsys, "the validation list is not that of")
     assert seen == []
 
 
