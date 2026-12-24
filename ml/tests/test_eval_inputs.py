@@ -122,11 +122,20 @@ def test_the_settled_reader_gives_a_pair_for_each_row_that_is_not_blank() -> Non
     assert inputs.read_settled(data) == [("c1", "1"), ("c2", "1")]
 
 
+def test_the_settled_reader_takes_the_first_column_of_a_name() -> None:
+    """Check that a second, blank id column changes no pair, as for lead-labels."""
+    plain = b"client,id,labels\nc1,1,taxes\nc2,1,none\n"
+    doubled = b"client,id,labels,id\nc1,1,taxes,\nc2,1,none,\n"
+    for data in (plain, doubled):
+        assert inputs.read_settled(data) == [("c1", "1"), ("c2", "1")]
+
+
 @pytest.mark.parametrize(
     ("data", "words"),
     [
         (b"client;id;labels\n", "lacks a column"),
         (b"client,id,labels\nc1,,taxes\n", "no client or no id"),
+        (b"client,id,labels\nc1\n", "no client or no id"),  # a row that ends early
         (b"client,id,labels\nc1,1,taxes\nc1,1,none\n", "listed twice"),
     ],
 )

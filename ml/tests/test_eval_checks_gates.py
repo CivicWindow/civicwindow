@@ -54,7 +54,7 @@ def test_h4_lets_the_same_round_file_read_again(tmp_path) -> None:
 
 
 def test_h4_keeps_another_set_apart_and_stores_no_id(tmp_path) -> None:
-    """Check that the note holds one hash for each record and no id."""
+    """Check that a read of other records gets its own entry and no id is stored."""
     reads = tmp_path / "test_reads.json"
     checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
     others = [("c3", "made-up-3")]

@@ -41,13 +41,15 @@ def _result_lines(split: str, run: dict, topics: list[str], note: str) -> list[s
         "still count it as 0. A precision of 0.0000 can also mean that the model",
         "gave the topic to no record. With few records of a topic, many draws hold",
         "none, so the intervals of that topic and of the macro means lean low.",
+        "``given`` counts the records that the model gave the topic, rightly or not.",
         "",
-        "| topic | records | precision | recall | F1 |",
-        "|---|---|---|---|---|",
+        "| topic | records | given | precision | recall | F1 |",
+        "|---|---|---|---|---|---|",
     ]
     for topic in topics:
         cells = [_cell(run, f"{n}:{topic}") for n in ("precision", "recall", "f1")]
-        lines.append(f"| {topic} | {run['cases'][topic]} | {' | '.join(cells)} |")
+        counts = f"{run['cases'][topic]} | {run['given'][topic]}"
+        lines.append(f"| {topic} | {counts} | {' | '.join(cells)} |")
     lines += [
         "",
         f"- overall macro F1: {_cell(run, 'macro_f1')}",

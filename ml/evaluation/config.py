@@ -114,8 +114,8 @@ def load_round(path: str | Path) -> dict:
         _require(config, HELD_OUT_REQUIRED, round_path.name)
     _check_values(config)
     try:
-        json.dumps(config)
-    except TypeError:
+        json.dumps(config, allow_nan=False)
+    except (TypeError, ValueError):
         raise CheckError(
             "H-9", "the round file has a value that JSON can't write, such as a date"
         ) from None

@@ -172,13 +172,17 @@ def read_settled(data: bytes) -> list[tuple[str, str]]:
     is not UTF-8 is no fault, since it may stand in a column that isn't read.
     """
     text = data.decode("utf-8-sig", errors="replace")
-    reader = csv.DictReader(io.StringIO(text, newline=""))
-    if not set(SETTLED_COLUMNS) <= set(reader.fieldnames or ()):
+    reader = csv.reader(io.StringIO(text, newline=""))
+    header = next(reader, [])
+    if not set(SETTLED_COLUMNS) <= set(header):
         wanted = ",".join(SETTLED_COLUMNS)
         raise CheckError("H-2", f"the settled file lacks a column of {wanted}")
     pairs = []
-    for row in reader:
-        if not any(row[name] for name in SETTLED_COLUMNS):
+    # The first column of a name counts, as in lead-labels
+    places = {name: header.index(name) for name in SETTLED_COLUMNS}
+    for cells in reader:
+        row = {n: cells[p] if p < len(cells) else "" for n, p in places.items()}
+        if not any(row.values()):
             continue
         pair = _pair(row, reader.line_num, "settled")
         if pair in pairs:
