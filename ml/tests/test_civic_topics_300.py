@@ -458,12 +458,13 @@ def good_manifest(rows):
             {"model": model, "instructions_sha256": "6" * 64, "date": "2026-12-20"}
             for model in [*MODELS, SECOND_REVIEWER]
         ],
-        "ai_reviews_agreed_on": 250,
+        # Made up, by a visible pattern. These are no figures of any review.
+        "ai_reviews_agreed_on": 111,
         "second_review_agreement": {
-            "agreed": 27,
+            "agreed": 11,
             "of": SECOND_COUNT,
-            "labels_shared": 33,
-            "labels_total": 37,
+            "labels_shared": 111,
+            "labels_total": 222,
         },
         "who_reviewed_what": plain_words(person_count(rows)),
         "review_limits": ["a made-up limit"],
@@ -769,12 +770,14 @@ def second_without_labels(manifest):
 
 def second_shared_more(manifest):
     """Share more labels than there are."""
-    manifest["second_review_agreement"]["labels_shared"] = 38
+    second = manifest["second_review_agreement"]
+    second["labels_shared"] = second["labels_total"] + 1
 
 
 def second_shared_few(manifest):
     """Share fewer labels than there are records with the same set."""
-    manifest["second_review_agreement"]["labels_shared"] = 26
+    second = manifest["second_review_agreement"]
+    second["labels_shared"] = second["agreed"] - 1
 
 
 def second_all_agreed(manifest):
@@ -783,8 +786,9 @@ def second_all_agreed(manifest):
 
 
 def second_few_differences(manifest):
-    """Give ten records that differ and only four labels that do."""
-    manifest["second_review_agreement"]["agreed"] = 20
+    """Let only one label differ while many records do."""
+    second = manifest["second_review_agreement"]
+    second["labels_total"] = second["labels_shared"] + 1
 
 
 def words_by_hand(manifest):
@@ -848,8 +852,8 @@ MANIFEST_FAULTS = {
     "second-agreed-31": (second_agreed_too_many, "second_review_agreement must be"),
     "second-of-29": (second_of_wrong, "second_review_agreement must be"),
     "second-no-labels": (second_without_labels, "must hold exactly"),
-    "second-shared-38": (second_shared_more, "second_review_agreement must be"),
-    "second-shared-26": (second_shared_few, "second_review_agreement must be"),
+    "second-shared-more": (second_shared_more, "second_review_agreement must be"),
+    "second-shared-few": (second_shared_few, "second_review_agreement must be"),
     "second-all-agreed": (second_all_agreed, "second_review_agreement must be"),
     "second-few": (second_few_differences, "second_review_agreement must be"),
     "by-hand": (words_by_hand, "must not say by hand"),
