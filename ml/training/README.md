@@ -14,7 +14,7 @@ Future training recipes must pin inputs, code, dependencies and random state and
 - the data splits;
 - the model trains with fixed seeds;
 - the score is computed;
-- a repeat run on the CPU with the same seed is checked against it: each metric must match within 1e-6.
+- a repeat run on the CPU with the same seed is checked against it: each metric must match within 1e-6. A test does this on a tiny model (T-8b). For two runs of your own it is done by hand, as the point "To check a repeat" says. No command does it.
 
 **What the score means.** On the synthetic set, the score proves the training loop works, not model quality. A real quality score needs reviewed real labels, and this run doesn't use them. Don't quote these numbers as a model result.
 

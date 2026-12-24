@@ -27,6 +27,7 @@ synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► t
 | `ml/training/config_ft1.toml` | `[model]` with num_labels, `[data]` with eval_size 18, `[train]`, `[score]` |
 | `ml/training/config_labels_1.toml` to `_3.toml` | the settings for the reviewed labels: eval_size 40, CPU; they differ in epochs and learning rate |
 | `ml/training/tests/test_train.py` | T-1 to T-8b and T-10 to T-34 |
+| `ml/training/tests/test_checkpoint_reference.py` | what the repository alone can show of `checkpoint_reference.json`: its keys, the hash of the settings file, the values that the settings fix and the form of its hashes |
 | `ml/training/checkpoint_reference.json` | the checkpoint of the chosen run on the reviewed labels: code, settings, data, seeds and file hashes |
 | `ml/training/README.md` | the run section |
 
@@ -102,7 +103,7 @@ The figures of that rule and those for single topics are left out while the pers
 
 ### One made-up record
 
-**Provisional, like the figures above.** `train.py --show-sample` on the checkpoint of the chosen run printed for "the council will review a proposal on rent and parking": label `government_elections`, confidence 0.1857. Topics at or above the threshold of 0.5: none, so the label is uncertain. The confidence is the probability of that one topic, and it isn't calibrated. Two calls printed the same line.
+**Provisional, like the figures above.** `train.py --show-sample` on the checkpoint of the chosen run printed for "the council will review a proposal on rent and parking": label `government_elections`, confidence 0.1857. Topics at or above the threshold of 0.5: none. The confidence is the probability of that one topic, and it isn't calibrated. Two calls printed the same line.
 
 ### Which checkpoint it is
 
@@ -122,7 +123,7 @@ The sections are those that the [documentation standard](../../governance/DOCUME
 | Training Data | The other 98 rows: titles of public Legistar records, with labels from two AI reviews. The titles aren't in the repository |
 | Quantitative Analyses | The table and the comparison above |
 | Ethical Considerations | No person has confirmed the labels, and the model learns their mistakes too |
-| Caveats and Recommendations | The points at the top of this section. A figure from here is quoted with the word "provisional" |
+| Caveats and Recommendations | The points at the top of this section. The figures are provisional. |
 
 ## What issue #33 asks for, and where it is
 

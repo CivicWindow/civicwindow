@@ -1,6 +1,6 @@
 # L116a: the training environment and its own lock
 
-This page covers how to lock, install and use the training environment in `ml/training/`.
+This page covers how to lock, install and use the training environment in `ml/training/`. This note writes no host path.
 
 **Status:** In use, and kept by the AI/ML role. It belongs to L116 (issue #33).
 
