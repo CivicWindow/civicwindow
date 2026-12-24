@@ -1,4 +1,4 @@
-# Enforcement: the python-checks job of CI runs Ruff and pytest; it first runs on the first pull request after the repository is published, and review is the check until then. A TOML parser reads this file, and uv rejects a malformed project table.
+# Enforcement: the python-checks job of CI runs Ruff and pytest. A TOML parser reads this file, and uv rejects a malformed project table.
 #
 # Standards: the [project] table follows PEP 621 (https://peps.python.org/pep-0621/);
 # the version limit is a PEP 440 specifier (https://peps.python.org/pep-0440/);
@@ -14,7 +14,7 @@ description = "Development-time ML tooling for CivicWindow: taxonomy, datasets, 
 readme = "README.md"
 # Python 3.12 only (ADR-0005). "==3.12.*" admits no other minor version.
 requires-python = "==3.12.*"
-# No training library yet: the first training ticket adds them, and the lock file pins them then.
+# No training library here: training/ is a project of its own, with its own pyproject.toml and lock file.
 dependencies = []
 
 [project.optional-dependencies]

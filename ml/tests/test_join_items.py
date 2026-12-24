@@ -157,7 +157,7 @@ def test_class_by_queue_puts_a_class_on_every_item(inputs):
 
 
 def assert_fits_check_item_row(items):
-    """Apply the copied reader rules: check_item_row and load_items (:302-315)."""
+    """Check each item, then all of them, by the rules of a reader of items."""
     for item in items:
         assert set(ITEM_REQUIRED) <= set(item) <= {*ITEM_REQUIRED, *ITEM_OPTIONAL}
         assert isinstance(item["id"], str) and item["id"]
@@ -168,7 +168,7 @@ def assert_fits_check_item_row(items):
         assert isinstance(stratum, str) and "|" not in stratum
     ids = [item["id"] for item in items]
     assert ids and ids == sorted(set(ids))
-    # All or none (:304-309), on the stripped class that :289 returns.
+    # All or none: every item has a class that isn't blank, or no item has one.
     assert len({bool(item.get("class", "").strip()) for item in items}) == 1
 
 
