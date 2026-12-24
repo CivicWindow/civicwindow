@@ -102,6 +102,20 @@ def test_a_second_file_that_leaves_out_a_pair_is_refused(folder, capsys):
     assert not (folder / "sheet.csv").exists()
 
 
+# Fails on: an empty path, as from an unset variable, taken as no second judge.
+def test_make_refuses_an_empty_second_path(folder, capsys):
+    """Check that an empty --second writes neither the sheet nor the ids."""
+    argv = ["make", "--batch-size", "6", "--batch-seed", "51", "--second", ""]
+    argv += ["--judgments", str(folder / "first.jsonl")]
+    argv += ["--out-ids", str(folder / "ids.txt"), "--out", str(folder / "sheet.csv")]
+    with pytest.raises(SystemExit) as stopped:
+        owner_sheet.main(argv)
+    assert stopped.value.code == 2
+    assert "--second: the path is empty" in capsys.readouterr().err
+    assert not (folder / "sheet.csv").exists()
+    assert not (folder / "ids.txt").exists()
+
+
 def batch_of(first, seed):
     """Return the ids of a batch of ten, with a second judge who agrees."""
     second = [dict(row, judge_id="judge_2") for row in first]

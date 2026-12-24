@@ -29,6 +29,7 @@ Per interest: `<table, or the JSON report's path and sha256>`
 ## Labels
 
 - Primary judge: `<neutral mark>`, model `<model id>`; prompt: `<path, sha256>`
+- Only with a second judge's file: Second judge: `<neutral mark>` (`judges` in the report), model `<model id>`; prompt: `<path, sha256>`; file sha256: `<sha256>` (`input_sha256` in the report)
 - Only with a second judge's file: Agreement: `<value> (n=<pairs>)`; Cohen's kappa: `<value> (n=<pairs>)`, or `undefined (n=<pairs>)` when both judges used one label throughout. No pass or fail rides on either (no bar is set).
 - Judge ids as the report lists them (`judges`): `<primary>`, `<review>`
 - Run parameters, **PROPOSED**, not decided (`run_parameters` in the report): interests `<15>`, pairs per interest `<12>`, at least `<150>` pairs and `<30>` near-matches

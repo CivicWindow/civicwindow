@@ -569,14 +569,29 @@ def test_main_writes_the_batch_into_the_report(tmp_path, monkeypatch):
     assert report["owner_review"]["reviewed"] == 5
 
 
-# Fails on: a report written although the second judge left out a pair.
+# Fails on: a report written, or the model loaded, although the second judge left out
+# a pair.
 def test_main_refuses_a_partial_second_file(tmp_path, monkeypatch, capsys):
-    """Check that main exits 1 with no report when the second file is partial."""
+    """Check that a partial second file exits 1 before any model load."""
     line = json.dumps(dict(pair(0), judge_id="synthetic-judge-s")) + "\n"
-    argv, out, _ = command(tmp_path, monkeypatch, None, second_pairs=line)
+    argv, out, loads = command(tmp_path, monkeypatch, None, second_pairs=line)
     assert rank.main(argv) == 1
+    assert loads == []
     assert not out.exists()
     assert "4 of 5 pairs are not in the second file" in capsys.readouterr().err
+
+
+# Fails on: an empty path, as from an unset variable, taken as no second judge.
+def test_main_refuses_an_empty_second_path(tmp_path, monkeypatch, capsys):
+    """Check that an empty --second stops the command before the model loads."""
+    argv, out, loads = command(tmp_path, monkeypatch, None)
+    argv[argv.index("--second") + 1] = ""
+    with pytest.raises(SystemExit) as stopped:
+        rank.main(argv)
+    assert stopped.value.code == 2
+    assert loads == []
+    assert not out.exists()
+    assert "--second: the path is empty" in capsys.readouterr().err
 
 
 # Fails on: the model loaded before an empty second file is found.

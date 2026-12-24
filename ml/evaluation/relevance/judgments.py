@@ -233,6 +233,13 @@ def sample_ids(pairs: list[dict], share: float, seed: int) -> list[str]:
     return draw_ids(pairs, math.ceil(share * len(pairs) - 1e-9), seed)
 
 
+def given_path(value: str) -> str:
+    """Return the path of an option; refuse an empty one, as an unset variable gives."""
+    if not value:
+        raise argparse.ArgumentTypeError("the path is empty")
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
     """Check the files. Exit 0 when clean, 1 with one line per error."""
     parser = argparse.ArgumentParser(description="Check relevance judgment files.")

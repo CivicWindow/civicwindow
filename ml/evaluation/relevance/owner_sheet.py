@@ -95,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Make or read the owner's sheet.")
     steps = parser.add_subparsers(dest="step", required=True)
     make = steps.add_parser("make", help="write the sheet and the list of its ids")
-    make.add_argument("--second")
+    make.add_argument("--second", type=judgments.given_path)
     for name in ("judgments", "out-ids", "out"):
         make.add_argument(f"--{name}", required=True)
     for name in ("batch-size", "batch-seed"):

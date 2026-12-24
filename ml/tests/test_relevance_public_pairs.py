@@ -113,6 +113,19 @@ def test_make_needs_no_second_file(tmp_path):
     assert [row["judge_id"] for row in rows] == ["judge_1"] * 150 + ["owner"] * 2
 
 
+# Fails on: an empty path, as from an unset variable, taken as no second judge.
+def test_make_refuses_an_empty_second_path(tmp_path, capsys):
+    """Check that an empty --second writes no public file."""
+    first = write(tmp_path / "first.jsonl", judged("judge_1"))
+    out = tmp_path / "public.jsonl"
+    argv = ["make", "--judgments", first, "--second", "", "--out", str(out)]
+    with pytest.raises(SystemExit) as stopped:
+        public_pairs.main(argv)
+    assert stopped.value.code == 2
+    assert "--second: the path is empty" in capsys.readouterr().err
+    assert not out.exists()
+
+
 # Fails on: a second judge's file taken without its checks.
 def test_make_checks_a_second_file_that_is_given():
     """Check a second file that lacks one pair."""
@@ -258,6 +271,21 @@ def test_keep_takes_the_second_record_and_its_output_together(tmp_path, alone):
         judge_record.main(argv)
     assert stopped.value.code == 2
     assert not (tmp_path / "ids.txt").exists()
+
+
+# Fails on: two empty paths, as from unset variables, taken as no second judge.
+def test_keep_refuses_an_empty_second_path(tmp_path, capsys):
+    """Check that an empty --second writes nothing."""
+    record = str(write_record(tmp_path, "judge_1", refused=0))
+    argv = ["keep", "--first", record, "--out-ids", str(tmp_path / "ids.txt")]
+    argv += ["--out-first", str(tmp_path / "kept_1.jsonl")]
+    argv += ["--second", "", "--out-second", ""]
+    with pytest.raises(SystemExit) as stopped:
+        judge_record.main(argv)
+    assert stopped.value.code == 2
+    assert "--second: the path is empty" in capsys.readouterr().err
+    assert not (tmp_path / "ids.txt").exists()
+    assert not (tmp_path / "kept_1.jsonl").exists()
 
 
 # Fails on: records of two different sets put together, or an empty one taken as none.

@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     steps = parser.add_subparsers(dest="step", required=True)
     make = steps.add_parser("make", help="write the public file")
     make.add_argument("--judgments", required=True)
-    make.add_argument("--second")
+    make.add_argument("--second", type=judgments.given_path)
     make.add_argument("--review")
     back = steps.add_parser("restore", help="write one judge's judgment file")
     back.add_argument("--public", required=True)

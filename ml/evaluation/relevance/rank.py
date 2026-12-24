@@ -209,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     """Write the report; exit 1 with the reason when an input is refused."""
     parser = argparse.ArgumentParser(description="Rank judged records by interest.")
     parser.add_argument("--judgments", required=True)
-    parser.add_argument("--second")
+    parser.add_argument("--second", type=judgments.given_path)
     parser.add_argument("--review")
     parser.add_argument("--batch-size", type=int, help="the size of the owner's batch")
     parser.add_argument("--batch-seed", type=int, help="the seed that drew the batch")
@@ -226,6 +226,10 @@ def main(argv: list[str] | None = None) -> int:
         primary = judgments.load(args.judgments)
         review = judgments.load(args.review) if args.review else []
         second = judgments.load(args.second) if args.second else []
+        if second:  # before the model loads; run() checks the same again
+            errors = judgments.second_errors(primary, second)
+            if errors:
+                raise ValueError("; ".join(errors))
         embed, model, fit = load_baseline(args.seed)
         groups = batch if args.review else None
         report = run(primary, review, second, embed, args.seed, fit, groups)

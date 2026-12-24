@@ -118,8 +118,8 @@ def main(argv: list[str] | None = None) -> int:
     left = steps.add_parser("keep", help="leave out the pairs that a judge refused")
     for name in ("first", "out-ids", "out-first"):
         left.add_argument(f"--{name}", required=True)
-    for name in ("second", "out-second"):
-        left.add_argument(f"--{name}")
+    left.add_argument("--second", type=judgments.given_path)
+    left.add_argument("--out-second")
     args = parser.parse_args(argv)
     if args.step == "keep" and bool(args.second) != bool(args.out_second):
         parser.error("--second and --out-second go together")
