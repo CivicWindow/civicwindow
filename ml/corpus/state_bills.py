@@ -4,7 +4,8 @@ Command:
   check --folder DIR
 
 DIR holds the six zips of SOURCES. Each zip has CSV files for one session. Two members
-are read, in memory: the one that ends in _bills.csv, and the one that ends in
+are read, in memory: the one that ends in _bills.csv (for Texas in _88_bills.csv,
+because two of its members end in _bills.csv), and the one that ends in
 _bill_sources.csv, which gives the links. No other member is opened, because some hold
 people's names. The title follows the rule of build_corpus.py.
 
@@ -64,12 +65,16 @@ SUSPECT = re.compile(
 
 @dataclass(frozen=True)
 class Source:
-    """One bulk file: its name, its sha256, and the state and session it holds."""
+    """One bulk file: its name, its sha256, and the state and session it holds.
+
+    `bills` is the ending of the member that holds the bills.
+    """
 
     name: str
     sha256: str
     state: str
     session: str
+    bills: str = BILLS
 
 
 SOURCES = (
@@ -102,6 +107,7 @@ SOURCES = (
         "9712b355665973d9415e2da190029f0cfd2792154ef2d7dac5902aecdd704698",
         "Texas",
         "88th Legislature, regular session (2023)",
+        bills="_88_bills.csv",
     ),
     Source(
         "FL_2023_csv_1IKnCRQYJV0UX3xWfUDhJe.zip",
@@ -250,7 +256,7 @@ def read_links(content, bills):
 def load(folder, source):
     """Return (bills, links, summary) of one source; the summary has no record text."""
     data = read_zip(folder, source)
-    bills, bill_counts, bill_others = read_bills(read_member(data, BILLS))
+    bills, bill_counts, bill_others = read_bills(read_member(data, source.bills))
     links, link_counts, link_others = read_links(read_member(data, LINKS), bills)
     first = next(iter(bills.values()))
     summary = {
