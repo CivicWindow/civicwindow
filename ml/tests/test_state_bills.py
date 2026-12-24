@@ -177,18 +177,25 @@ def test_a_damaged_csv_is_refused(data, message):
 def folder(tmp_path, monkeypatch):
     """Write one made-up zip and make it the only source; return a writer for it."""
 
-    def write(*names):
+    def write(*names, **fields):
         links = content(link(1, "https://example.org/a"), header=LINK_HEADER)
         path = tmp_path / "state.zip"
         with zipfile.ZipFile(path, "w") as archive:
             for name in names:
-                is_links = name.endswith("_bill_sources.csv")
-                data = links if is_links else content(bill(1, "Madeupword road"))
+                if name.endswith("_bill_sources.csv"):
+                    data = links
+                elif name.endswith("_related_bills.csv"):
+                    # No bills table: a command that reads it as one stops.
+                    data = content(header=("id", "bill_id", "relation_type"))
+                else:
+                    data = content(bill(1, "Madeupword road"))
                 archive.writestr(name, data)
             # Bytes that are no text: a command that reads this member as a table stops.
             archive.writestr("a_vote_people.csv", b"\xff\xfe\xff")
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        source = state_bills.Source("state.zip", digest, "Example State", "2023")
+        source = state_bills.Source(
+            "state.zip", digest, "Example State", "2023", **fields
+        )
         monkeypatch.setattr(state_bills, "SOURCES", (source,))
         return str(tmp_path)
 
@@ -221,6 +228,31 @@ def test_the_zip_needs_both_members_once(folder, capsys, names, message):
     """Check the exit code and the message, which names the zip."""
     assert state_bills.main(["check", "--folder", folder(*names)]) == 2
     assert f"state.zip: {message}" in capsys.readouterr().err
+
+
+# Fails on: a stop on the two members that end in _bills.csv, or the related one read
+# as the bills.
+def test_a_source_can_name_the_ending_of_its_bills_member(folder, capsys):
+    """Check a zip laid out as the Texas one is, with a related-bills member."""
+    path = folder(
+        "a_88_bills.csv",
+        "a_88_bill_related_bills.csv",
+        "a_88_bill_sources.csv",
+        bills="_88_bills.csv",
+    )
+    assert state_bills.main(["check", "--folder", path]) == 0
+    (found,) = json.loads(capsys.readouterr().out)
+    assert found["bills"]["bills"] == 1
+    assert found["links"]["bills_without_link"] == 0
+
+
+# Fails on: Texas read by the ending that two of its members have, or another state
+# by a narrower one.
+def test_only_texas_names_another_ending():
+    """Check the ending of the bills member in each source."""
+    endings = {source.state: source.bills for source in state_bills.SOURCES}
+    assert endings.pop("Texas") == "_88_bills.csv"
+    assert list(endings.values()) == ["_bills.csv"] * 5
 
 
 # Fails on: another file read under the right name, or one that isn't there or no zip.
