@@ -14,7 +14,8 @@ description = "Development-time ML tooling for CivicWindow: taxonomy, datasets, 
 readme = "README.md"
 # Python 3.12 only (ADR-0005). "==3.12.*" admits no other minor version.
 requires-python = "==3.12.*"
-# No training library here: training/ is a project of its own, with its own pyproject.toml and lock file.
+# No training library yet: the first training ticket adds them, and the lock file pins them then.
+# training/ is a project of its own, with its own pyproject.toml and lock file, and the libraries now stand there.
 dependencies = []
 
 [project.optional-dependencies]
@@ -76,8 +77,8 @@ pythonpath = [".."]
 
 [tool.coverage.run]
 # Branch coverage is switched on (the coverage.py documentation turns it on with the --branch flag).
-# source is not set here. open: the table and key names follow the coverage.py configuration
-# reference as understood at writing.
+# source is left unset until ml/ holds code. ml/ holds code now, and source is still not set.
+# open: the table and key names follow the coverage.py configuration reference as understood at writing.
 branch = true
 
 [tool.coverage.report]
