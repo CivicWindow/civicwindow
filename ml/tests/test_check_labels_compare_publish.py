@@ -798,6 +798,9 @@ def test_publish_refuses_a_taxonomy_that_is_not_v1(capsys):
             {"models": [MODELS[0], PERSON]},
             "a model or second reviewer name is repeated",
         ),
+        ({"models": [MODELS[0], "someone@example.org"]}, "may hold only letters"),
+        ({"models": [MODELS[0], "Some Person"]}, "may hold only letters"),
+        ({"models": [MODELS[0], ""]}, "a model name is blank"),
     ],
     ids=[
         "other-reviewer",
@@ -807,12 +810,15 @@ def test_publish_refuses_a_taxonomy_that_is_not_v1(capsys):
         "model-is-reviewer",
         "blank",
         "model-is-person",
+        "address",
+        "name-with-blank",
+        "empty",
     ],
 )
 def test_publish_refuses_a_bad_reviewer_or_name_and_writes_nothing(
     capsys, kwargs, fragment
 ):
-    """Check that a wrong second reviewer, a repeated or a blank name exits 2."""
+    """Check that a wrong reviewer or a repeated, blank or badly formed name exits 2."""
     make_inputs()
     message = refused(capsys, run_publish(**kwargs))
     assert fragment in message
