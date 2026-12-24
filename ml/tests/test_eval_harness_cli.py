@@ -72,7 +72,14 @@ def owner_row(record: dict) -> dict:
         "blind_labels": list(record["labels"]),
         "settled_labels": list(record["labels"]),
         "reviewed_at": "2026-12-23T20:00:00Z",
+        "differed": False,
     }
+
+
+def differ(*rows: dict) -> None:
+    """Mark owner's rows as differing from the label file before the settling."""
+    for row in rows:
+        row["differed"] = True
 
 
 def label_row(record: dict) -> dict:
@@ -95,7 +102,7 @@ class Round:
         self.folder = folder
         self.rows = record_rows()
         self.owner = [owner_row(r) for r in self.rows[:HELD]]
-        # The rows of the settled file; None lists each record that differs.
+        # The rows of the settled file; None lists each record marked as differed.
         self.settled: list[dict] | None = None
         self.unlabelled = ""
         # The labels' header: keys that replace the right ones, or the file's text.
@@ -181,11 +188,7 @@ class Round:
         write_text(self.folder / "owner.jsonl", json_lines(self.owner))
         settled = self.settled
         if settled is None:
-            settled = [
-                r
-                for r in self.owner
-                if r.get("blind_labels") != r.get("settled_labels")
-            ]
+            settled = [r for r in self.owner if r.get("differed")]
         # The harness reads the client and the id of a row, not its labels.
         lines = "".join(f"{r.get('client')},{r.get('id')},none\n" for r in settled)
         write_text(self.folder / "settled.csv", "client,id,labels\n" + lines)
@@ -322,6 +325,7 @@ def test_no_output_names_a_record_or_a_title(tmp_path, seen, capsys) -> None:
     made = Round(tmp_path)
     made.validation(made.rows[HELD:])
     made.owner[0]["blind_labels"] = []  # one record that the settled file names
+    differ(made.owner[0])
     made.write()
     assert made.run() == 0
     written = "".join(
@@ -436,6 +440,9 @@ def test_a_pair_listed_twice_is_refused(tmp_path, seen, capsys) -> None:
         ("reviewed_at", "yesterday", "have no review time"),
         ("settled_labels", ["weather"], "a topic the round doesn't list"),
         ("id", None, "lack a client or an id"),
+        ("differed", None, 'have no true or false under "differed"'),
+        ("differed", "true", 'have no true or false under "differed"'),
+        ("differed", 1, 'have no true or false under "differed"'),
     ],
 )
 def test_an_incomplete_owner_row_is_refused(
@@ -448,7 +455,9 @@ def test_an_incomplete_owner_row_is_refused(
     assert_refused(made, seen, capsys, words)
 
 
-@pytest.mark.parametrize("key", ["blind_labels", "settled_labels", "reviewed_at"])
+@pytest.mark.parametrize(
+    "key", ["blind_labels", "settled_labels", "reviewed_at", "differed"]
+)
 def test_an_absent_owner_key_is_refused(tmp_path, seen, capsys, key) -> None:
     """Check that an absent key is refused like a null one."""
     made = Round(tmp_path)
@@ -496,7 +505,7 @@ def test_a_held_out_title_in_training_is_refused(tmp_path, seen, capsys) -> None
 def test_a_label_error_above_10_percent_stops_nothing(tmp_path, seen) -> None:
     """Check 5 of 100: the read happens, and the files give the figure."""
     made = Round(tmp_path)
-    made.settled = made.owner[:5]  # the label file now holds the owner's answers
+    differ(*made.owner[:5])  # settled for the blind answer: the answers are equal now
     made.write()
     assert made.run() == 0
     rows = made.results()
@@ -505,12 +514,12 @@ def test_a_label_error_above_10_percent_stops_nothing(tmp_path, seen) -> None:
     assert "records that differ: 5 of 100" in made.summary()
 
 
-def test_each_row_of_the_settled_file_is_one_error(tmp_path, seen) -> None:
-    """Check that each row of the settled file is one label error."""
+def test_each_record_marked_as_differed_is_one_error(tmp_path, seen) -> None:
+    """Check that each record marked as differed is one label error."""
     made = Round(tmp_path)
     for row in made.owner[:2]:
         row["blind_labels"] = []
-    made.settled = made.owner[:4]  # two more were settled for the owner
+    differ(*made.owner[:4])  # two more were settled for the blind answer
     made.write()
     assert made.run() == 0
     summary = made.summary()
@@ -640,7 +649,7 @@ def test_the_label_error_stands_beside_the_figures_and_the_threshold(
     """Check the one line in its three places: two headings and the threshold."""
     made = Round(tmp_path)
     made.validation(made.rows[HELD:])
-    made.settled = made.owner[:4]
+    differ(*made.owner[:4])
     made.write()
     assert made.run() == 0
     summary = made.summary()
@@ -677,7 +686,7 @@ def test_the_label_error_stands_under_the_headings_of_the_spread(
     """Check the line under each sub-heading of the spread between five seeds."""
     made = Round(tmp_path)
     made.validation(made.rows[HELD:])
-    made.settled = made.owner[:4]
+    differ(*made.owner[:4])
     made.values["evaluate_test"] = held_out
     made.checkpoints = [made.checkpoint(s) for s in (1, 2, 3, 4, 5)]
     made.write()
@@ -688,16 +697,40 @@ def test_the_label_error_stands_under_the_headings_of_the_spread(
         assert f"### {heading}, 5 checkpoints\n\n{note}\n\n| figure |" in summary
 
 
+@pytest.mark.parametrize("blind", [[], None], ids=["for-the-file", "for-the-blind"])
 def test_a_differing_record_without_a_settled_row_is_refused(
-    tmp_path, seen, capsys
+    tmp_path, seen, capsys, blind
 ) -> None:
-    """Check that the settled file names each blind answer unlike what was settled."""
+    """Check each record marked as differed, whichever answer it was settled for."""
     made = Round(tmp_path)
-    made.owner[0]["blind_labels"] = []
+    if blind is not None:
+        made.owner[0]["blind_labels"] = blind
+    differ(made.owner[0])
     made.settled = []
     made.write()
-    words = "1 record(s) without a row, 0 row(s) not held out"
+    assert_refused(made, seen, capsys, "1 record(s) without a row, 0 row(s) for")
+
+
+def test_a_settled_row_of_a_record_that_did_not_differ_is_refused(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that a row too many, which would raise the label error, is refused."""
+    made = Round(tmp_path)
+    made.settled = made.owner[:1]
+    made.write()
+    words = "0 record(s) without a row, 1 row(s) for a record not marked as differed"
     assert_refused(made, seen, capsys, words)
+
+
+def test_an_unlike_blind_answer_of_a_record_not_marked_is_refused(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that the mark cannot deny what the two answers show."""
+    made = Round(tmp_path)
+    made.owner[0]["blind_labels"] = []
+    made.settled = made.owner[:1]
+    made.write()
+    assert_refused(made, seen, capsys, "1 record(s) not marked as differed")
 
 
 def test_a_settled_row_that_is_not_held_out_is_refused(tmp_path, seen, capsys) -> None:
@@ -705,8 +738,7 @@ def test_a_settled_row_that_is_not_held_out_is_refused(tmp_path, seen, capsys) -
     made = Round(tmp_path)
     made.settled = [made.rows[110]]
     made.write()
-    words = "0 record(s) without a row, 1 row(s) not held out"
-    assert_refused(made, seen, capsys, words)
+    assert_refused(made, seen, capsys, "1 row(s) not held out")
 
 
 def test_settled_labels_that_differ_from_the_label_file_are_refused(
@@ -715,6 +747,7 @@ def test_settled_labels_that_differ_from_the_label_file_are_refused(
     """Check that the owner's file and the label file must hold one truth."""
     made = Round(tmp_path)
     made.owner[0]["settled_labels"] = []
+    differ(made.owner[0])  # so that the settled file names it
     made.write()
     assert_refused(made, seen, capsys, "settled labels differ from the file")
 

@@ -24,6 +24,7 @@ def owner_rows(pairs: list) -> list[dict]:
             "blind_labels": ["taxes"],
             "settled_labels": ["taxes"],
             "reviewed_at": "2026-12-23T20:00:00Z",
+            "differed": False,
         }
         for client, record_id in pairs
     ]
@@ -37,6 +38,7 @@ def test_a_complete_review_returns_each_pairs_labels_and_time() -> None:
     first = records[pairs[0]]
     assert first["blind"] == first["settled"] == frozenset({"taxes"})
     assert first["reviewed"] == datetime(2026, 12, 23, 20, tzinfo=UTC)
+    assert first["differed"] is False
 
 
 def test_an_empty_list_is_the_answer_no_topic() -> None:
@@ -72,9 +74,10 @@ def test_the_gate_itself_refuses_99_held_out_records() -> None:
         checks.h2_held_out_gate(pairs, owner_rows(pairs), TOPICS)
 
 
-def reviewed(blind: list, settled: list) -> dict:
+def reviewed(blind: list, settled: list, differed: bool = False) -> dict:
     """Return the gate's record for one pair."""
-    return {"blind": frozenset(blind), "settled": frozenset(settled)}
+    sets = {"blind": frozenset(blind), "settled": frozenset(settled)}
+    return sets | {"differed": differed}
 
 
 def test_the_label_error_gives_the_rate_and_its_bounds() -> None:
@@ -96,23 +99,23 @@ def test_a_label_error_above_10_percent_is_only_reported() -> None:
 def one_differing() -> dict:
     """Return the gate's records with one blind answer unlike what was settled."""
     records = {pair: reviewed(["taxes"], ["taxes"]) for pair in held_pairs()}
-    records[("c", "r000")] = reviewed([], ["taxes"])
+    records[("c", "r000")] = reviewed([], ["taxes"], differed=True)
     return records
 
 
 def test_a_settled_file_that_fits_the_owners_file_passes() -> None:
-    """Check that a row may also name a record settled for the owner's answer."""
-    checks.h2_settled_rows(one_differing(), [("c", "r000"), ("c", "r001")])
+    """Check that a record settled for the blind answer is listed like the others."""
+    records = one_differing()
+    records[("c", "r001")] = reviewed(["taxes"], ["taxes"], differed=True)
+    checks.h2_settled_rows(records, [("c", "r000"), ("c", "r001")])
 
 
 @pytest.mark.parametrize(
     ("rows", "words"),
     [
-        ([], "1 record(s) without a row, 0 row(s) not held out"),
-        (
-            [("c", "r000"), ("c", "r999")],
-            "0 record(s) without a row, 1 row(s) not held out",
-        ),
+        ([], "1 record(s) without a row"),
+        ([("c", "r000"), ("c", "r001")], "1 row(s) for a record not marked"),
+        ([("c", "r000"), ("c", "r999")], "1 row(s) not held out"),
     ],
 )
 def test_a_settled_file_that_does_not_fit_is_refused(rows, words) -> None:

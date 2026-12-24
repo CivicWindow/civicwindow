@@ -240,7 +240,8 @@ def _prepare(rnd: dict, entries: list[dict]) -> dict:
     estimate = None
     if records is not None:
         checks.h2_settled_in_labels(records, labels)
-        estimate = checks.h2_label_error(len(records), len(settled))
+        differed = sum(record["differed"] for record in records.values())
+        estimate = checks.h2_label_error(len(records), differed)
         splits["held_out"] = (held_out, [labels[p] for p in held_out])
     return {
         "splits": {
