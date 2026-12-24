@@ -14,7 +14,7 @@ import androidx.room.PrimaryKey
 // as text up to the next entity.
 //
 // Sources: tables and columns come from SDD lines 810 to 828 and from the L327 schema
-// (civic_record.schema.json, v0.1). Identifiers, keys, column types and the foreign keys are
+// (civic_record.schema.json, v0.2). Identifiers, keys, column types and the foreign keys are
 // the planner's proposals, because the SDD marks them unsettled (SDD line 802).
 // See STORAGE_DESIGN.md for the line-by-line mapping.
 

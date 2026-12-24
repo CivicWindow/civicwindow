@@ -30,6 +30,11 @@ private class FieldRule(
     val value: (ConnectorRecord) -> String?
 )
 
+// The complement of Python's `\s`, spelled out; the same text as KOTLIN_CONSTANTS in
+// normalization_model.py.
+private const val ITEM_ID_CHAR =
+    """[^\t-\r\x1C-\x20\x85\xA0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"""
+
 // The patterns are the L327 schema's, without the anchors: each is applied to the whole value.
 private val FIELD_RULES = listOf(
     FieldRule("municipality", true, Regex("""\S.*""")) { it.municipality },
@@ -45,7 +50,12 @@ private val FIELD_RULES = listOf(
     FieldRule("jurisdiction_kind", false, Regex("""\S.*""")) { it.jurisdictionKind },
     FieldRule("body_name", false, Regex("""\S.*""")) { it.bodyName },
     FieldRule("meeting_date", false, Regex("""[0-9]{4}-[0-9]{2}-[0-9]{2}""")) { it.meetingDate },
-    FieldRule("item_identifier", false, Regex("""\S+""")) { it.itemIdentifier },
+    FieldRule(
+        "item_identifier",
+        false,
+        // The outer repeat is possessive so that a value with many parts can't use up the stack.
+        Regex("""$ITEM_ID_CHAR+( $ITEM_ID_CHAR+)*+""")
+    ) { it.itemIdentifier },
     FieldRule("title", false, Regex("""\S.*""")) { it.title },
     FieldRule("text", false, Regex("""[\s\S]*\S[\s\S]*""")) { it.text }
 )

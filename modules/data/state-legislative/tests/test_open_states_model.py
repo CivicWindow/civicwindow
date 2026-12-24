@@ -3,7 +3,7 @@
 The cases are the ticket's test list, run offline over synthetic fixtures. A green
 test shows only that the stated rules agree with the synthetic cases and that
 the mapped records pass the L327 checker's rules. It says nothing about the
-real API, the real bulk headers (input 48) or whether the Kotlin compiles.
+real API or whether the Kotlin compiles.
 No key is used: the value below is a placeholder, not key-shaped.
 """
 
@@ -44,6 +44,7 @@ def fixture(name):
 
 BILLS = fixture("open_states_synthetic_bills.json")
 BULK = fixture("open_states_synthetic_bulk.json")
+BULK_I3 = fixture("open_states_synthetic_bulk_i3.json")
 ENTRY = BILLS["entry"]
 
 
@@ -186,13 +187,41 @@ def test_429_without_bulk_bytes_gives_the_429_class_and_path_none():
     )
 
 
-def test_bulk_waits_for_the_real_headers():
-    """WAITS input 48: with the empty column map the bulk path is refused."""
-    assert model.BULK_COLUMNS == {}
+def test_the_default_columns_read_the_real_headers():
+    """The module's own column map reads a file with the real headers."""
+    bulk = model.BulkFile(BULK_I3["csv_text"].encode("utf-8"), BULK_I3["obtained_at"])
+    pages = Pages(BILLS["bills"], model.Reply(429))
+    made = model.Connector(ENTRY, lambda: PLACEHOLDER, pages, lambda: CLOCK_TIME)
+    result = made.collect(10, bulk)
+    assert (result.failure_class, result.path) == (None, "bulk")
+    rows = [(r["source_id"], r["item_identifier"], r["title"]) for r in result.records]
+    assert rows == [
+        ("ocd-bill/synthetic-0001", "SYN1", "A synthetic bill one"),
+        ("ocd-bill/synthetic-0002", "SYN2", "A synthetic bill two"),
+    ]
+
+
+def test_the_default_columns_refuse_other_headers():
+    """A file without the mapped names is refused, never read by position."""
     pages = Pages(BILLS["bills"], model.Reply(429))
     made = model.Connector(ENTRY, lambda: PLACEHOLDER, pages, lambda: CLOCK_TIME)
     result = made.collect(10, bulk_file())
     assert (result.records, result.failure_class) == ([], "bulk_unmapped")
+
+
+def test_the_settled_entry_is_complete():
+    """The Wisconsin entry passes the model's own check."""
+    model.check_entry(model.WISCONSIN_2023_2024)
+
+
+def test_kotlin_holds_the_same_entry_and_columns():
+    """The settled entry and the bulk columns are the same text in the Kotlin."""
+    text = (KOTLIN_DIR / "OpenStatesPorts.kt").read_text(encoding="utf-8")
+    entry = model.WISCONSIN_2023_2024
+    names = '", "'.join([entry["state_name"], entry["jurisdiction"], entry["session"]])
+    assert f'OpenStatesEntry("{names}", {entry["page_size"]})' in text
+    columns = '", "'.join(model.BULK_COLUMNS[field] for field in model.BULK_FIELDS)
+    assert f'BulkColumns("{columns}")' in text
 
 
 def test_fewer_bills_than_wanted_is_a_success():
@@ -230,6 +259,30 @@ def test_api_and_bulk_give_the_same_ten_identifiers():
     assert pairs_api == pairs_bulk
 
 
+def test_a_single_inner_space_is_kept_by_api_and_bulk():
+    """An identifier with one inner space is kept as written by both paths."""
+    bill = dict(BILLS["bills"][0], identifier="AB 1")
+    from_api = connector(Pages([bill])).collect(1).records[0]
+    row = f"{bill['id']},AB 1,{bill['title']},x\r\n"
+    bulk = model.BulkFile((BULK_HEADER + row).encode("utf-8"), BULK["obtained_at"])
+    limited = Pages([bill], model.Reply(429))
+    from_bulk = connector(limited).collect(1, bulk).records[0]
+    assert from_api["item_identifier"] == "AB 1"
+    assert from_bulk["item_identifier"] == "AB 1"
+    path = repo_file(Path("modules/data/normalization/normalization_model.py"))
+    assert path is not None
+    spec = importlib.util.spec_from_file_location("normalization_copy", path)
+    assert spec is not None
+    assert spec.loader is not None
+    normalization = importlib.util.module_from_spec(spec)
+    sys.modules["normalization_copy"] = normalization
+    spec.loader.exec_module(normalization)
+    hash_api = normalization.content_hash(from_api)
+    assert hash_api == normalization.content_hash(from_bulk)
+    closed_up = dict(from_api, item_identifier="AB1")
+    assert normalization.content_hash(closed_up) != hash_api
+
+
 def test_mapping_fields_and_link():
     """The ticket's mapping: link built from id, no official page."""
     record = connector(Pages(BILLS["bills"])).collect(1).records[0]
@@ -253,7 +306,9 @@ def test_absent_title_is_left_out():
 @pytest.mark.parametrize(
     ("field", "value", "failure"),
     [
-        ("identifier", "AB 1", "identifier_whitespace"),
+        ("identifier", "AB  1", "identifier_whitespace"),
+        ("identifier", " AB1", "identifier_whitespace"),
+        ("identifier", "AB1 ", "identifier_whitespace"),
         # [GK]: a no-break space and U+001F are whitespace to `\S`.
         ("identifier", "AB" + chr(0xA0) + "1", "identifier_whitespace"),
         ("identifier", "AB" + chr(0x1F) + "1", "identifier_whitespace"),

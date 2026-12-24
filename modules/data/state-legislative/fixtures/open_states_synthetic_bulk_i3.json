@@ -1,0 +1,6 @@
+{
+  "synthetic": true,
+  "note": "SYNTHETIC. Made-up rows under the real bulk headers id, identifier and title (docs/data/OPENSTATES_SOURCE_NOTES.md, lines 82, 84 and 85). No value was copied from Open States. obtained_at stands for when the file was obtained, not parsed.",
+  "obtained_at": "2026-12-01T09:00:00Z",
+  "csv_text": "id,identifier,title\r\nocd-bill/synthetic-0001,SYN1,A synthetic bill one\r\nocd-bill/synthetic-0002,SYN2,A synthetic bill two\r\n"
+}
