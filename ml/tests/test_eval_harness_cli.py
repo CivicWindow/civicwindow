@@ -1227,6 +1227,48 @@ def test_a_round_unlike_its_training_run_is_refused(
     assert seen == []
 
 
+def trained_with(made: Round, form: str) -> dict:
+    """Write the round as if the run read the settings file in ``form``.
+
+    Returns the file's bytes with LF, with CRLF and with both kinds of line end.
+    """
+    made.write()
+    lf = (made.folder / "training.toml").read_bytes().replace(b"\r\n", b"\n")
+    crlf = lf.replace(b"\n", b"\r\n")
+    forms = {"lf": lf, "crlf": crlf, "mixed": lf.replace(b"\n", b"\r\n", 1)}
+    made.score_changes = {"config_sha256": provenance.sha256_bytes(forms[form])}
+    made.write()
+    return forms
+
+
+@pytest.mark.parametrize(
+    ("trained", "on_disk"),
+    [(a, b) for a in ("lf", "crlf") for b in ("lf", "crlf")] + [("mixed", "mixed")],
+)
+def test_the_settings_file_is_taken_whatever_the_clone_made_of_its_line_ends(
+    tmp_path, seen, trained, on_disk
+) -> None:
+    """Check the file as its bytes are, with LF and with CRLF."""
+    made = Round(tmp_path)
+    forms = trained_with(made, trained)
+    (tmp_path / "training.toml").write_bytes(forms[on_disk])
+    assert made.run() == 0
+
+
+@pytest.mark.parametrize("on_disk", ["lf", "crlf"])
+@pytest.mark.parametrize("trained", ["lf", "crlf"])
+def test_another_value_in_the_settings_file_is_refused_with_either_line_end(
+    tmp_path, seen, capsys, trained, on_disk
+) -> None:
+    """Check a value that no other check compares."""
+    made = Round(tmp_path)
+    made.training["epochs"] = 3
+    changed = trained_with(made, trained)[on_disk].replace(b"= 3", b"= 4")
+    (tmp_path / "training.toml").write_bytes(changed)
+    assert_refused(made, seen, capsys, "settings file, training.toml, differ")
+    assert seen == []
+
+
 def test_a_named_validation_list_without_a_record_is_compared_too(
     tmp_path, seen, capsys
 ) -> None:

@@ -116,6 +116,17 @@ def _score_run(truth: list, probs: list, rnd: dict, with_intervals: bool) -> dic
     return run
 
 
+def _line_end_hashes(data: bytes) -> set[str]:
+    """Return the sha256 of a text file as it is, with LF and with CRLF line ends.
+
+    Git writes a committed text file with the line ends of the clone, so one settings
+    file has other bytes in another clone than in the one that trained.
+    """
+    lf = data.replace(b"\r\n", b"\n")
+    forms = (data, lf, lf.replace(b"\n", b"\r\n"))
+    return {provenance.sha256_bytes(form) for form in forms}
+
+
 def _hold_to_training(rnd: dict, entries: list[dict]) -> None:
     """Refuse a round that differs from the training runs it scores (H-6, H-7, H-9).
 
@@ -125,7 +136,7 @@ def _hold_to_training(rnd: dict, entries: list[dict]) -> None:
     """
     settings_path = config.resolve(rnd, rnd["training_config"])
     settings_data = inputs.read_bytes(settings_path, "training settings")
-    settings_sha256 = provenance.sha256_bytes(settings_data)
+    settings_hashes = _line_end_hashes(settings_data)
     for key, value in inputs.read_training_settings(settings_data).items():
         if rnd[key] != value:
             raise CheckError("H-9", f"{key} is not that of the training settings")
@@ -133,11 +144,11 @@ def _hold_to_training(rnd: dict, entries: list[dict]) -> None:
         path = config.resolve(rnd, entry["score_file"])
         data = inputs.pinned_bytes(path, entry["score_file_sha256"], "score")
         score = inputs.read_score(data)
-        if score["config_sha256"] != settings_sha256:
+        if score["config_sha256"] not in settings_hashes:
             raise CheckError(
                 "H-9",
-                f"the bytes of the training settings file, {settings_path.name}, "
-                "differ from those a checkpoint was trained with",
+                f"the training settings file, {settings_path.name}, differs from the "
+                "one a checkpoint was trained with, line ends aside",
             )
         if score["seed"] != entry["seed"]:
             raise CheckError("H-7", "a checkpoint's seed is not that of its training")
