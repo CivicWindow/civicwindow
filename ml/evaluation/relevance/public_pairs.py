@@ -1,7 +1,7 @@
 """Write the public pairs file, and build the judgment files again from it.
 
     python -m ml.evaluation.relevance.public_pairs make --judgments PRIMARY
-        --second SECOND [--review REVIEW] --out PUBLIC
+        [--second SECOND] [--review REVIEW] --out PUBLIC
     python -m ml.evaluation.relevance.public_pairs restore --public PUBLIC
         --corpus CORPUS --judge judge_1 --out JUDGMENTS
 
@@ -46,7 +46,8 @@ def make_public(
 ) -> list[dict]:
     """Return the public lines, by judge and then by pair_id; refuse a bad set."""
     errors = judgments.overlap_errors(primary, review)
-    errors += judgments.second_errors(primary, second)
+    if second:
+        errors += judgments.second_errors(primary, second)
     rows = []
     for mark, judged in zip(MARKS, (primary, second, review), strict=True):
         if any(pair["judge_id"] != mark for pair in judged):
@@ -88,8 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     steps = parser.add_subparsers(dest="step", required=True)
     make = steps.add_parser("make", help="write the public file")
     make.add_argument("--judgments", required=True)
-    make.add_argument("--second", required=True)
-    make.add_argument("--review")
+    make.add_argument("--second", type=judgments.given_path)
+    make.add_argument("--review", type=judgments.given_path)
     back = steps.add_parser("restore", help="write one judge's judgment file")
     back.add_argument("--public", required=True)
     back.add_argument("--corpus", required=True)
@@ -101,7 +102,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.step == "make":
             review = judgments.load(args.review) if args.review else []
             rows = make_public(
-                judgments.load(args.judgments), judgments.load(args.second), review
+                judgments.load(args.judgments),
+                judgments.load(args.second) if args.second else [],
+                review,
             )
         else:
             sheet.refuse_repo_path(args.out)

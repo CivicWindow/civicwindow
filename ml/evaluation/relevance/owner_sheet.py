@@ -1,15 +1,14 @@
-"""The owner's sheet: a random batch and every disagreement, with no label on it.
+"""The owner's sheet: a random batch of the pairs, with no label on it.
 
     python -m ml.evaluation.relevance.owner_sheet make --judgments PRIMARY
-        --second SECOND --batch-size N --batch-seed S --out-ids IDS --out SHEET
+        [--second SECOND] --batch-size N --batch-seed S --out-ids IDS --out SHEET
     python -m ml.evaluation.relevance.owner_sheet read --sheet FILLED --out ANSWERS
 
-``make`` draws N pairs by the seed, stratified by the first judge's label
-(``ranking.owner_groups``), and adds every pair that the two judges labelled
-differently. The sheet has each pair once, in a seeded order, and does not say how it
-got there, because that would tell something about the judges' labels. It is a CSV file
-with two empty columns, label and near_match_reason. An --out inside the repository is
-refused, because the sheet holds record texts.
+``make`` draws N pairs by the seed (``judgments.draw_ids``). The draw uses no label, and
+no pair is added to it. A second judge's file may be given: it is checked against
+PRIMARY and changes nothing in the sheet. The sheet has its pairs in a seeded order. It
+is a CSV file with two empty columns, label and near_match_reason. An --out inside the
+repository is refused, because the sheet holds record texts.
 
 ``read`` writes the answers of the filled sheet. ``sheet join`` takes them, with IDS for
 --ids. Text beside the columns is refused, because it may be a part of an answer. A
@@ -23,7 +22,7 @@ import itertools
 import sys
 from pathlib import Path
 
-from ml.evaluation.relevance import judgments, pair_loop, ranking, sheet
+from ml.evaluation.relevance import judgments, pair_loop, sheet
 
 COLUMNS = ("number", *sheet.SHEET_FIELDS, "label", "near_match_reason")
 
@@ -32,17 +31,12 @@ def choose(
     primary: list[dict], second: list[dict], size: int, seed: int
 ) -> tuple[list[dict], list[str]]:
     """Return what the sheet shows, in a seeded order, and the lines to print."""
-    errors = judgments.second_errors(primary, second)
-    if errors:
-        raise ValueError("; ".join(errors))
-    batch, disputed = ranking.owner_groups(primary, second, size, seed)
-    ids = sorted({*batch, *disputed})
-    lines = [
-        f"random batch: {len(batch)}",
-        f"disagreements: {len(disputed)}",
-        f"in both groups: {len(set(batch) & set(disputed))}",
-        f"OK: {len(ids)} pairs",
-    ]
+    if second:
+        errors = judgments.second_errors(primary, second)
+        if errors:
+            raise ValueError("; ".join(errors))
+    ids = judgments.draw_ids(primary, size, seed)
+    lines = [f"random batch: {len(ids)}", f"OK: {len(ids)} pairs"]
     return sheet.make_sheet(sheet.pick(primary, ids), seed), lines
 
 
@@ -101,7 +95,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Make or read the owner's sheet.")
     steps = parser.add_subparsers(dest="step", required=True)
     make = steps.add_parser("make", help="write the sheet and the list of its ids")
-    for name in ("judgments", "second", "out-ids", "out"):
+    make.add_argument("--second", type=judgments.given_path)
+    for name in ("judgments", "out-ids", "out"):
         make.add_argument(f"--{name}", required=True)
     for name in ("batch-size", "batch-seed"):
         make.add_argument(f"--{name}", type=int, required=True)
@@ -114,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
             sheet.refuse_repo_path(args.out)
             shown, lines = choose(
                 judgments.load(args.judgments),
-                judgments.load(args.second),
+                judgments.load(args.second) if args.second else [],
                 args.batch_size,
                 args.batch_seed,
             )
