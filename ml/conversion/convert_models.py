@@ -334,6 +334,17 @@ def check_loading_info(info):
         )
 
 
+def settle_torch_math():
+    """Make torch's first math-library call with one element.
+
+    Intel MKL can compute a process's first many-thread call in low accuracy.
+    One element runs on one thread, so this call settles it first.
+    """
+    import torch
+
+    torch.exp(torch.zeros(1))
+
+
 def load_gemma():
     """Load EmbeddingGemma 2's text side from the local folder, in float32.
 
@@ -343,6 +354,7 @@ def load_gemma():
     import torch
     from transformers import AutoConfig, AutoModel, AutoTokenizer
 
+    settle_torch_math()
     folder = source_folder(GEMMA)
     settings = json.loads(
         (folder / "config_sentence_transformers.json").read_text(encoding="utf-8")
@@ -413,6 +425,7 @@ def load_modernbert():
     import torch
     from transformers import AutoModel, AutoTokenizer
 
+    settle_torch_math()
     folder = source_folder(MODERNBERT)
     tokenizer = AutoTokenizer.from_pretrained(
         str(folder), local_files_only=True, trust_remote_code=False
@@ -1329,6 +1342,7 @@ def smoke_first_call():
     import litert_torch
     import torch
 
+    settle_torch_math()
     litert_torch.convert(torch.nn.Linear(4, 2).eval(), (torch.zeros(1, 4),))
 
 
@@ -2678,6 +2692,7 @@ def self_checks():
     import numpy
     import torch
 
+    settle_torch_math()
     rows = []
     t1 = make_tanh_gelu_t1().eval()
     gelu = torch.nn.functional.gelu
@@ -2820,6 +2835,7 @@ def preflight(part="all"):
         "peak memory is the process peak, so a probe that peaks below an earlier "
         "one shows +0"
     )
+    settle_torch_math()
     expected = modernbert_layer_count()
     gemma_layers = gemma_layer_count()
     mods = make_probe_modules()

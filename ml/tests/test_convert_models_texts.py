@@ -60,3 +60,24 @@ def test_every_load_call_refuses_remote_code() -> None:
             if word.arg == "trust_remote_code" and isinstance(word.value, ast.Constant)
         ]
         assert said == [False], f"line {call.lineno}"
+
+
+def test_the_first_torch_call_is_settled() -> None:
+    """Fail when one of the five ways into torch's math lacks the one-element call."""
+    tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+    callers = {
+        function.name
+        for function in tree.body
+        if isinstance(function, ast.FunctionDef)
+        for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "settle_torch_math"
+    }
+    assert callers == {
+        "load_gemma",
+        "load_modernbert",
+        "preflight",
+        "self_checks",
+        "smoke_first_call",
+    }

@@ -71,7 +71,7 @@ Loading ModernBERT Base prints a report of weights in the file that the loaded m
 | Wall time and peak memory, whole run | 657.1 s, 6634 MB |
 | System | Linux 6.18.58.1-microsoft-standard-WSL2 x86_64 |
 | Python, uv and package versions | Python 3.12.16. uv: not recorded. Packages: ai-edge-litert 2.3.0, jax 0.12.1, jaxlib 0.12.1, litert-torch 0.10.0, onnx 1.23.2, onnxruntime 1.32.0, onnxscript 0.7.2, safetensors 0.8.0, sentence-transformers 6.3.0, tokenizers 0.23.3, torch 2.14.1+cpu, torchao 0.18.0, transformers 5.24.1 |
-| Commit | not recorded in the run's log. The run is taken to have used the script now in `ml/conversion`, with the Git blob id `8e6f3c6e080907e16d0f0aa507bc988d0ccc8296`. This is inferred, not recorded |
+| Commit | not recorded in the run's log. The run is taken to have used the script with the Git blob id `8e6f3c6e080907e16d0f0aa507bc988d0ccc8296`. This is inferred, not recorded. The script has changed since that run: comments, printed texts, the load calls and one small torch call before the first large one |
 
 ## How a second run is compared
 
@@ -87,9 +87,9 @@ A second run of the script is compared with this record.
 
 A converted file with another size or SHA-256 is written down and explained. It isn't a failure by itself.
 
-## An unexplained test result
+## A test result and its cause
 
-The test of the replacement GELU formula, ml/tests/test_gelu_a1.py, failed once, on 2026-12-15. Between 1 and 2 the error was 1.60e-05, where about 3.2e-07 was allowed. An attempt to repeat it ran the whole test folder 10 times, with 1000 repeats of the calculation in each run, and the error did not show again. Its cause is not known. The conversion script was not changed because of it.
+The test of the replacement GELU formula, ml/tests/test_gelu_a1.py, failed once, on 2026-12-15. Between 1 and 2 the error was 1.60e-05, where about 3.2e-07 was allowed. The cause was found on 2026-12-23: a process's first call into torch's math library (Intel MKL), made by many threads at once, can compute the share of one or two threads in low accuracy. The test failed in 7 of 60 new processes, and in 2 of 60 in a second run. With one call on a single element before it, it failed in none of 60. This was measured on one computer, and what happens inside the library was not seen. The converted files do not run torch. The test and the conversion script now make that one-element call first; no limit of the test was changed.
 
 ## Conversion packages
 
@@ -114,3 +114,4 @@ These are the direct packages of the optional `conversion` extra in `ml/pyprojec
 - The reading of the licence pages was not legal advice. The Gemma Terms of Use and the page "Intended use statement" were not read.
 - The version of uv that ran the conversion is not recorded in the run's log.
 - The commit that the run used is not recorded in the run's log. The row "Commit" in the table "The run" says which script it is taken to be.
+- The fault in torch's math library is still there; the test and the script only avoid it. Whether an exporter computed a constant with such a first call and wrote it into a converted file was not looked at.
