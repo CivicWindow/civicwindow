@@ -912,6 +912,12 @@ PERSON_FAULTS = {
         "settled_labels differ from the labels file",
     ),
     "no-list": (lambda rows: rows[1].update(blind_labels=None), "two lists of labels"),
+    "no-settled-list": (
+        lambda rows: rows[1].update(settled_labels=None),
+        "two lists of labels",
+    ),
+    "no-id": (lambda rows: rows[1].pop("id"), "needs an id, a client"),
+    "no-client": (lambda rows: rows[1].pop("client"), "needs an id, a client"),
 }
 
 
