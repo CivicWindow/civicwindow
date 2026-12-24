@@ -92,7 +92,7 @@ SAMPLE_SENTENCES = (
 )
 
 # The constants of ExactGeluA1. They are the ones in the module that JAX built for
-# ModernBERT's exact GELU, as the G-4 (7b) failure output printed it
+# ModernBERT's exact GELU, as the G-4 failure output printed it
 # (module name jit_lower_wrapper).
 GELU_SQRT_HALF = 0.707106769
 GELU_CLAMP = 10.5

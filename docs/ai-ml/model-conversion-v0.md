@@ -60,7 +60,7 @@ File names are relative to the output folder of the run. The SHA-256 values are 
 
 The output vector has 768 values for both models and in both formats.
 
-Loading ModernBERT Base prints a report of weights in the file that the loaded model doesn't use: `head.dense.weight`, `decoder.bias` and `head.norm.weight`. They belong to the head that predicts masked words. The converted model is the encoder without that head, so this is expected. No weight of the encoder is reported as missing.
+In the run recorded below, loading ModernBERT Base printed a report of weights in the file that the loaded model didn't use: `head.dense.weight`, `decoder.bias` and `head.norm.weight`. They belong to the head that predicts masked words. The converted model is the encoder without that head, so this is expected. The report showed no weight as missing.
 
 ## The run
 
@@ -89,7 +89,7 @@ A converted file with another size or SHA-256 is written down and explained. It 
 
 ## A test result and its cause
 
-The test of the replacement GELU formula, ml/tests/test_gelu_a1.py, failed once, on 2026-12-15. Between 1 and 2 the error was 1.60e-05, where about 3.2e-07 was allowed. The cause was found on 2026-12-23: a process's first call into torch's math library (Intel MKL), made by many threads at once, can compute the share of one or two threads in low accuracy. The test failed in 7 of 60 new processes, and in 2 of 60 in a second run. With one call on a single element before it, it failed in none of 60. This was measured on one computer, and what happens inside the library was not seen. The converted files do not run torch. The test and the conversion script now make that one-element call first; no limit of the test was changed.
+The test of the replacement GELU formula, ml/tests/test_gelu_a1.py, failed once, on 2026-12-15. Between 1 and 2 the error was 1.60e-05, where about 3.2e-07 was allowed. The cause was found on 2026-12-23: a process's first call into torch's math library (Intel MKL), made by many threads at once, can compute the share of one or two threads in low accuracy. The test's calculation, run in new processes, failed in 7 of 60, and in 2 of 60 in a second run. With one call on a single element before it, it failed in none of 60. This was measured on one computer, and what happens inside the library was not seen. The converted files do not run torch. The test and the conversion script now make that one-element call first; no limit of the test was changed.
 
 ## Conversion packages
 
@@ -114,4 +114,4 @@ These are the direct packages of the optional `conversion` extra in `ml/pyprojec
 - The reading of the licence pages was not legal advice. The Gemma Terms of Use and the page "Intended use statement" were not read.
 - The version of uv that ran the conversion is not recorded in the run's log.
 - The commit that the run used is not recorded in the run's log. The row "Commit" in the table "The run" says which script it is taken to be.
-- The fault in torch's math library is still there; the test and the script only avoid it. Whether an exporter computed a constant with such a first call and wrote it into a converted file was not looked at.
+- The fault in torch's math library is still there. The test and the script make one small call first so as not to meet it; the script has not been run since that call was added. Whether an exporter computed a constant in a faulty first call and wrote it into a converted file was not looked at.
