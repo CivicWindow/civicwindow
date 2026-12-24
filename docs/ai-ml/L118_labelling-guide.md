@@ -35,7 +35,7 @@ A second judge's file can be given with `--second`; the ranking report then adds
 
 **The batch:** a random draw from the kept pairs with a recorded seed, made before the owner's review. Its size is not set. `owner_sheet make` draws it, with `--batch-size` and `--batch-seed`. No batch has been drawn. No agreement threshold is set, and nothing passes or fails on agreement or kappa.
 
-**Privacy:** interest descriptions are written for this set; none comes from a person. Only such descriptions, and records whose source terms allow it, are given to a judge.
+**Privacy and sources:** interest descriptions are written for this set; none comes from a person. A judge gets only such descriptions, and records whose source terms allow it or whose titles the project owner has allowed to be read. On 2026-12-23 the project owner allowed this for one source and for the AI model that the project worked with then: it may read public meeting titles from the public Legistar web API to label them. This is the project's own decision, not a term of the source. No terms of use were found for that API: [`terms.csv`](../../ml/datasets/records/terms.csv) says so for each client. That is no permission to publish or redistribute a title.
 
 ## Pairing plan
 
