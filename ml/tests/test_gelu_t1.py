@@ -1,6 +1,5 @@
 # Enforcement: pytest runs this file and Ruff checks it, both in the python-checks
-# job of CI; the job first runs on the first pull request after the repository is
-# published, and review is the check until then.
+# job of CI.
 """Checks of T-1 and the attention fix (B-CAT) in ``conversion/convert_models.py``.
 
 T-1 is EmbeddingGemma 2's tanh GELU written as x / (1 + exp(-2u)). Every
