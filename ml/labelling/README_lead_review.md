@@ -34,6 +34,8 @@ It writes `lead_labels_100.jsonl`, one row for each held-out record:
 
 The command stops if a record is missing or stands in the wrong sheet, if the cell `labels` is empty or unclear, if a row under the header has text past the last column or under a column that the sheet doesn't have, if an answer differs from one of the two labels files and isn't settled, or if a settled row is for an answer that didn't differ from the file of `--labels-before`. A line that has text but no record is refused too. Blank extra cells are no fault. On a record's line, the cells `number` and `title` are not read: a second answer typed there is not noticed. No message names a record. For the answers that aren't settled, and for a settled row that is refused because the answer didn't differ, the message gives the file and the lines in it, and the header is line 1. In a spreadsheet program the line is the row, unless a cell in that row or in a row above it has a line break.
 
+If a label was changed for a record whose blind answer agreed with the file of `--labels-before`, the command refuses either way: without a settled row for the record it counts the answer as one that differs and isn't settled, and with a row it counts the row as one for an answer that didn't differ. The call goes through again when the record has its earlier labels again in the file of `--labels` and has no row in the file of `--settled`.
+
 When they succeed, both commands print the sha256 of each file they read.
 
 **Never commit the sheets or the files that these commands write.** They stay under `handoff/local/`.
