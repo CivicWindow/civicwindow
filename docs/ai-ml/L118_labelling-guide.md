@@ -28,13 +28,12 @@ Of a pair, the judge sees the pair id, the interest description, the municipalit
 
 The primary judge is an AI model, and the baseline report names it. The owner reviews a random batch of its labels. **Labels come from the primary judge and the owner's review only; no other judge is a label source.**
 
-1. **Primary:** an AI model judges every pair.
-2. **Second judge, required on the baseline:** a second AI model labels every pair, blind, with the same frozen prompt. A judge that has seen the ranking's output doesn't judge. **Blind, then compare:** the second judge never sees the primary's label; the ranking command compares the two blind labels pair by pair and lists every pair where they differ (`flags` in the report), and percent agreement and Cohen's kappa come from that same comparison, each with its count of pairs. Both files carry the same `prompt_sha256`; the checker refuses a second file on another prompt, with a pair outside the primary file, or with a pair of that file left out. The ranking command refuses a run without the second judge's file and writes the agreement and each file's `judge_id` values into its report.
-3. **Owner review:** the owner reviews a randomized batch and every pair that the two judges labelled differently, in one blind sheet that doesn't say which is which. Where the owner's label differs, the owner's label counts. The report gives the primary judge's error rate against the owner with its own 95% Wilson interval, apart from the judge-to-judge figures. It counts the randomized batch only, because the disagreements aren't a random draw. It also gives, for each of the primary judge's labels, how many pairs of the batch have it and in how many of them the owner gave another label, as counts, without a rate or an interval (`by_label`). How the owner settled the disagreements stands beside it (`owner_disagreements`).
+1. **Primary:** an AI model judges every pair. It judges blind, with one frozen prompt. A judge that has seen the ranking's output doesn't judge.
+2. **Owner review:** the owner reviews a randomized batch. The review is blind. Where the owner's label differs, the owner's label counts. The report gives the judge's error rate against the owner with its 95% Wilson interval, and for each of the judge's labels how many pairs of the batch have it and in how many the owner gave another label (`by_label`).
 
-The second judge never changes a label. This draft has no optimized-track path; on that track another model may only flag disagreements, behind the licence gate, never on the baseline and never as a label source. Record a neutral mark for each judge in `judge_id`, and keep the prompt used with the data.
+The second judge never changes a label. This draft has no optimized-track path; on that track another model may only flag disagreements, behind the licence gate, never on the baseline and never as a label source. Record a neutral mark for each judge in `judge_id`, and keep the prompt used with the data. A second judge's file can be given with `--second`; it adds the agreement figures, nothing passes or fails on them, and it is never a label source. Then the second judge labels every pair. **Blind, then compare:** the second judge never sees the primary's label; the ranking command compares the two blind labels pair by pair and lists every pair where they differ (`flags` in the report), and percent agreement and Cohen's kappa come from that same comparison, each with its count of pairs. Both files carry the same `prompt_sha256`; the checker refuses a second file on another prompt, with a pair outside the primary file, or with a pair of that file left out.
 
-**The shares:** the second judge labels every pair. The owner's batch has 150 pairs, or all the kept pairs if there are fewer. It is drawn with a recorded seed, before the owner's review, and stratified by the primary judge's label: each label gets its share of the batch and at least 5 pairs, or all that it has. `owner_sheet make` draws it, with `--batch-size` and `--batch-seed`; if fewer than 150 pairs are kept, `--batch-size` is their number. No batch has been drawn. No agreement threshold is set, and nothing passes or fails on agreement or kappa. Every disagreement goes to the owner.
+**The batch:** a random draw from the kept pairs with a recorded seed, made before the owner's review. The project owner sets its size when the pairs are there. `owner_sheet make` draws it, with `--batch-size` and `--batch-seed`. No batch has been drawn. No agreement threshold is set, and nothing passes or fails on agreement or kappa.
 
 **Privacy:** interest descriptions are written for this set; none comes from a person. Only such descriptions, and records whose source terms allow it, are given to a judge.
 
@@ -48,7 +47,7 @@ At least 150 pairs and at least 30 near-matches (L118). **Proposed, not decided:
 | 4 | searched for on purpose as near-matches: same topic, other place, time or body |
 | 3 | seeded random records |
 
-Labels come only from judging, never from how a pair was found. If fewer than 30 near-matches result, add near-match candidates and judge again.
+Labels come only from judging, never from how a pair was found. If fewer than 30 near-matches result, add near-match candidates and judge again. Do that before the owner's batch is drawn.
 
 `make_pairs` follows this plan. The model's top results and the near-match candidates come from two lists, with one JSON object per line that holds `interest_id` and `source_id`, best first. The random records are drawn by the seed. A record is used once for each interest. The `pair_id` comes from a hash and the pairs stand in its order, so neither tells how a pair was found. The pairs file holds record titles and is never committed: `make_pairs` refuses an `--out` inside the repository.
 
@@ -60,10 +59,10 @@ One JSON object per line; one judge per file (primary, second, owner review). Fi
 
 ```
 python -m ml.evaluation.relevance.make_pairs --corpus corpus.jsonl --top top.jsonl --near near.jsonl --seed 31 --out DIR/pairs.jsonl
-python -m ml.evaluation.relevance.judgments DIR/primary.jsonl --second DIR/second.jsonl --min-pairs 150 --min-near-match 30
-python -m ml.evaluation.relevance.owner_sheet make --judgments DIR/primary.jsonl --second DIR/second.jsonl --batch-size 150 --batch-seed 51 --out-ids DIR/owner_ids.txt --out DIR/owner_sheet.csv
+python -m ml.evaluation.relevance.judgments DIR/primary.jsonl --min-pairs 150 --min-near-match 30
+python -m ml.evaluation.relevance.owner_sheet make --judgments DIR/primary.jsonl --batch-size N --batch-seed 51 --out-ids DIR/owner_ids.txt --out DIR/owner_sheet.csv
 python -m ml.evaluation.relevance.owner_sheet read --sheet DIR/owner_sheet_filled.csv --out DIR/owner_answers.jsonl
-python -m ml.evaluation.relevance.rank --judgments DIR/primary.jsonl --second DIR/second.jsonl --review DIR/owner.jsonl --batch-size 150 --batch-seed 51 --seed 1 --out DIR/report.json
+python -m ml.evaluation.relevance.rank --judgments DIR/primary.jsonl --review DIR/owner.jsonl --batch-size N --batch-seed 51 --seed 1 --out DIR/report.json
 ```
 
 DIR is a folder outside the repository.
@@ -94,12 +93,12 @@ python -m ml.evaluation.relevance.top_list check --seed 1
 python -m ml.evaluation.relevance.top_list write --corpus corpus.jsonl --seed 1 --out DIR/top.jsonl
 python -m ml.evaluation.relevance.near_list --corpus corpus.jsonl --seed 41 --out DIR/near.jsonl
 python -m ml.evaluation.relevance.judge_record write --pairs DIR/pairs.jsonl --answers DIR/answers_1.jsonl --judge-id judge_1 --model-id ID --prompt prompt.txt --date YYYY-MM-DD --out DIR/record_1.jsonl
-python -m ml.evaluation.relevance.judge_record keep --first DIR/record_1.jsonl --second DIR/record_2.jsonl --out-ids DIR/kept_ids.txt --out-first DIR/kept_1.jsonl --out-second DIR/kept_2.jsonl
-python -m ml.evaluation.relevance.public_pairs make --judgments DIR/primary.jsonl --second DIR/second.jsonl --review DIR/owner.jsonl --out PUBLIC
+python -m ml.evaluation.relevance.judge_record keep --first DIR/record_1.jsonl --out-ids DIR/kept_ids.txt --out-first DIR/kept_1.jsonl
+python -m ml.evaluation.relevance.public_pairs make --judgments DIR/primary.jsonl --review DIR/owner.jsonl --out PUBLIC
 python -m ml.evaluation.relevance.public_pairs restore --public PUBLIC --corpus corpus.jsonl --judge judge_1 --out DIR/restored_primary.jsonl
 ```
 
-A judge that refuses a pair answers with the label `refused`. `judge_record write` keeps that value next to the model, the prompt's sha256 and the date. `judge_record keep` then leaves the pair out for both judges, and `sheet join` takes its files with `--ids`. The baseline report says how many pairs were left out. Each judge's own report says why.
+A judge that refuses a pair answers with the label `refused`. `judge_record write` keeps that value next to the model, the prompt's sha256 and the date. `judge_record keep` then leaves the pair out, for both judges if there are two, and `sheet join` takes its files with `--ids`. The baseline report says how many pairs were left out. Each judge's own report says why.
 
 From the folder `ml`, each command also runs as `python evaluation/run_relevance.py`, the command's name and its arguments.
 
