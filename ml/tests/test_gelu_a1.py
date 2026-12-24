@@ -1,6 +1,5 @@
 # Enforcement: pytest runs this file and Ruff checks it, both in the python-checks
-# job of CI; the job first runs on the first pull request after the repository is
-# published, and review is the check until then.
+# job of CI.
 """Checks of the exact-GELU formula (a-1) in ``conversion/convert_models.py``.
 
 The first test needs only the standard library, so it runs in CI and on Windows.
@@ -38,14 +37,19 @@ def load_script():
     return module
 
 
-def test_a1_in_float64_matches_erfc() -> None:
-    """Fail when the formula's steps or constants no longer give exact GELU."""
-    script = load_script()
+def largest_float64_error(script):
+    """Return the largest error of the script's formula against math.erfc."""
     worst = 0.0
     for number in range(-12_000, 12_001):
         x = number / 1000.0
         exact = 0.5 * x * math.erfc(-x / math.sqrt(2.0))
         worst = max(worst, abs(script.exact_gelu_a1_float(x) - exact))
+    return worst
+
+
+def test_a1_in_float64_matches_erfc() -> None:
+    """Fail when the formula's steps or constants no longer give exact GELU."""
+    worst = largest_float64_error(load_script())
     assert worst <= FLOAT64_LIMIT, f"largest error {worst:.3e}, limit {FLOAT64_LIMIT}"
 
 
@@ -101,13 +105,20 @@ def failure_message(torch, numpy, rows):
     return band_table(rows) + "\n" + setup
 
 
-def test_a1_in_torch_is_no_worse_than_torchs_own_gelu() -> None:
-    """Fail when a-1 in float32 is worse than torch's GELU, by band and sign."""
+def torch_and_numpy():
+    """Return torch and numpy, or skip the test where they are not installed."""
     torch = pytest.importorskip(
         "torch", reason="needs the conversion extra; runs under WSL"
     )
     numpy = pytest.importorskip("numpy")
-    script = load_script()
+    # Intel MKL can compute a process's first many-thread call in low accuracy.
+    # One element runs on one thread, so this call settles it first.
+    torch.exp(torch.zeros(1))
+    return torch, numpy
+
+
+def torch_rows(torch, numpy, script):
+    """Return the band rows of the script's formula in float32, on the grid."""
     module = script.make_exact_gelu_a1().eval()
     grid = numpy.linspace(-12.0, 12.0, 100_001).astype(numpy.float32)
     x32 = torch.from_numpy(grid)
@@ -116,7 +127,55 @@ def test_a1_in_torch_is_no_worse_than_torchs_own_gelu() -> None:
         g32 = gelu(x32).numpy().astype(numpy.float64)
         g64 = gelu(x32.double()).numpy()
         a1 = module(x32).numpy().astype(numpy.float64)
-    rows = band_rows(numpy, grid, g32, g64, a1)
+    return band_rows(numpy, grid, g32, g64, a1)
+
+
+def test_a1_in_torch_is_no_worse_than_torchs_own_gelu() -> None:
+    """Fail when a-1 in float32 is worse than torch's GELU, by band and sign."""
+    torch, numpy = torch_and_numpy()
+    rows = torch_rows(torch, numpy, load_script())
     # The message holds the setup, so a failure shows which torch build ran it.
     message = failure_message(torch, numpy, rows)
     assert all(r["clause1"] and r["clause2"] for r in rows), message
+
+
+def wrong_constant(script):
+    """Round the square root of one half to four digits."""
+    script.GELU_SQRT_HALF = 0.7071
+
+
+def missing_step(script):
+    """Leave out the last step for a negative z, which takes 2 - e."""
+    right = script.exact_gelu_a1
+    script.exact_gelu_a1 = lambda x, exp, clamp_max, where: right(
+        x, exp, clamp_max, lambda test, first, second: second
+    )
+
+
+def inexact_exp(script):
+    """Make every exp too large by one part in 10,000."""
+    right = script.exact_gelu_a1
+    script.exact_gelu_a1 = lambda x, exp, clamp_max, where: right(
+        x, lambda value: exp(value) * 1.0001, clamp_max, where
+    )
+
+
+WRONG_FORMULAS = (wrong_constant, missing_step, inexact_exp)
+
+
+@pytest.mark.parametrize("spoil", WRONG_FORMULAS)
+def test_a_wrong_formula_fails_in_float64(spoil) -> None:
+    """Fail when the float64 check would let a wrong formula pass."""
+    script = load_script()
+    spoil(script)
+    assert largest_float64_error(script) > FLOAT64_LIMIT
+
+
+@pytest.mark.parametrize("spoil", WRONG_FORMULAS)
+def test_a_wrong_formula_fails_in_torch(spoil) -> None:
+    """Fail when the one-element call would hide a wrong formula."""
+    torch, numpy = torch_and_numpy()
+    script = load_script()
+    spoil(script)
+    rows = torch_rows(torch, numpy, script)
+    assert not all(r["clause1"] and r["clause2"] for r in rows), band_table(rows)

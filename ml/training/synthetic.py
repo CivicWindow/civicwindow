@@ -88,6 +88,9 @@ FILLER_WORDS: tuple[str, ...] = (
 SECOND_LABEL_RATE = 0.2
 CUES_PER_LABEL = 3
 FILLER_PER_TEXT = 6
+# One made-up record for train.py --show-sample, in words of the lists above: no real
+# record is read or quoted.
+SAMPLE_TEXT = "the council will review a proposal on rent and parking"
 
 
 def generate(seed: int, size: int) -> list[dict[str, object]]:

@@ -1202,3 +1202,289 @@ def test_t11_rows_without_a_topic_of_v1_start_no_run(
     with pytest.raises(ValueError, match="topics that v1 adds"):
         train.run(tiny_config, tmp_path / "run", path, model_factory=no_model)
     assert not (tmp_path / "run").exists()
+
+
+# T-31: rows whose texts repeat or nearly repeat stay on one side.
+
+
+def _split_row(index: int, text: str, label: str) -> dict[str, Any]:
+    """Return one made-up row."""
+    return {"id": f"syn-{index:03d}", "text": text, "labels": [label]}
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_t31_repeated_texts_stay_on_one_side(seed: int) -> None:
+    """Check no text has rows on both sides when only its number changes."""
+    texts = [
+        (f"{label} {part} hearing", label)
+        for label in LABELS
+        for part in ("first", "second")
+        for _ in range(3)
+    ]
+    rows = [
+        _split_row(i, f"{text} {2020 + i}", label)
+        for i, (text, label) in enumerate(texts)
+    ]
+    size = 3 * len(LABELS)
+    train_rows, held = data.split(rows, seed, size)
+    assert (len(train_rows), len(held)) == (len(rows) - size, size)
+    sides = [{r["text"].rsplit(" ", 1)[0] for r in side} for side in (train_rows, held)]
+    assert not sides[0] & sides[1]
+    assert {label for r in held for label in r["labels"]} == set(LABELS)
+
+
+@pytest.mark.parametrize(
+    ("other", "together"),
+    [
+        ("BILL 12/8 ON PARKS.", True),
+        ("Bill, May 5, 2026, on parks", True),
+        ("Bill 3 on park", True),
+        ("Bill 3 on perks", True),
+        ("Bill 3rd on parks", True),
+        ("Bill 3 on pork", False),
+        ("Bill 3 on the parks", False),
+    ],
+)
+def test_t31_a_number_a_date_or_one_letter_does_not_part_texts(
+    other: str, together: bool
+) -> None:
+    """Check which texts count as a repeat of one title."""
+    rows = [_split_row(0, "Bill 3 on parks", "housing"), _split_row(1, other, "taxes")]
+    assert data.text_groups(rows) == ([[0, 1], [0, 1]] if together else [[0], [1]])
+
+
+def test_t31_texts_of_numbers_only_or_signs_only() -> None:
+    """Check numbers of one form go together, and two equal texts of signs."""
+    texts = ["12-7", "13/8", "...", "?!", "..."]
+    rows = [_split_row(i, text, "housing") for i, text in enumerate(texts)]
+    assert data.text_groups(rows) == [[0, 1], [0, 1], [2, 4], [3], [2, 4]]
+    assert data.near_key("June 1st") == data.near_key("June 2nd")
+    assert not data.near(data.near_key("June 1st"), data.near_key("May 1st"))
+
+
+def test_t31_two_texts_go_together_by_way_of_a_third() -> None:
+    """Check a chain of near repeats makes one group for all its rows."""
+    texts = ["Bill on parks", "Bill on perk", "Bill on perks"]
+    rows = [_split_row(i, text, "housing") for i, text in enumerate(texts)]
+    assert [sorted(group) for group in data.text_groups(rows)] == [[0, 1, 2]] * 3
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_t31_with_no_repeated_text_the_draw_goes_row_by_row(seed: int) -> None:
+    """Check the eval rows are those of a draw by position, as before T-31."""
+    rows = synthetic.generate(1116, 90)
+    assert all(len(group) == 1 for group in data.text_groups(rows))
+    order = list(range(90))
+    random.Random(seed).shuffle(order)
+    held: list[int] = []
+    for label in LABELS:
+        if not any(label in rows[i]["labels"] for i in held):
+            held.append(next(i for i in order if label in rows[i]["labels"]))
+    held += [i for i in order if i not in held][: 18 - len(held)]
+    expected = [row for i, row in enumerate(rows) if i in held]
+    assert data.split(rows, seed, 18)[1] == expected
+
+
+@pytest.mark.parametrize(
+    ("label", "message"), [("taxes", "no room"), ("housing", "only 1 of 2")]
+)
+def test_t31_a_group_that_does_not_fit_is_refused(label: str, message: str) -> None:
+    """Check three rows with one text are not parted to fill two places."""
+    rows = [_split_row(i, f"notice {i}", label) for i in range(3)]
+    rows.append(_split_row(3, "a shelter opens", "housing"))
+    with pytest.raises(ValueError, match=message):
+        data.split(rows, 1116, 2)
+
+
+def test_t31_a_group_with_two_labels_takes_both_places() -> None:
+    """Check no place is kept for a label that the group itself brings."""
+    rows = [_split_row(i, f"notice {i}", "housing") for i in range(2)]
+    for row in rows:
+        row["labels"] = list(data.LABEL_IDS[:2])
+    rows.append(_split_row(2, "a shelter opens", data.LABEL_IDS[1]))
+    assert data.text_groups(rows) == [[0, 1], [0, 1], [2]]
+    assert data.split(rows, 1116, 2) == (rows[2:], rows[:2])
+
+
+# T-32: --split-only and its counts.
+
+
+def test_t32_split_only_prints_counts_and_writes_nothing(
+    tiny_config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Check --split-only prints the counts, no id and no text, and makes no folder."""
+    size = len(LABELS)
+    rows = [_split_row(i, f"{label} opens", label) for i, label in enumerate(LABELS)]
+    rows += [_split_row(size + i, f"notice {i}", "housing") for i in range(3)]
+    path, out = tmp_path / "rows.jsonl", tmp_path / "run"
+    synthetic.write_jsonl(rows, path)
+    argv = ["--config", str(tiny_config), "--data", str(path), "--out", str(out)]
+    assert train.main([*argv, "--split-only"]) == 0
+    printed = capsys.readouterr().out
+    assert json.loads(printed) == {
+        "train": 3,
+        "eval": size,
+        "rows_with_an_exact_repeat": 0,
+        "rows_with_a_near_repeat": 3,
+        "largest_group": 3,
+        "eval_texts": size,
+        "eval_rows_exact_in_train": 0,
+        "eval_rows_near_in_train": 0,
+    }
+    assert not out.exists()
+    assert "syn-" not in printed and "notice" not in printed
+    assert train.split_only(tiny_config)["eval"] == size
+
+
+def test_t32_the_counts_see_a_text_on_both_sides() -> None:
+    """Check a split that parts one text is counted as such."""
+    texts = ["notice 1", "a shelter opens", "notice 1", "notice 2"]
+    rows = [_split_row(i, text, "housing") for i, text in enumerate(texts)]
+    assert data.split_counts(rows[:2], rows[2:]) == {
+        "train": 2,
+        "eval": 2,
+        "rows_with_an_exact_repeat": 2,
+        "rows_with_a_near_repeat": 3,
+        "largest_group": 3,
+        "eval_texts": 1,
+        "eval_rows_exact_in_train": 1,
+        "eval_rows_near_in_train": 2,
+    }
+
+
+# T-33: --show-sample.
+
+SAMPLE_FIELDS = {
+    "text",
+    "label",
+    "confidence",
+    "probabilities",
+    "threshold",
+    "topics",
+    "model_sha256",
+}
+
+
+def _sample_argv(config: Path, out: Path) -> list[str]:
+    """Return the call that shows the sample record of the run in ``out``."""
+    return ["--config", str(config), "--out", str(out), "--show-sample"]
+
+
+def _tree(folder: Path) -> tuple[list[str], dict[str, str]]:
+    """Return every name under ``folder`` and the hash of each file."""
+    names = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*"))
+    return names, train.file_hashes(folder)
+
+
+def test_t33_a_finished_run_shows_the_sample_record(
+    tiny_config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Check one JSON line from the run's checkpoint, the same twice, and no write."""
+    out, other = tmp_path / "run", tmp_path / "other"
+    record = _tiny_run(tiny_config, out)
+    _tiny_run(tiny_config, other, train_seed=8)
+    before = _tree(out)
+    capsys.readouterr()
+    lines = []
+    for folder in (out, out, other):
+        assert train.main(_sample_argv(tiny_config, folder)) == 0
+        lines.append(capsys.readouterr().out)
+    assert lines[0] == lines[1]
+    assert lines[0].count("\n") == 1
+    shown = json.loads(lines[0])
+    assert set(shown) == SAMPLE_FIELDS
+    assert shown["text"] == synthetic.SAMPLE_TEXT
+    probabilities = shown["probabilities"]
+    assert set(probabilities) == set(LABELS) and len(probabilities) == 13
+    assert all(0.0 <= p <= 1.0 for p in probabilities.values())
+    assert probabilities[shown["label"]] == max(probabilities.values())
+    assert shown["confidence"] == probabilities[shown["label"]]
+    assert shown["threshold"] == 0.5
+    assert shown["topics"] == [t for t in LABELS if probabilities[t] >= 0.5]
+    assert shown["model_sha256"] == record["checkpoint_files"]["model.safetensors"]
+    assert json.loads(lines[2])["probabilities"] != probabilities
+    assert _tree(out) == before
+
+
+def test_t33_a_tie_goes_to_the_first_topic(
+    tiny_config: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check a tie names the first topic, and a label stands with no topic reached."""
+    checkpoint = tmp_path / "checkpoint"
+    checkpoint.mkdir()
+    (checkpoint / "model.safetensors").write_bytes(b"")
+    probs = [0.1] * len(LABELS)
+    probs[2] = probs[5] = 0.4
+
+    def no_weights(config: dict, folder: Path) -> tuple[torch.nn.Module, None]:
+        return torch.nn.Identity(), None
+
+    monkeypatch.setattr(train, "checkpoint_model", no_weights)
+    monkeypatch.setattr(train, "predict", lambda *args: [probs])
+    shown = train.show_sample(tiny_config, tmp_path)
+    assert (shown["label"], shown["confidence"]) == (LABELS[2], 0.4)
+    assert shown["topics"] == []
+
+
+@pytest.mark.parametrize("made", [False, True], ids=["no_folder", "no_checkpoint"])
+def test_t33_a_folder_without_a_checkpoint_is_refused(
+    tiny_config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], made: bool
+) -> None:
+    """Check exit 2 and one line, and nothing written, with no model to load."""
+    out = tmp_path / "run"
+    if made:
+        out.mkdir()
+    assert train.main(_sample_argv(tiny_config, out)) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("refused: no checkpoint model file: ")
+    assert captured.err.count("\n") == 1
+    assert out.exists() == made
+    assert not made or not list(out.iterdir())
+
+
+@pytest.mark.parametrize(
+    "names",
+    [(LABELS[1], LABELS[0], *LABELS[2:]), LABELS[:9]],
+    ids=["two_swapped", "the_nine_of_v0"],
+)
+def test_t33_a_checkpoint_with_other_labels_is_refused(
+    tiny_config: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    names: tuple[str, ...],
+) -> None:
+    """Check label ids that are not LABEL_IDS, in that order, are refused."""
+    out = tmp_path / "run"
+    _tiny_run(tiny_config, out)
+    path = out / "checkpoint" / "config.json"
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    saved["id2label"] = {str(i): name for i, name in enumerate(names)}
+    saved["label2id"] = {name: i for i, name in enumerate(names)}
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    capsys.readouterr()
+    assert train.main(_sample_argv(tiny_config, out)) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    refusal = "refused: the checkpoint's label ids are not those of LABEL_IDS"
+    assert captured.err.endswith(refusal + "\n")
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [["--data", "rows.jsonl"], ["--train-seed", "8"], ["--split-only"]],
+    ids=["data", "train_seed", "split_only"],
+)
+def test_t33_show_sample_goes_with_config_and_out_only(
+    tiny_config: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    extra: list[str],
+) -> None:
+    """Check another argument is refused before any file of the run is looked at."""
+    out = tmp_path / "run"
+    assert train.main([*_sample_argv(tiny_config, out), *extra]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "refused: --show-sample takes only --config and --out\n"
+    assert not out.exists()
