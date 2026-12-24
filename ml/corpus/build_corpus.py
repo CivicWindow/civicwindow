@@ -20,6 +20,8 @@ Outputs:
                        titles that the cleaning changed, and the total
   corpus_header.json   the input hashes, this file's sha256, the id-list hash
 
+An --out inside the repository is refused, because corpus.jsonl holds titles.
+
 The four are written through ml/labelling/_atomic_write.py: all or none. A
 failed write leaves none of them behind, and the out folder goes too if this
 run made it.
@@ -63,6 +65,7 @@ OUTPUT_FILES = (
     "corpus_counts.json",
     "corpus_header.json",
 )
+REPO_ROOT = Path(__file__).resolve().parents[2]
 SUMS_LINE = re.compile(r"^([0-9a-fA-F]{64}) [ *](.+)$")
 # The privacy scan. A key is a run of 40 or more of A-Z a-z 0-9 _ -, searched
 # within a value. A token parameter
@@ -361,6 +364,8 @@ def build(copy, sums, out):
     NoHardLinkError, and nothing is written.
     """
     out = Path(out)
+    if out.resolve().is_relative_to(REPO_ROOT):
+        raise CorpusError("corpus.jsonl holds titles; --out is inside the repository")
     try:
         in_use = out.exists() and (not out.is_dir() or any(out.iterdir()))
     except OSError as err:

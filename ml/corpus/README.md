@@ -9,7 +9,7 @@
   - records are ordered by client, then MatterId. A duplicate id within a client exits 2 and names the id only.
 - **Privacy scan:** before any write, a key-like value (40 or more of `A-Z a-z 0-9 _ -`) or a `token=` value exits 2. The message names the id and the field, never the value.
 - **Outputs** (`<out>` must be empty or new):
-  - `corpus.jsonl`: the records, with text. It stays local and is never staged.
+  - `corpus.jsonl`: the records, with text. It stays local and is never staged. The command refuses an `<out>` inside the repository.
   - `corpus_manifest.csv`: `id,client,title_sha256`.
   - `corpus_counts.json`: counts per client, the null-title count, the count of titles that the cleaning changed, and the total.
   - `corpus_header.json`: the copy folder name; the sha256 of the sums file, `run_report.json` and `build_corpus.py`; and the sha256 of the id list.
