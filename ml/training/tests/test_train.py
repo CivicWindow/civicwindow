@@ -1488,3 +1488,47 @@ def test_t33_show_sample_goes_with_config_and_out_only(
     assert captured.out == ""
     assert captured.err == "refused: --show-sample takes only --config and --out\n"
     assert not out.exists()
+
+
+# T-34: a call on one element follows the thread count.
+
+
+class _ModelAskedError(Exception):
+    """End a run as soon as it asks for its model."""
+
+
+@pytest.mark.parametrize("sample", [False, True], ids=["training", "show_sample"])
+def test_t34_a_call_on_one_element_comes_before_the_model(
+    tiny_config: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    sample: bool,
+) -> None:
+    """Check torch.exp on one element after the thread count, before any model."""
+    calls: list[tuple[str, int]] = []
+    set_threads, exp = torch.set_num_threads, torch.exp
+
+    def seen_threads(number: int) -> None:
+        calls.append(("threads", number))
+        set_threads(number)
+
+    def seen_exp(values: torch.Tensor) -> torch.Tensor:
+        calls.append(("exp", values.numel()))
+        return exp(values)
+
+    def no_model(*args: object) -> None:
+        raise _ModelAskedError
+
+    monkeypatch.setattr(torch, "set_num_threads", seen_threads)
+    monkeypatch.setattr(torch, "exp", seen_exp)
+    monkeypatch.setattr(train, "checkpoint_model", no_model)
+    out = tmp_path / "run"
+    if sample:
+        (out / "checkpoint").mkdir(parents=True)
+        (out / "checkpoint" / "model.safetensors").write_bytes(b"")
+    with pytest.raises(_ModelAskedError):
+        if sample:
+            train.show_sample(tiny_config, out)
+        else:
+            train.run(tiny_config, out, model_factory=no_model)
+    assert calls == [("threads", 1), ("exp", 1)]

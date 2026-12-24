@@ -111,4 +111,5 @@ uv run --locked --offline python train.py --config config_labels_1.toml --data <
 | `checkpoint_bytes` | the checkpoint size, in bytes |
 
 - **To check a repeat:** run twice on the CPU, with the same config and the same seed, into two new directories. The two hashes of `model.safetensors` in `checkpoint_files` must be equal, and every value in `metrics` must match within 1e-6. Two runs that score zero everywhere show nothing by their scores.
+- **One call before the model:** a training run and `--show-sample` call `torch.exp` on one element right after they set the thread count, because a first loss can differ from one process to the next: measured on one computer, in 40 new processes without the call one gave another first loss, in 40 with it none did, and which call goes wrong is not known.
 - **Design and test map:** see `docs/ai-ml/L116-scored-finetune.md`.
