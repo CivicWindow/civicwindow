@@ -1,6 +1,6 @@
 # Validation strategy
 
-**Status:** Planned checks; the build files, the test libraries and two example tests exist, but no build or check has run (the first CI run after publication is the first run). Nothing is claimed beyond the example tests until that run.
+**Status:** Some checks run and some are planned; the sections below say which. Four CI workflows run on every pull request into `dev` or `main` ([required checks](../operations/REQUIRED_CHECKS.md)). A result is claimed only where a run shows it.
 
 Role checks cover owned behavior and public contracts with declared inputs. Producer/consumer tests exercise both real implementations and controlled substitutes. Workflow tests cover fresh sparse setup, absent/altered dependencies, selective ticket promotion, candidate changes, dirty-work preservation and fixed release identity. Full integration tests use real selected modules. Device tests cover model loading, inference, offline search, retrieval recovery and notification permissions.
 
@@ -50,16 +50,16 @@ Coverage is measured and reported. It has no failing threshold anywhere: no stan
 - **Kotlin JVM projects:** no coverage is set up. `:modules:data:legistar` is a Kotlin JVM project with sources, and how its coverage is measured is not decided yet.
 - **Python:** `pytest --cov --cov-branch --cov-report=term-missing`, run from `ml/`. The data file `.coverage` and the folder `htmlcov/` are ignored by version control.
 
-None of these has run yet.
+On every pull request into `dev` or `main`, the `android-unit-tests` job makes the unit-test coverage report and the `python-checks` job runs the `pytest` command above. This page records no run of the device-test coverage report.
 
 ## Running the tests
 
-Every command below is **not yet run**. Gradle tasks run with the Gradle wrapper at the repository root; the setup steps are in [the development environment guide](../operations/DEV_ENVIRONMENT.md#first-run-the-gradle-wrapper).
+On every pull request into `dev` or `main`, CI runs `testDebugUnitTest`, `assembleDebugAndroidTest`, the `test` tasks of `:contracts`, `:modules:data:legistar` and `build-logic`, and `pytest`. `connectedDebugAndroidTest` is run by hand. Gradle tasks run with the Gradle wrapper at the repository root; the setup steps are in [the development environment guide](../operations/DEV_ENVIRONMENT.md#first-run-the-gradle-wrapper).
 
 | layer | where it lives | command | note |
 |---|---|---|---|
 | unit, Kotlin on Android | `src/test/kotlin/` | `testDebugUnitTest`, for example `:app:testDebugUnitTest` | part of `check` |
-| unit, Kotlin JVM | `src/test/kotlin/` in `:contracts` and `:modules:data:legistar`, and `build-logic/src/test/kotlin/` | `test` | `:contracts` has no sources yet. `build-logic` is an included build with its own `test` task; how the root build calls it is open and is confirmed at the first build |
+| unit, Kotlin JVM | `src/test/kotlin/` in `:contracts` and `:modules:data:legistar`, and `build-logic/src/test/kotlin/` | `test` | `:contracts` has no sources yet. `build-logic` is an included build with its own `test` task; the root build calls it as `:build-logic:test` |
 | unit, Python | `ml/tests/` | `pytest`, run from `ml/` | |
 | contract, producer and consumer | `tests/contracts/` | none yet | planned |
 | integration | `tests/integration/` | none yet | planned |
@@ -72,4 +72,4 @@ The weekly test that every lead takes part in is described in the [ticket-board 
 
 The first ticket that adds a screen carries an accessibility check, using the Compose test tools and the lint run, and the device check covers the screen reader.
 
-**Enforcement:** `testDebugUnitTest`, `test` and `pytest` fail on a failing test, and `assembleDebugAndroidTest` fails when the device tests do not compile; none has run yet. The naming rules, the substitute labels and the coverage reports have no check yet: review is the check until one is added under the "Adding a tool, package or dependency" rule of the coding standards.
+**Enforcement:** `testDebugUnitTest`, `test` and `pytest` fail on a failing test, and `assembleDebugAndroidTest` fails when the device tests do not compile. The naming rules, the substitute labels and the coverage reports have no check yet: review is the check until one is added under the "Adding a tool, package or dependency" rule of the coding standards.
