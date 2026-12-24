@@ -15,7 +15,7 @@ This tree holds development-time taxonomy, dataset manifests and approved sample
 | Style | [`ruff.toml`](../ruff.toml) at the repository root | [PEP 8](https://peps.python.org/pep-0008/), [PEP 257](https://peps.python.org/pep-0257/), import order; 88 columns |
 | Tests | [`tests/`](tests/README.md) | pytest |
 
-The training code is a project of its own in [`training/`](training/README.md), with its own `pyproject.toml` and lock file. The model conversion libraries are in the optional `conversion` extra of `pyproject.toml`, for Linux only; a plain `uv sync` is not expected to install them (not yet checked). Type checking is not adopted at this stage (ADR-0008 says when it is revisited).
+The first training ticket adds the libraries to `pyproject.toml`, and the lock file pins them then. The training code is a project of its own in [`training/`](training/README.md), with its own `pyproject.toml` and lock file. The model conversion libraries are in the optional `conversion` extra of `pyproject.toml`, for Linux only; a plain `uv sync` is not expected to install them (not yet checked). Type checking is not adopted at this stage (ADR-0008 says when it is revisited).
 
 The Python job in CI uses the same versions: it reads `.python-version`, sets up uv 0.13.7 and installs with `uv sync --locked`.
 
@@ -36,7 +36,7 @@ The commands are for Windows 10 and 11 with PowerShell 7 ([ADR-0002](../docs/adr
    uv sync
    ```
 
-   `uv.lock` is in the repository. Do not edit it by hand.
+   `uv.lock` is in the repository. Check the new file in and do not edit it by hand.
 
 4. Check that the lock file is current. CI uses this form, and it fails when `pyproject.toml` changed without a new `uv.lock`:
 
