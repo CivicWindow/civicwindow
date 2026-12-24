@@ -15,7 +15,8 @@ is unchanged. The model loads from the local copy in ``[model].source`` with
 ``local_files_only=True``; nothing is downloaded. Every write goes under ``--out``,
 which must not exist yet and must lie outside the clone.
 ``--show-sample`` trains and writes nothing: its ``--out`` is the folder of a
-finished run, whose ``checkpoint/`` it loads.
+finished run, whose ``checkpoint/`` it loads, and its ``--config`` has to be the
+settings file of that run.
 
 ``[train].device`` is ``"auto"``, ``"cpu"`` or ``"cuda"``. It is resolved once, at
 the start of the run, and the resolved device is passed down to every tensor site.
@@ -507,7 +508,13 @@ def split_only(config_path: Path, data_path: Path | None = None) -> dict[str, in
         rows = synthetic.generate(table["seed"], table["size"])
     else:
         rows = data.load_rows(data_path)
-    return data.split_counts(*data.split(rows, table["seed"], table["eval_size"]))
+    train_rows, eval_rows = data.split(rows, table["seed"], table["eval_size"])
+    counts = data.split_counts(train_rows, eval_rows)
+    # Counted here, not in split_counts: ml/evaluation calls that one with rows that
+    # have no labels.
+    trained = {label for row in train_rows for label in row["labels"]}
+    counts["topics_without_a_train_row"] = len(set(LABEL_IDS) - trained)
+    return counts
 
 
 def checkpoint_model(
@@ -530,10 +537,37 @@ def checkpoint_model(
     return model, _padded(tokenizer)
 
 
+def settings_of_run(score_file: Path) -> str:
+    """Return the ``config_sha256`` of a run's score.json; refuse a file without it."""
+    if not score_file.is_file():
+        raise FileNotFoundError(f"no score file: {score_file}")
+    try:
+        record = json.loads(score_file.read_bytes())
+    except ValueError:
+        record = None
+    found = record.get("config_sha256") if isinstance(record, dict) else None
+    if not isinstance(found, str):
+        raise ValueError(f"no config_sha256 in the score file: {score_file}")
+    return found
+
+
+def same_settings(config_path: Path, wanted: str) -> bool:
+    """Return True if ``wanted`` is the file's sha256, also with other line ends.
+
+    ``config_sha256`` is made from the file's bytes, and git may write one committed
+    file with LF in one clone and with CRLF in another.
+    """
+    raw = config_path.read_bytes()
+    unix = raw.replace(b"\r\n", b"\n")
+    forms = (raw, unix, unix.replace(b"\n", b"\r\n"))
+    return wanted in {hashlib.sha256(form).hexdigest() for form in forms}
+
+
 def show_sample(config_path: Path, out: Path) -> dict[str, Any]:
     """Return what the checkpoint of a finished run says on one made-up record.
 
-    ``out`` is that run's ``--out``. Nothing is trained and nothing is written.
+    ``out`` is that run's ``--out``, and ``config_path`` has to be its settings file.
+    Nothing is trained and nothing is written.
     ``label`` is the topic with the highest probability, on a tie the first one in
     LABEL_IDS, and ``confidence`` is that probability. ``topics`` are those at or
     above the threshold, and there may be none. The result shows that the checkpoint
@@ -545,6 +579,11 @@ def show_sample(config_path: Path, out: Path) -> dict[str, Any]:
     model_file = checkpoint / "model.safetensors"
     if not model_file.is_file():
         raise FileNotFoundError(f"no checkpoint model file: {model_file}")
+    if not same_settings(config_path, settings_of_run(out / "score.json")):
+        raise ValueError(
+            f"the bytes of the settings file, {config_path.name}, differ from those "
+            "this run was trained with"
+        )
     device = resolve_device(train_cfg["device"])
     fp16 = train_cfg["fp16"] and device.type == "cuda"
     fix_seeds(train_cfg["seed"], train_cfg["threads"])

@@ -77,7 +77,7 @@ synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► t
 - **Some titles say nothing.** Of the 200 training records, 9 have only a number as their title.
 - **No title is on both sides.** None of the 40 stands among the rows trained on, not letter for letter, and not with only its numbers in digits, its month names or one letter changed, as `data.py` compares them. A title made up only of numbers and names of months keeps its months. Titles much alike can still be parted, for example by numbers written as words, names of weekdays, a letter written onto a number (5a), a word of one letter that only one of them has, a letter that makes a word the name of a month (Marsh and March), and signs inside a word (U.S.A. and USA).
 - These are small pipeline runs on ModernBERT-base and not a claim of quality.
-- **Three earlier runs are not used.** They had the same data, seed and starting weights, so their first training step had to give the same loss, whatever the settings. It didn't. `train.py` was then changed, and the three settings ran again. The scores of the earlier runs were known by then. The data, the settings and the rule of choice stayed the same.
+- **Three earlier runs are not used.** They had the same data, seed and starting weights, so their first training step had to give the same loss, whatever the settings. It didn't. `train.py` was then changed, and the three settings ran again. The scores of the earlier runs were known by then. The data and the settings stayed the same.
 
 ### The three settings
 
@@ -91,7 +91,7 @@ All three used the seed 1116, the CPU and the threshold 0.5.
 | `config_labels_2.toml` | 5 | 5.0e-5 | 0.2753 | 0.4557 | 2.8 |
 | `config_labels_3.toml` | 10 | 2.0e-5 | 0.3022 | 0.5000 | 5.3 |
 
-**The chosen run is `config_labels_1.toml`.** The rule was fixed before any training run on these labels: the highest macro F1, and if another run is less than 0.02 below it, the one with fewer epochs, then the one with the lower number. It makes the choice repeatable. It doesn't show that one setting is better.
+**The chosen run is `config_labels_1.toml`.** The run was chosen by this rule: the highest macro F1, and if another run is less than 0.02 below it, the one with fewer epochs, then the one with the lower number. It makes the choice repeatable. It doesn't show that one setting is better.
 
 **Provisional, beside a simple rule** that always names the most frequent topic of the training rows: on the same 40 rows the chosen run has a higher macro F1 and a higher micro F1.
 
@@ -99,7 +99,7 @@ The figures of that rule and those for single topics are left out while the pers
 
 ### The repeat
 
-**Provisional, like the figures above.** With the changed `train.py`, the chosen settings ran twice on one computer, on the same data and with the same seed. Both runs have the same `model.safetensors`, sha256 `3e355f49454557e8605235845564674a6e73df637278146dfa3301cfdf5fd5e1`. The 41 scores in `metrics` (precision, recall and F1 of each topic, micro and macro F1) agree within 1e-6, so they agree to two decimals too. That doesn't show that the change to `train.py` is the reason.
+**Provisional, like the figures above.** With the changed `train.py`, the chosen settings ran twice on one computer, on the same data and with the same seed. Both runs have the same `model.safetensors`, sha256 `3e355f49454557e8605235845564674a6e73df637278146dfa3301cfdf5fd5e1`. The `score.json` files of the two runs differ in one line only, `elapsed_s`, the time of the run. So each score in `metrics` is the same in both, and agrees to two decimals too. That doesn't show that the change to `train.py` is the reason. The two files stay outside the repository, as `ml/training/README.md` says for everything that a run writes.
 
 ### One made-up record
 
