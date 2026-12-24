@@ -29,10 +29,11 @@ def judged(number, judge_id, label="relevant"):
 
 FIRST = [judged(n, "judge_1") for n in range(20)]
 BATCH = judgments.draw_ids(FIRST, 6, 51)
-# The two judges differ on one pair of the batch and on one outside it.
-INSIDE = BATCH[0]
+# The second judge differs on one pair of the batch and on one outside it.
+INSIDE, NEXT = BATCH[:2]
 OUTSIDE = next(p["pair_id"] for p in FIRST if p["pair_id"] not in BATCH)
 DISPUTED = (INSIDE, OUTSIDE)
+MANY = [judged(n, "judge_1") for n in range(40)]
 SECOND = [
     judged(n, "judge_2", "near_match" if p["pair_id"] in DISPUTED else "relevant")
     for n, p in enumerate(FIRST)
@@ -47,11 +48,12 @@ def folder(tmp_path):
     return tmp_path
 
 
-def make(folder):
-    """Run the first step; return its exit code."""
+def make(folder, second=True):
+    """Run the first step, with or without --second; return its exit code."""
     argv = ["make", "--batch-size", "6", "--batch-seed", "51"]
     argv += ["--judgments", str(folder / "first.jsonl")]
-    argv += ["--second", str(folder / "second.jsonl")]
+    if second:
+        argv += ["--second", str(folder / "second.jsonl")]
     argv += ["--out-ids", str(folder / "ids.txt"), "--out", str(folder / "sheet.csv")]
     return owner_sheet.main(argv)
 
@@ -74,31 +76,65 @@ def fill(folder, typed):
     return str(path)
 
 
-# Fails on: a group left out, a pair shown twice, or a sheet that tells them apart.
-def test_the_sheet_mixes_both_groups_and_shows_no_label(folder, capsys):
+# Fails on: a pair added or left out, a label on the sheet, or an order not seeded.
+@pytest.mark.parametrize("second", [False, True], ids=["one-judge", "second-file"])
+def test_the_sheet_holds_the_batch_and_shows_no_label(folder, capsys, second):
     """Check the columns, the ids, the seeded order, the empty cells and the counts."""
-    assert make(folder) == 0
-    wanted = sorted([*BATCH, OUTSIDE])
-    assert (folder / "ids.txt").read_text("utf-8").split() == wanted
+    assert make(folder, second) == 0
+    assert (folder / "ids.txt").read_text("utf-8").split() == BATCH
     header, *rows = read_csv(folder / "sheet.csv")
     fields = ["pair_id", "interest_text", "municipality", "record_text"]
     assert header == ["number", *fields, "label", "near_match_reason"]
     order = [row["pair_id"] for row in sheet.make_sheet(FIRST, 51)]
-    assert [row[1] for row in rows] == [name for name in order if name in wanted]
+    assert [row[1] for row in rows] == [name for name in order if name in BATCH]
     assert all(row[5:] == ["", ""] for row in rows)
-    assert capsys.readouterr().out.splitlines() == [
-        "random batch: 6",
-        "disagreements: 2",
-        "in both groups: 1",
-        "OK: 7 pairs",
+    printed = capsys.readouterr().out.splitlines()
+    assert printed == ["random batch: 6", "OK: 6 pairs"]
+
+
+# Fails on: a second judge's file taken without its checks.
+def test_a_second_file_that_leaves_out_a_pair_is_refused(folder, capsys):
+    """Check a second file that lacks one pair."""
+    (folder / "second.jsonl").unlink()
+    pair_loop.write_pairs(SECOND[1:], folder / "second.jsonl")
+    assert make(folder) == 1
+    assert "1 of 20 pairs are not in the second file" in capsys.readouterr().err
+    assert not (folder / "sheet.csv").exists()
+
+
+def batch_of(first, seed):
+    """Return the ids of a batch of ten, with a second judge who agrees."""
+    second = [dict(row, judge_id="judge_2") for row in first]
+    rows, _ = owner_sheet.choose(first, second, 10, seed)
+    return {row["pair_id"] for row in rows}
+
+
+# Fails on: a draw that changes with the order of the file, or that ignores the seed.
+def test_the_same_seed_gives_the_same_batch():
+    """Check the batch of one seed twice, and that of another seed."""
+    drawn = batch_of(MANY, 3)
+    assert len(drawn) == 10
+    assert batch_of(list(reversed(MANY)), 3) == drawn
+    assert batch_of(MANY, 4) != drawn
+
+
+# Fails on: a batch drawn by the judge's labels.
+def test_the_labels_do_not_steer_the_batch():
+    """Give six pairs outside a batch another label; the batch stays as it was."""
+    drawn = batch_of(MANY, 3)
+    rare = [row["pair_id"] for row in MANY if row["pair_id"] not in drawn][:6]
+    relabelled = [
+        judged(n, "judge_1", "irrelevant" if row["pair_id"] in rare else "relevant")
+        for n, row in enumerate(MANY)
     ]
+    assert batch_of(relabelled, 3) == drawn
 
 
 # Fails on: the spelling of a person, a short line or blank extra cells refused.
 def test_a_filled_sheet_becomes_a_judgment_file(folder):
     """Check the way from the sheet to the file that the ranking reads."""
     make(folder)
-    typed = {OUTSIDE: ("Near match", "Wrong place"), INSIDE: ("irrelevant",)}
+    typed = {NEXT: ("Near match", "Wrong place"), INSIDE: ("irrelevant",)}
     answers = str(folder / "answers.jsonl")
     argv = ["read", "--sheet", fill(folder, typed), "--out", answers]
     assert owner_sheet.main(argv) == 0
@@ -111,9 +147,9 @@ def test_a_filled_sheet_becomes_a_judgment_file(folder):
     assert sheet.main([*argv, "--out", str(folder / "owner.jsonl")]) == 0
     rows = judgments.load(folder / "owner.jsonl")
     labels = {row["pair_id"]: row["label"] for row in rows}
-    assert labels.pop(OUTSIDE) == "near_match"
+    assert labels.pop(NEXT) == "near_match"
     assert labels.pop(INSIDE) == "irrelevant"
-    assert list(labels.values()) == ["relevant"] * 5
+    assert list(labels.values()) == ["relevant"] * 4
 
 
 # Fails on: an answer dropped or guessed, or a text of the sheet in the message.

@@ -101,6 +101,25 @@ def test_make_refuses_a_bad_set(mark, near, message):
         public_pairs.make_public(judged(mark, near), judged("judge_2"), [])
 
 
+# Fails on: a public file that needs a second judge.
+def test_make_needs_no_second_file(tmp_path):
+    """Check the public file of one judge and of the owner's review."""
+    first = write(tmp_path / "first.jsonl", judged("judge_1"))
+    owner = write(tmp_path / "owner.jsonl", judged("owner")[:2])
+    out = tmp_path / "public.jsonl"
+    argv = ["make", "--judgments", first, "--review", owner, "--out", str(out)]
+    assert public_pairs.main(argv) == 0
+    rows = [json.loads(line) for line in out.read_text("utf-8").splitlines()]
+    assert [row["judge_id"] for row in rows] == ["judge_1"] * 150 + ["owner"] * 2
+
+
+# Fails on: a second judge's file taken without its checks.
+def test_make_checks_a_second_file_that_is_given():
+    """Check a second file that lacks one pair."""
+    with pytest.raises(ValueError, match="not in the second file"):
+        public_pairs.make_public(judged("judge_1"), judged("judge_2")[1:], [])
+
+
 # Fails on: a pair restored with another link, or with a record that isn't there.
 @pytest.mark.parametrize(
     ("change", "message"),
@@ -209,11 +228,44 @@ def test_keep_writes_nothing_beside_an_old_output(tmp_path, capsys):
     assert "kept_2.jsonl exists already" in capsys.readouterr().err
 
 
-# Fails on: records of two different sets put together.
+# Fails on: a step that needs a second judge.
+def test_keep_needs_no_second_record(tmp_path, capsys):
+    """Check the ids and the answers of one judge who refused one pair."""
+    record = str(write_record(tmp_path, "judge_1", refused=0))
+    ids, kept = tmp_path / "ids.txt", tmp_path / "kept_1.jsonl"
+    capsys.readouterr()
+    argv = ["keep", "--first", record, "--out-ids", str(ids), "--out-first", str(kept)]
+    assert judge_record.main(argv) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "refused by the first judge: 1",
+        "left out: 1",
+        "OK: 149 pairs",
+    ]
+    wanted = sorted(p["pair_id"] for p in PAIRS[1:])
+    assert ids.read_text("utf-8").split() == wanted
+    rows = [json.loads(line) for line in kept.read_text("utf-8").splitlines()]
+    assert sorted(row["pair_id"] for row in rows) == wanted
+
+
+# Fails on: one of the two options taken without the other.
+@pytest.mark.parametrize("alone", ["--second", "--out-second"])
+def test_keep_takes_the_second_record_and_its_output_together(tmp_path, alone):
+    """Check each of the two options by itself."""
+    record = str(write_record(tmp_path, "judge_1", refused=0))
+    argv = ["keep", "--first", record, "--out-ids", str(tmp_path / "ids.txt")]
+    argv += ["--out-first", str(tmp_path / "kept_1.jsonl"), alone, record]
+    with pytest.raises(SystemExit) as stopped:
+        judge_record.main(argv)
+    assert stopped.value.code == 2
+    assert not (tmp_path / "ids.txt").exists()
+
+
+# Fails on: records of two different sets put together, or an empty one taken as none.
 def test_keep_needs_the_same_pairs():
-    """Check a record that lacks one pair."""
-    with pytest.raises(ValueError, match="do not have the same pairs"):
-        judge_record.keep(answers(), answers()[1:])
+    """Check a record that lacks one pair, and a record with no line."""
+    for second in (answers()[1:], []):
+        with pytest.raises(ValueError, match="do not have the same pairs"):
+            judge_record.keep(answers(), second)
 
 
 # Fails on: an answer that is missing, given twice, or not in the form.

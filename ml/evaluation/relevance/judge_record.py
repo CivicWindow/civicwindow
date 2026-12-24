@@ -1,15 +1,16 @@
-"""Keep each judge's record, and leave a refused pair out for both judges.
+"""Keep each judge's record, and leave a refused pair out.
 
     python -m ml.evaluation.relevance.judge_record write --pairs PAIRS
         --answers ANSWERS --judge-id judge_1 --model-id ID --prompt PROMPT
         --date 2026-12-24 --out RECORD
-    python -m ml.evaluation.relevance.judge_record keep --first RECORD --second RECORD
-        --out-ids IDS --out-first ANSWERS --out-second ANSWERS
+    python -m ml.evaluation.relevance.judge_record keep --first RECORD
+        [--second RECORD] --out-ids IDS --out-first ANSWERS [--out-second ANSWERS]
 
 ``write`` puts the model, the prompt's sha256 and the date to every answer of one judge.
 A judge that refuses a pair gives it the label "refused", and the record keeps that
-value. ``keep`` writes the ids of the pairs that neither judge refused, and both judges'
-answers for them. ``sheet join`` takes these files with --ids.
+value. ``keep`` writes the ids of the pairs that no judge refused, and each judge's
+answers for them. ``sheet join`` takes these files with --ids. --second and --out-second
+are for a second judge and go together.
 """
 
 import argparse
@@ -52,19 +53,22 @@ def refused_ids(record: list[dict]) -> set[str]:
     return {row["pair_id"] for row in record if row["label"] == REFUSED}
 
 
-def keep(first: list[dict], second: list[dict]) -> tuple[list[str], list, list]:
-    """Return the ids that neither judge refused, and both judges' answers for them."""
+def keep(first: list[dict], second: list[dict] | None) -> tuple[list[str], list, list]:
+    """Return the ids that no judge refused, and each judge's answers for them.
+
+    ``second`` is None when there is no second judge, and its answers are then empty.
+    """
     ids = {row["pair_id"] for row in first}
-    if ids != {row["pair_id"] for row in second}:
+    if second is not None and ids != {row["pair_id"] for row in second}:
         raise ValueError("the two records do not have the same pairs")
-    kept = ids - refused_ids(first) - refused_ids(second)
+    kept = ids - refused_ids(first) - refused_ids(second or [])
     answers = [
         [
             {name: row[name] for name in sheet.ANSWER_FIELDS}
             for row in record
             if row["pair_id"] in kept
         ]
-        for record in (first, second)
+        for record in (first, second or [])
     ]
     return sorted(kept), *answers
 
@@ -86,19 +90,22 @@ def write_record(args: argparse.Namespace) -> list[str]:
 def write_kept(args: argparse.Namespace) -> list[str]:
     """Write the ids and the answers that are kept, and return the lines to print."""
     first = sheet.read_rows(args.first, RECORD_FIELDS)
-    second = sheet.read_rows(args.second, RECORD_FIELDS)
+    second = sheet.read_rows(args.second, RECORD_FIELDS) if args.second else None
     ids, first_answers, second_answers = keep(first, second)
-    pair_loop.refuse_existing(args.out_ids, args.out_first, args.out_second)
+    outputs = [args.out_ids, args.out_first, args.out_second]
+    pair_loop.refuse_existing(*[path for path in outputs if path])
     with open(args.out_ids, "x", encoding="utf-8", newline="") as out:
         out.writelines(f"{pair_id}\n" for pair_id in ids)
     pair_loop.write_pairs(first_answers, args.out_first)
-    pair_loop.write_pairs(second_answers, args.out_second)
-    return [
-        f"refused by the first judge: {len(refused_ids(first))}",
-        f"refused by the second judge: {len(refused_ids(second))}",
-        f"left out for both: {len(first) - len(ids)}",
-        f"OK: {len(ids)} pairs",
-    ]
+    lines = [f"refused by the first judge: {len(refused_ids(first))}"]
+    left = "left out"
+    if second is not None:
+        pair_loop.write_pairs(second_answers, args.out_second)
+        lines.append(f"refused by the second judge: {len(refused_ids(second))}")
+        left = "left out for both"
+    lines.append(f"{left}: {len(first) - len(ids)}")
+    lines.append(f"OK: {len(ids)} pairs")
+    return lines
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -109,9 +116,13 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("pairs", "answers", "judge-id", "model-id", "prompt", "date", "out"):
         write.add_argument(f"--{name}", required=True)
     left = steps.add_parser("keep", help="leave out the pairs that a judge refused")
-    for name in ("first", "second", "out-ids", "out-first", "out-second"):
+    for name in ("first", "out-ids", "out-first"):
         left.add_argument(f"--{name}", required=True)
+    for name in ("second", "out-second"):
+        left.add_argument(f"--{name}")
     args = parser.parse_args(argv)
+    if args.step == "keep" and bool(args.second) != bool(args.out_second):
+        parser.error("--second and --out-second go together")
     try:
         lines = write_record(args) if args.step == "write" else write_kept(args)
     except (OSError, ValueError) as error:
