@@ -90,8 +90,8 @@ def _label_error_lines(estimate: dict) -> list[str]:
         "",
         "## Label error (held-out records)",
         "",
-        "- counted: the rows of the settled file, one for each blind answer that "
-        "differed from the label file",
+        "- counted: the rows of the settled file, which is to hold one for each blind "
+        "answer that differed from the label file before anything was settled",
         f"- records that differ: {estimate['errors']} of {estimate['n']}, "
         f"rate {estimate['rate']:.4f}, 95% Wilson interval "
         f"[{estimate['low']:.4f}, {estimate['upper']:.4f}]",

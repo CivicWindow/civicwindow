@@ -366,10 +366,11 @@ def run_round(
     reads_sha256 = "none"
     if read_on_record:
         reads_sha256 = provenance.sha256_file(reads_path)
+    lane_sha256 = provenance.sha256_file(lane_path)
     prov = provenance.build_provenance(
         round_file_sha256=rnd["round_sha256"],
         code={"commit": rnd["code_commit"]},
-        lane={"id": lane["lane_id"], "sha256": provenance.sha256_file(lane_path)},
+        lane={"id": lane["lane_id"], "sha256": lane_sha256},
         topics=topics,
         threshold=rnd["threshold"],
         inputs=dict(data["shas"], validation_sha256=data["validation_sha256"]),
@@ -422,10 +423,17 @@ def run_round(
             ("H-14", f"stop reason: {stop_reason}"),
         ],
     }
+    hashed = {
+        "round file": rnd["round_sha256"],
+        "lane file": lane_sha256,
+        **data["shas"],
+        "validation_sha256": data["validation_sha256"],
+        **{f"weights, seed {e['seed']}": e["weights_sha256"] for e in entries},
+    }
     info["morning_report"] = stoprules.morning_report(
         lane["lane_id"],
         f"harness.py --round {Path(round_path).name}",
-        {"round file": rnd["round_sha256"], **data["shas"]},
+        hashed,
         outputs,
         stop_reason,
         time.monotonic() - started,

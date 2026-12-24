@@ -458,9 +458,25 @@ def test_each_row_of_the_settled_file_is_one_error(tmp_path, seen) -> None:
     assert made.run() == 0
     summary = made.summary()
     assert "records that differ: 4 of 100" in summary
+    assert "differed from the label file before anything was settled" in summary
     assert "95% Wilson interval [0.0157, 0.0984]" in summary
     assert values_of(made.results())["macro_f1"] == 1.0
     assert {r["label_err_method"] for r in made.results()} == {"wilson_95"}
+
+
+def test_the_morning_report_lists_every_input_hash(tmp_path, seen) -> None:
+    """Check the lane file, the validation list and each of five weight files."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.checkpoints = [made.checkpoint(s) for s in (1, 2, 3, 4, 5)]
+    made.write()
+    assert made.run() == 0
+    report = made.summary().split("## Morning report")[1]
+    path = tmp_path / "out" / "provenance.json"
+    prov = json.loads(path.read_text(encoding="utf-8"))
+    hashed = [prov["round_file_sha256"], prov["lane"]["sha256"]]
+    hashed += [*prov["inputs"].values(), *prov["checkpoints"].values()]
+    assert [digest for digest in hashed if digest not in report] == []
 
 
 def test_the_label_error_stands_beside_the_figures_and_the_threshold(
