@@ -252,8 +252,8 @@ def h4_record_held_out_read(
 ) -> bool:
     """Record the read before any held-out text reaches a model (H-4).
 
-    Return True for a repeat of the same round file. A repeat adds an entry of its own,
-    so the note shows how often the round ran.
+    Return True for a repeat of the same round file. A repeat adds an entry of its own:
+    the note has one for each run that reached the held-out read.
     """
     reads = h4_held_out_unread(reads_path, held_out, round_sha256)
     key = _set_key(held_out)
