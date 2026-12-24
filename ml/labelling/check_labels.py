@@ -75,8 +75,8 @@ added up over the records, and labels_total, the different topics that either si
 gave. A record to which neither side gave a topic counts as 1 in both.
 
 With --person-review, publish reads the file that lead-labels of join_items.py
-writes, and the 100 held_out rows end with person-review-project-owner: a person
-reviewed these records, named by the role. The file holds these 100 records and
+writes, and the 100 held_out rows end with person-review-project-owner, the mark
+for a person's review, which names a role. The file holds these 100 records and
 no other, and its settled_labels are the labels of the labels file. Without the
 option no row has that mark, and the command prints by_person as 0.
 
@@ -425,7 +425,7 @@ def check(selection, labels, weak_labels, taxonomy, join_header, stale_clients, 
 
 NONE_CODES = REASON_CODES["none_fits"]
 SECOND_REVIEWER = "ai-review-data-lead"
-# The mark of the person who reviewed the held_out records: a role, not a name.
+# The mark for a person's review of the held_out records: a role, not a name.
 PERSON = "person-review-project-owner"
 HELD_OUT = "held_out"
 SPLIT_SIDES = (HELD_OUT, "train")
