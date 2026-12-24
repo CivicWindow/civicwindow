@@ -49,6 +49,18 @@ def test_each_invalid_example_fails_for_its_reason(name, expected):
         judgments.load(EXAMPLES / f"{name}.jsonl")
 
 
+# Fails on: an empty path, as from an unset variable, read as no such file to check.
+@pytest.mark.parametrize("option", ["--second", "--review"])
+def test_the_checker_refuses_an_empty_path(option, capsys):
+    """Check that an empty path stops the checker before it can print OK."""
+    with pytest.raises(SystemExit) as stopped:
+        judgments.main([str(EXAMPLES / "valid.jsonl"), option, ""])
+    assert stopped.value.code == 2
+    printed = capsys.readouterr()
+    assert f"{option}: the path is empty" in printed.err
+    assert "OK" not in printed.out
+
+
 # Fails on: an empty file taken as clean.
 def test_an_empty_file_is_refused():
     """Check that a file with no pair is refused."""

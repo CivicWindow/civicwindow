@@ -126,6 +126,19 @@ def test_make_refuses_an_empty_second_path(tmp_path, capsys):
     assert not out.exists()
 
 
+# Fails on: an empty path, as from an unset variable, taken as no review.
+def test_make_refuses_an_empty_review_path(tmp_path, capsys):
+    """Check that an empty --review writes no public file."""
+    first = write(tmp_path / "first.jsonl", judged("judge_1"))
+    out = tmp_path / "public.jsonl"
+    argv = ["make", "--judgments", first, "--review", "", "--out", str(out)]
+    with pytest.raises(SystemExit) as stopped:
+        public_pairs.main(argv)
+    assert stopped.value.code == 2
+    assert "--review: the path is empty" in capsys.readouterr().err
+    assert not out.exists()
+
+
 # Fails on: a second judge's file taken without its checks.
 def test_make_checks_a_second_file_that_is_given():
     """Check a second file that lacks one pair."""

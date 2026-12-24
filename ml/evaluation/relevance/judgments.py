@@ -244,8 +244,8 @@ def main(argv: list[str] | None = None) -> int:
     """Check the files. Exit 0 when clean, 1 with one line per error."""
     parser = argparse.ArgumentParser(description="Check relevance judgment files.")
     parser.add_argument("primary")
-    parser.add_argument("--second")
-    parser.add_argument("--review")
+    parser.add_argument("--second", type=given_path)
+    parser.add_argument("--review", type=given_path)
     parser.add_argument("--min-pairs", type=int, default=0)
     parser.add_argument("--min-near-match", type=int, default=0)
     parser.add_argument("--sample-share", type=float)

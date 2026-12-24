@@ -210,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Rank judged records by interest.")
     parser.add_argument("--judgments", required=True)
     parser.add_argument("--second", type=judgments.given_path)
-    parser.add_argument("--review")
+    parser.add_argument("--review", type=judgments.given_path)
     parser.add_argument("--batch-size", type=int, help="the size of the owner's batch")
     parser.add_argument("--batch-seed", type=int, help="the seed that drew the batch")
     parser.add_argument("--seed", type=int, required=True)

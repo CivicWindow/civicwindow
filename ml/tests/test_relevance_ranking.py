@@ -594,6 +594,19 @@ def test_main_refuses_an_empty_second_path(tmp_path, monkeypatch, capsys):
     assert "--second: the path is empty" in capsys.readouterr().err
 
 
+# Fails on: an empty path, as from an unset variable, taken as no review.
+def test_main_refuses_an_empty_review_path(tmp_path, monkeypatch, capsys):
+    """Check that an empty --review stops the command before the model loads."""
+    argv, out, loads = command(tmp_path, monkeypatch, None)
+    argv += ["--review", "", "--batch-size", "5", "--batch-seed", "3"]
+    with pytest.raises(SystemExit) as stopped:
+        rank.main(argv)
+    assert stopped.value.code == 2
+    assert loads == []
+    assert not out.exists()
+    assert "--review: the path is empty" in capsys.readouterr().err
+
+
 # Fails on: the model loaded before an empty second file is found.
 @pytest.mark.parametrize("content", ["", "\n"])
 def test_an_empty_second_file_is_refused_before_the_model_loads(
