@@ -75,7 +75,7 @@ synthetic.generate(seed,size) ─► data.split(seed) ─► train rows ─► t
 - **The score is a little too good,** because the settings were picked from three by this same score.
 - **40 rows are few.** For a topic with a single validation row, one right or wrong answer moves macro F1 by up to 0.08. A topic without a validation row counts as 0 in macro F1, in all runs alike.
 - **Some titles say nothing.** Of the 200 training records, 9 have only a number as their title.
-- **No title is on both sides.** None of the 40 stands among the rows trained on, not letter for letter, and not with only its numbers in digits, its month names or one letter changed. A title made up only of numbers and names of months keeps its months. Titles much alike can still be parted, for example by numbers written as words, names of weekdays, a letter written onto a number (5a), a word of one letter that only one of them has, and signs inside a word (U.S.A. and USA).
+- **No title is on both sides.** None of the 40 stands among the rows trained on, not letter for letter, and not with only its numbers in digits, its month names or one letter changed, as `data.py` compares them. A title made up only of numbers and names of months keeps its months. Titles much alike can still be parted, for example by numbers written as words, names of weekdays, a letter written onto a number (5a), a word of one letter that only one of them has, a letter that makes a word the name of a month (Marsh and March), and signs inside a word (U.S.A. and USA).
 - These are small pipeline runs on ModernBERT-base and not a claim of quality.
 - **Three earlier runs are not used.** They had the same data, seed and starting weights, so their first training step had to give the same loss, whatever the settings. It didn't. `train.py` was then changed, and the three settings ran again. The scores of the earlier runs were known by then. The data, the settings and the rule of choice stayed the same.
 
@@ -103,7 +103,7 @@ The figures of that rule and those for single topics are left out while the pers
 
 ### One made-up record
 
-**Provisional, like the figures above.** `train.py --show-sample` on the checkpoint of the chosen run printed for "the council will review a proposal on rent and parking": label `government_elections`, confidence 0.1857. Topics at or above the threshold of 0.5: none. The confidence is the probability of that one topic, and it isn't calibrated. Two calls printed the same line.
+**Provisional, like the figures above.** `train.py --show-sample` on the checkpoint of the chosen run printed for "the council will review a proposal on rent and parking": label `government_elections`, confidence 0.1857. Topics at or above the threshold of 0.5: none. So this label counts as uncertain. The confidence is the probability of that one topic, and it isn't calibrated. Two calls printed the same line.
 
 ### Which checkpoint it is
 
