@@ -313,3 +313,24 @@ def test_both_commands_write_only_under_handoff_local(folder, capsys, monkeypatc
     for run in (run_sheet, run_labels):
         message = assert_refused(capsys, *run(folder))
         assert "must be under handoff/local/" in message
+
+
+def test_publish_takes_the_file_that_lead_labels_writes(folder):
+    """Check that the settled label goes out, with the person's mark on the 100."""
+    changed, new = ASKED[0], sorted(check_labels.NEW_TOPICS)[0]
+    fill(folder, "first", ASKED, {changed: B})
+    write_labels(folder, {changed: [B], PAIRS[1]: [new]})
+    settle(folder, {changed: B})
+    code, review = run_labels(folder)
+    assert code == 0
+    out, person = folder / "published.jsonl", check_labels.PERSON
+    argv = ["publish", "--labels", str(folder / "labels.jsonl")]
+    argv += ["--split", str(folder / "split.csv"), "--taxonomy", str(TAXONOMY)]
+    argv += ["--model", "ai-review-1", "--model", "ai-review-2"]
+    argv += ["--second-reviewer", check_labels.SECOND_REVIEWER]
+    argv += ["--person-review", str(review), "--out", str(out)]
+    assert check_labels.main(argv) == 0
+    rows = [json.loads(line) for line in out.read_bytes().splitlines()]
+    marked = [(r["client"], r["id"]) for r in rows if person in r["reviewed_by"]]
+    assert marked == HELD
+    assert next(r["labels"] for r in rows if r["id"] == changed[1]) == [B]

@@ -8,8 +8,9 @@ are plain functions, and the tests below run them on made-up rows first.
 The labels file has one row per record, sorted by client and id, with exactly the
 keys id, client, labels, split and reviewed_by. It has 300 rows and 100 of them
 are held_out. Every mark is the two models in order; 30 held_out rows add
-ai-review-data-lead, the mark of the second review. Every label is a topic of
-taxonomy v1.
+ai-review-data-lead, the mark of the second review. A held_out row may end with
+person-review-project-owner, the mark of a person, and then all 100 do. Every
+label is a topic of taxonomy v1.
 
 The manifest is one JSON object with exactly these keys:
 
@@ -22,18 +23,25 @@ The manifest is one JSON object with exactly these keys:
     method            text.
     counts            rows, by_topic, by_client and by_split, counted from the
                       rows. A count of zero may be listed or left out.
-    reviewed          by_ai_models (300), second_review (30) and by_person (0).
+    reviewed          by_ai_models (300), second_review (30) and by_person (0 or
+                      100, as the marks say).
     ai_reviews        three objects in the order of the marks, each with model,
                       instructions_sha256 and date (YYYY-MM-DD).
     ai_reviews_agreed_on
                       how many of the 300 records the first two reviews agreed on.
     second_review_agreement
-                      agreed and of (30): how often the models' final labels and
-                      the second review's labels agree on the 30.
+                      agreed and of (30): how many of the 30 records have the same
+                      labels in the models' final labels and in the second review.
+                      labels_shared and labels_total: the same comparison counted
+                      in labels, as check_labels.py compare prints it.
     who_reviewed_what text that holds the sentence "Two AI models reviewed all 300
                       records. An AI model of another team reviewed 30 of them
                       again. No person has reviewed them." and neither "by hand"
-                      nor "human-reviewed".
+                      nor "human-reviewed". With the person's mark on 100 rows the
+                      last sentence is "A person has reviewed 100 of the 300
+                      records." instead.
+    review_limits     a list of texts: what limits the reviews. The rules on the words
+                      of who_reviewed_what hold for them too.
     source            statement (text) and terms_pointer
                       (docs/ai-ml/source_terms.md).
 
@@ -67,6 +75,7 @@ KEYS = ["id", "client", "labels", "split", "reviewed_by"]
 SIDES = ("held_out", "train")
 MODELS = ["ai-review-1", "ai-review-2"]
 SECOND_REVIEWER = "ai-review-data-lead"
+PERSON = "person-review-project-owner"
 MANIFEST_KEYS = {
     "sha256",
     "seeds",
@@ -77,15 +86,19 @@ MANIFEST_KEYS = {
     "ai_reviews_agreed_on",
     "second_review_agreement",
     "who_reviewed_what",
+    "review_limits",
     "source",
 }
 SHA_KEYS = {"labels", "taxonomy", "corpus", "selection", "split"}
 REVIEW_KEYS = {"model", "instructions_sha256", "date"}
-PLAIN_WORDS = (
+AGREEMENT_KEYS = {"agreed", "of", "labels_shared", "labels_total"}
+TOPIC_COUNT = 13
+AI_WORDS = (
     "Two AI models reviewed all 300 records. "
     "An AI model of another team reviewed 30 of them again. "
-    "No person has reviewed them."
 )
+NO_PERSON = "No person has reviewed them."
+PERSON_SAID = re.compile(r"\bA person has reviewed (\d+) of the 300 records\b")
 TERMS_POINTER = "docs/ai-ml/source_terms.md"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -98,6 +111,13 @@ NAMES_A_SEAT = re.compile(
 TOPICS = ("housing", "zoning", "transportation")
 LABELS_SHA = "1" * 64
 TAXONOMY_SHA = "2" * 64
+
+
+def plain_words(persons):
+    """Return the sentences that a manifest needs for this many person's marks."""
+    if persons:
+        return f"{AI_WORDS}A person has reviewed {persons} of the 300 records."
+    return AI_WORDS + NO_PERSON
 
 
 class NetworkBlockedError(AssertionError):
@@ -168,6 +188,7 @@ def row_problems(rows, topics):
     if len(rows) != ROW_COUNT:
         problems.append(f"{len(rows)} rows, not {ROW_COUNT}")
     seen, held, asked, keys = set(), 0, 0, []
+    persons = 0
     for number, row in enumerate(rows, start=1):
         where = f"row {number}"
         if not isinstance(row, dict) or list(row) != KEYS:
@@ -185,12 +206,20 @@ def row_problems(rows, topics):
         if row["split"] not in SIDES:
             problems.append(f"{where}: split must be held_out or train")
         held += row["split"] == "held_out"
-        if row["reviewed_by"] == [*MODELS, SECOND_REVIEWER]:
+        marks = row["reviewed_by"]
+        by_person = isinstance(marks, list) and marks[-1:] == [PERSON]
+        rest = marks[:-1] if by_person else marks
+        persons += by_person
+        if by_person and row["split"] != "held_out":
+            problems.append(f"{where}: the person's mark on a training record")
+        if rest == [*MODELS, SECOND_REVIEWER]:
             asked += 1
             if row["split"] != "held_out":
                 problems.append(f"{where}: the second mark on a training record")
-        elif row["reviewed_by"] != MODELS:
-            problems.append(f"{where}: reviewed_by must be the models, then the second")
+        elif rest != MODELS:
+            problems.append(f"{where}: reviewed_by must be the marks in their order")
+    if persons not in (0, HELD_OUT_COUNT):
+        problems.append(f"{persons} rows with the person's mark, not 0 or 100")
     if held != HELD_OUT_COUNT:
         problems.append(f"{held} held_out rows, not {HELD_OUT_COUNT}")
     if asked != SECOND_COUNT:
@@ -250,11 +279,35 @@ def review_models(reviews):
     return [r.get("model") if isinstance(r, dict) else None for r in reviews]
 
 
+def person_count(rows):
+    """Return how many rows have the person's mark."""
+    return sum(1 for row in rows if PERSON in row["reviewed_by"])
+
+
+def agreement_fits(second):
+    """Return True if the counts of the second review can stand together.
+
+    A record with the same labels on both sides adds the same number, at least 1,
+    to labels_shared and to labels_total. Each other record adds more to
+    labels_total than to labels_shared.
+    """
+    agreed, of = second["agreed"], second["of"]
+    shared, total = second["labels_shared"], second["labels_total"]
+    if of != SECOND_COUNT or not is_count(agreed, SECOND_COUNT):
+        return False
+    if not is_count(total, SECOND_COUNT * TOPIC_COUNT) or not is_count(shared, total):
+        return False
+    if agreed == of:
+        return shared == total and shared >= agreed
+    return shared >= agreed and total - shared >= of - agreed
+
+
 def review_problems(manifest, rows):
     """Return the faults of the manifest's review entries."""
     problems = []
     asked = sum(1 for row in rows if SECOND_REVIEWER in row["reviewed_by"])
-    counts = {"by_ai_models": len(rows), "second_review": asked, "by_person": 0}
+    persons = person_count(rows)
+    counts = {"by_ai_models": len(rows), "second_review": asked, "by_person": persons}
     if manifest["reviewed"] != counts:
         problems.append("reviewed must give the AI, second and person counts")
     reviews = manifest["ai_reviews"]
@@ -271,24 +324,32 @@ def review_problems(manifest, rows):
     if not is_count(manifest["ai_reviews_agreed_on"], ROW_COUNT):
         problems.append("ai_reviews_agreed_on must be a count of the 300 rows")
     second = manifest["second_review_agreement"]
-    if (
-        not isinstance(second, dict)
-        or set(second) != {"agreed", "of"}
-        or second["of"] != SECOND_COUNT
-        or not is_count(second["agreed"], SECOND_COUNT)
-    ):
-        problems.append("second_review_agreement must be agreed and of 30")
+    if not isinstance(second, dict) or set(second) != AGREEMENT_KEYS:
+        names = sorted(AGREEMENT_KEYS)
+        problems.append(f"second_review_agreement must hold exactly {names}")
+    elif not agreement_fits(second):
+        problems.append("second_review_agreement must be counts that fit the 30")
     return problems
 
 
-def text_problems(manifest):
+def text_problems(manifest, persons):
     """Return the faults of the manifest's plain-words fields."""
     problems = []
-    said = manifest["who_reviewed_what"]
-    if not isinstance(said, str) or PLAIN_WORDS not in said:
-        problems.append(f"who_reviewed_what must say: {PLAIN_WORDS}")
-    elif "by hand" in said.lower() or "human-reviewed" in said.lower():
-        problems.append("who_reviewed_what must not say by hand or human-reviewed")
+    said, wanted = manifest["who_reviewed_what"], plain_words(persons)
+    limits = manifest["review_limits"]
+    if not isinstance(limits, list) or not limits or not all(map(is_text, limits)):
+        problems.append("review_limits must be a list of texts")
+        limits = []
+    if not isinstance(said, str) or wanted not in said:
+        problems.append(f"who_reviewed_what must say: {wanted}")
+    else:
+        words = " ".join([said, *limits])
+        if "by hand" in words.lower() or "human-reviewed" in words.lower():
+            problems.append("who_reviewed_what must not say by hand or human-reviewed")
+        if PERSON_SAID.findall(words) != ([str(persons)] if persons else []):
+            problems.append("who_reviewed_what claims another person's review")
+        if persons and NO_PERSON in words:
+            problems.append("who_reviewed_what denies the person's review")
     source = manifest["source"]
     if (
         not isinstance(source, dict)
@@ -318,7 +379,7 @@ def manifest_problems(manifest, rows, labels_sha, taxonomy_sha):
         problems.append("method must be text")
     problems += count_problems(manifest["counts"], rows)
     problems += review_problems(manifest, rows)
-    return problems + text_problems(manifest)
+    return problems + text_problems(manifest, person_count(rows))
 
 
 # ---------------------------------------------------------- made-up fixtures
@@ -342,19 +403,25 @@ def label_list(index):
     return sorted(topics)
 
 
-def good_rows():
-    """Return 300 made-up rows that pass every row check."""
+def good_rows(person=False):
+    """Return 300 made-up rows that pass every row check.
+
+    With `person`, each held_out row has the person's mark too.
+    """
     rows = []
     for index, (client, record_id) in enumerate(make_pairs()):
         held = index < HELD_OUT_COUNT
         asked = held and index % 10 in (0, 4, 8)
+        marks = [*MODELS, SECOND_REVIEWER] if asked else list(MODELS)
+        if held and person:
+            marks.append(PERSON)
         rows.append(
             {
                 "id": record_id,
                 "client": client,
                 "labels": label_list(index),
                 "split": "held_out" if held else "train",
-                "reviewed_by": [*MODELS, SECOND_REVIEWER] if asked else list(MODELS),
+                "reviewed_by": marks,
             }
         )
     return rows
@@ -385,15 +452,21 @@ def good_manifest(rows):
         "reviewed": {
             "by_ai_models": ROW_COUNT,
             "second_review": SECOND_COUNT,
-            "by_person": 0,
+            "by_person": person_count(rows),
         },
         "ai_reviews": [
             {"model": model, "instructions_sha256": "6" * 64, "date": "2026-12-20"}
             for model in [*MODELS, SECOND_REVIEWER]
         ],
         "ai_reviews_agreed_on": 250,
-        "second_review_agreement": {"agreed": 27, "of": SECOND_COUNT},
-        "who_reviewed_what": PLAIN_WORDS,
+        "second_review_agreement": {
+            "agreed": 27,
+            "of": SECOND_COUNT,
+            "labels_shared": 33,
+            "labels_total": 37,
+        },
+        "who_reviewed_what": plain_words(person_count(rows)),
+        "review_limits": ["a made-up limit"],
         "source": {"statement": "made up", "terms_pointer": TERMS_POINTER},
     }
 
@@ -689,14 +762,55 @@ def second_of_wrong(manifest):
     manifest["second_review_agreement"]["of"] = 29
 
 
+def second_without_labels(manifest):
+    """Leave out one of the two counts in labels."""
+    del manifest["second_review_agreement"]["labels_total"]
+
+
+def second_shared_more(manifest):
+    """Share more labels than there are."""
+    manifest["second_review_agreement"]["labels_shared"] = 38
+
+
+def second_shared_few(manifest):
+    """Share fewer labels than there are records with the same set."""
+    manifest["second_review_agreement"]["labels_shared"] = 26
+
+
+def second_all_agreed(manifest):
+    """Say that all 30 agree while the labels differ."""
+    manifest["second_review_agreement"]["agreed"] = 30
+
+
+def second_few_differences(manifest):
+    """Give ten records that differ and only four labels that do."""
+    manifest["second_review_agreement"]["agreed"] = 20
+
+
 def words_by_hand(manifest):
     """Say the set was reviewed by hand."""
-    manifest["who_reviewed_what"] = f"{PLAIN_WORDS} All of it was reviewed by hand."
+    manifest["who_reviewed_what"] = f"{plain_words(0)} All of it was reviewed by hand."
 
 
 def words_missing(manifest):
     """Leave out the plain sentence."""
     manifest["who_reviewed_what"] = "Reviewed."
+
+
+def limits_as_text(manifest):
+    """Give the limits as one text."""
+    manifest["review_limits"] = "a made-up limit"
+
+
+def limits_empty(manifest):
+    """Give no limit."""
+    manifest["review_limits"] = []
+
+
+def limit_claims_person(manifest):
+    """Claim a person's review in a limit."""
+    claim = "A person has reviewed 100 of the 300 records."
+    manifest["review_limits"].append(claim)
 
 
 def other_pointer(manifest):
@@ -733,8 +847,16 @@ MANIFEST_FAULTS = {
     "agreed-301": (agreed_too_many, "ai_reviews_agreed_on must be"),
     "second-agreed-31": (second_agreed_too_many, "second_review_agreement must be"),
     "second-of-29": (second_of_wrong, "second_review_agreement must be"),
+    "second-no-labels": (second_without_labels, "must hold exactly"),
+    "second-shared-38": (second_shared_more, "second_review_agreement must be"),
+    "second-shared-26": (second_shared_few, "second_review_agreement must be"),
+    "second-all-agreed": (second_all_agreed, "second_review_agreement must be"),
+    "second-few": (second_few_differences, "second_review_agreement must be"),
     "by-hand": (words_by_hand, "must not say by hand"),
     "plain-words-missing": (words_missing, "who_reviewed_what must say"),
+    "limits-text": (limits_as_text, "review_limits must be a list"),
+    "limits-empty": (limits_empty, "review_limits must be a list"),
+    "limit-claims-person": (limit_claims_person, "claims another person's review"),
     "terms-pointer": (other_pointer, "source must hold"),
     "names-a-seat": (names_a_seat, "names a seat, a ticket"),
     "names-a-ticket": (names_a_ticket, "names a seat, a ticket"),
@@ -784,6 +906,84 @@ def test_words_that_a_manifest_needs_are_not_read_as_ids(word):
     manifest = good_manifest(rows)
     manifest["source"]["statement"] = f"made up: {word}"
     assert check_good(manifest, rows) == []
+
+
+# ------------------------------------------------------- the person's review
+
+
+def person_short(rows):
+    """Take the person's mark from one held_out row."""
+    rows[1]["reviewed_by"].remove(PERSON)
+
+
+def person_on_train(rows):
+    """Put the person's mark on a train row."""
+    rows[150]["reviewed_by"].append(PERSON)
+
+
+def person_before_second(rows):
+    """Put the person's mark before the second reviewer's."""
+    rows[0]["reviewed_by"] = [*MODELS, PERSON, SECOND_REVIEWER]
+
+
+PERSON_FAULTS = {
+    "person-99": (person_short, "99 rows with the person's mark"),
+    "person-on-train": (person_on_train, "the person's mark on a training record"),
+    "person-before-second": (person_before_second, "reviewed_by must be"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(PERSON_FAULTS))
+def test_each_fault_of_the_persons_mark_is_found(name):
+    """Check a missing mark, one on the wrong side and one in the wrong place."""
+    fault, fragment = PERSON_FAULTS[name]
+    rows = good_rows(person=True)
+    fault(rows)
+    problems = row_problems(rows, TOPICS)
+    assert any(fragment in problem for problem in problems), problems
+
+
+def test_rows_and_manifest_with_the_persons_review_pass():
+    """Check the mark on the 100, beside the second reviewer's on 30 of them."""
+    rows = good_rows(person=True)
+    assert row_problems(rows, TOPICS) == []
+    assert rows[0]["reviewed_by"] == [*MODELS, SECOND_REVIEWER, PERSON]
+    manifest = good_manifest(rows)
+    assert manifest["reviewed"]["by_person"] == HELD_OUT_COUNT
+    manifest["who_reviewed_what"] += " No person has reviewed the other 200."
+    assert check_good(manifest, rows) == []
+
+
+@pytest.mark.parametrize(
+    ("person", "count"), [(False, 100), (True, 0), (True, 30), (True, 99)]
+)
+def test_a_wrong_count_of_the_persons_review_is_found(person, count):
+    """Check that by_person has to be the number of marks."""
+    rows = good_rows(person)
+    manifest = good_manifest(rows)
+    manifest["reviewed"]["by_person"] = count
+    problems = check_good(manifest, rows)
+    assert "reviewed must give the AI, second and person counts" in problems
+
+
+@pytest.mark.parametrize(
+    ("person", "said"),
+    [
+        (False, plain_words(100)),
+        (False, f"{plain_words(0)} A person has reviewed 100 of the 300 records."),
+        (True, plain_words(0)),
+        (True, f"{plain_words(100)} {NO_PERSON}"),
+        (True, plain_words(30)),
+    ],
+    ids=["claims", "claims-too", "denies", "denies-too", "other-number"],
+)
+def test_a_sentence_that_does_not_fit_the_marks_is_found(person, said):
+    """Check a claimed, a denied and a wrongly counted person's review."""
+    rows = good_rows(person)
+    manifest = good_manifest(rows)
+    manifest["who_reviewed_what"] = said
+    problems = check_good(manifest, rows)
+    assert any("who_reviewed_what" in problem for problem in problems), problems
 
 
 # -------------------------------------- the two files, once they are committed

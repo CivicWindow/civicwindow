@@ -56,7 +56,7 @@ Two more commands read the labels of the 300 records and write one new file each
           [--split split_300.csv]
   publish --labels FILE --split split_300.csv --taxonomy civic-topics-v1.md
           --model NAME [--model NAME ...] --second-reviewer ai-review-data-lead
-          --out FILE
+          [--person-review lead_labels_100.jsonl] --out FILE
 
 compare reads id, client and labels from both files, and none_code from the
 second, and from the first in a row that has the key. It writes one row per
@@ -65,14 +65,20 @@ list of topic ids) and same. It prints how
 many rows are the same, how many differ, and for each topic how often only one
 side gave it. publish writes the five fields id, client, labels, split and
 reviewed_by of each record, sorted by client and id. reviewed_by lists the models
-in the order given, and for the 30 second-review rows it ends with the second
-reviewer. Neither command writes a decision, a reason code or a title.
+in the order given, and for the 30 second-review rows the second reviewer
+follows. Neither command writes a decision, a reason code or a title.
 
 With --split, compare takes from the first file only the records that the split
 marks for the second review; the second file then holds these 30 and no other.
 With or without --split it prints labels_shared, the topics that both sides gave,
 added up over the records, and labels_total, the different topics that either side
 gave. A record to which neither side gave a topic counts as 1 in both.
+
+With --person-review, publish reads the file that lead-labels of join_items.py
+writes, and the 100 held_out rows end with person-review-project-owner: a person
+reviewed these records, named by the role. The file holds these 100 records and
+no other, and its settled_labels are the labels of the labels file. Without the
+option no row has that mark, and the command prints by_person as 0.
 
 Both exit with 2 and write nothing on a refused input: an id that is missing,
 extra or repeated, a client that differs between the files, a label that is not a
@@ -419,6 +425,8 @@ def check(selection, labels, weak_labels, taxonomy, join_header, stale_clients, 
 
 NONE_CODES = REASON_CODES["none_fits"]
 SECOND_REVIEWER = "ai-review-data-lead"
+# The mark of the person who reviewed the held_out records: a role, not a name.
+PERSON = "person-review-project-owner"
 HELD_OUT = "held_out"
 SPLIT_SIDES = (HELD_OUT, "train")
 SPLIT_COLUMNS = ["client", "id", "split", "second_review"]
@@ -623,15 +631,50 @@ def check_reviewers(models, second_reviewer):
         raise InputError("publish needs at least one --model")
     if second_reviewer != SECOND_REVIEWER:
         raise InputError(f"--second-reviewer must be {SECOND_REVIEWER}")
-    names = [*models, second_reviewer]
+    names = [*models, second_reviewer, PERSON]
     if not all(map(is_text, names)):
         raise InputError("a model name is blank")
     if len(set(names)) != len(names):
         raise InputError("a model or second reviewer name is repeated")
 
 
-def publish(labels, split, taxonomy, models, second_reviewer, out):
-    """Write the published labels file and return the counts."""
+def read_person_review(path, marks, sides):
+    """Return the sha256 of the person's review; refuse one that does not fit.
+
+    The file is the one that lead-labels of join_items.py writes, with one row for
+    each held_out record. Its settled_labels have to be the labels of `marks`.
+    """
+    name = "the person's review"
+    rows, digest = read_jsonl(path, name)
+    found = set()
+    for number, row in rows:
+        where = f"{name} line {number}"
+        record_id, client = row.get("id"), row.get("client")
+        blind, settled = row.get("blind_labels"), row.get("settled_labels")
+        lists = is_label_list(blind) and is_label_list(settled)
+        if not is_text(record_id) or not is_text(client) or not lists:
+            raise InputError(f"{where}: needs an id, a client and two lists of labels")
+        if record_id in found:
+            raise InputError(f"{where}: a repeated id")
+        if record_id not in sides or sides[record_id][2] != HELD_OUT:
+            raise InputError(f"{where}: the record is not held out")
+        if client != sides[record_id][1]:
+            raise InputError(f"{where}: the client differs from the split")
+        if set(settled) != marks[record_id][2]:
+            raise InputError(f"{where}: settled_labels differ from the labels file")
+        found.add(record_id)
+    if len(found) != HELD_OUT_COUNT:
+        message = f"{name} has {len(found)} records"
+        raise InputError(f"{message}, not {HELD_OUT_COUNT}")
+    return digest
+
+
+def publish(labels, split, taxonomy, models, second_reviewer, out, person_review=None):
+    """Write the published labels file and return the counts.
+
+    `person_review` is the file of lead-labels, or None while no person has
+    reviewed the held_out records.
+    """
     check_reviewers(models, second_reviewer)
     topics, taxonomy_sha256 = read_taxonomy(taxonomy)
     marks, labels_sha256 = read_label_rows(labels, "the labels", topics)
@@ -642,17 +685,28 @@ def publish(labels, split, taxonomy, models, second_reviewer, out):
         raise InputError("the labels: no row has a topic that v1 adds")
     if not any(given - NEW_TOPICS for _, _, given in marks.values()):
         raise InputError("the labels: no row has one of the nine topics")
+    inputs = {
+        "labels_sha256": labels_sha256,
+        "split_sha256": split_sha256,
+        "taxonomy_sha256": taxonomy_sha256,
+    }
+    if person_review is not None:
+        digest = read_person_review(person_review, marks, sides)
+        inputs["person_review_sha256"] = digest
     per_topic = dict.fromkeys(topics, 0)
     lines = []
     for record_id in sorted(marks, key=lambda key: (marks[key][1], key)):
         _, client, label_set = marks[record_id]
         _, _, side, asked = sides[record_id]
+        reviewers = [*models, second_reviewer] if asked else list(models)
+        if person_review is not None and side == HELD_OUT:
+            reviewers.append(PERSON)
         row = {
             "id": record_id,
             "client": client,
             "labels": sorted(label_set),
             "split": side,
-            "reviewed_by": [*models, second_reviewer] if asked else list(models),
+            "reviewed_by": reviewers,
         }
         lines.append(json_line(row))
         for topic in label_set:
@@ -665,14 +719,11 @@ def publish(labels, split, taxonomy, models, second_reviewer, out):
         "held_out": held,
         "train": len(lines) - held,
         "second_review": SECOND_REVIEW_COUNT,
+        "by_person": 0 if person_review is None else held,
         "models": list(models),
         "second_reviewer": second_reviewer,
         "topics": per_topic,
-        "inputs": {
-            "labels_sha256": labels_sha256,
-            "split_sha256": split_sha256,
-            "taxonomy_sha256": taxonomy_sha256,
-        },
+        "inputs": inputs,
         "published_sha256": hashlib.sha256(data).hexdigest(),
     }
 
@@ -878,6 +929,9 @@ def make_parser():
     publish_parser.add_argument(
         "--second-reviewer", required=True, help="who reviewed the second-review rows"
     )
+    publish_parser.add_argument(
+        "--person-review", help="lead_labels_100.jsonl, once a person has reviewed"
+    )
     publish_parser.add_argument("--out", required=True, help="a new labels file")
     join_parser = commands.add_parser("add-topics", help="add a later pass's topics")
     join_parser.add_argument("--labels", required=True, help="the settled labels")
@@ -926,6 +980,7 @@ def run_command(args):
                 args.model,
                 args.second_reviewer,
                 args.out,
+                args.person_review,
             )
     except NoHardLinkError as err:
         print(f"check_labels: {err}", file=sys.stderr)
