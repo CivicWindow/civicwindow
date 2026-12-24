@@ -1,0 +1,992 @@
+"""The harness command on made-up records, with a fake in place of the model.
+
+No model and no network. Each refusal of a held-out score has its own test, which fails
+without that check: the run would exit 0 or 3, or print another message.
+"""
+
+import csv
+import json
+import re
+
+import pytest
+
+from ml.evaluation import harness, lanes, provenance, stoprules
+
+TOPICS = ["housing", "taxes", "schools"]
+HELD = 100
+# The line beside the figures and the threshold, for 4 label errors of 100
+NOTE = (
+    "Label error, measured on the held-out records: 4 of 100, rate 0.0400, "
+    "95% Wilson interval [0.0157, 0.0984]."
+)
+LANE = """gpu = "none"
+cpu_socket = 0
+memory_cap_gb = 32
+start_utc = "2026-12-02T00:00:00Z"
+hard_time_limit_min = 60
+
+[stop_rule]
+gpu_temp_c = 83
+min_free_gb = 0
+
+[run_plan]
+path = "made-up/plan.md"
+sha256 = "{digest}"
+"""
+
+
+def write_text(path, text) -> None:
+    """Write UTF-8 text with LF line ends."""
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def json_lines(rows) -> str:
+    """Return the rows as JSON Lines."""
+    return "".join(json.dumps(row) + "\n" for row in rows)
+
+
+def record_rows() -> list[dict]:
+    """Return 120 made-up records: the first 100 held out, the rest for training."""
+    rows = []
+    for number in range(120):
+        labels = [] if number % 10 == 9 else [TOPICS[number % 3]]
+        about = labels[0] if labels else "nothing"
+        rows.append(
+            {
+                "client": f"client{number % 2}",
+                "id": f"rec-{number:03d}",
+                "side": "held_out" if number < HELD else "train",
+                "labels": labels,
+                "title": f"made-up notice {number} about {about}",
+            }
+        )
+    return rows
+
+
+def owner_row(record: dict) -> dict:
+    """Return the owner's row for a record: both reviews agree with the label file."""
+    return {
+        "client": record["client"],
+        "id": record["id"],
+        "blind_labels": list(record["labels"]),
+        "settled_labels": list(record["labels"]),
+        "reviewed_at": "2026-12-23T20:00:00Z",
+    }
+
+
+def label_row(record: dict) -> dict:
+    """Return the label file's row for a record."""
+    return {
+        "id": record["id"],
+        "client": record["client"],
+        "labels": record["labels"],
+        "label_source": "reviewed",
+        "decision": "confirm" if record["labels"] else "none_fits",
+        "reason_code": "",
+    }
+
+
+class Round:
+    """A made-up round in a folder: change its parts, ``write()``, then ``run()``."""
+
+    def __init__(self, folder) -> None:
+        """Start from a round that passes every check."""
+        self.folder = folder
+        self.rows = record_rows()
+        self.owner = [owner_row(r) for r in self.rows[:HELD]]
+        # The rows of the settled file; None lists each record that differs.
+        self.settled: list[dict] | None = None
+        self.unlabelled = ""
+        self.checkpoints = [self.checkpoint(1)]
+        self.values = {
+            "round_id": "made-up",
+            "code_commit": "abc123",
+            "evaluate_test": True,
+            "threshold": 0.5,
+            "topics": TOPICS,
+            "precision": "fp32",
+            "max_length": 16,
+            "batch_size": 8,
+            "bootstrap_resamples": 20,
+            "bootstrap_seed": 7,
+            "result_seed": 1,
+            "labels": "labels.jsonl",
+            "split": "split.csv",
+            "corpus": "corpus.jsonl",
+            "owner_file": "owner.jsonl",
+            "settled_file": "settled.csv",
+        }
+
+    def checkpoint(self, seed: int, weights: str = "") -> dict:
+        """Make a checkpoint folder and return its table for the round file."""
+        folder = self.folder / f"ck{seed}"
+        folder.mkdir(exist_ok=True)
+        path = folder / "model.safetensors"
+        path.write_bytes((weights or f"made-up weights {seed}").encode())
+        names = {str(i): topic for i, topic in enumerate(TOPICS)}
+        write_text(folder / "config.json", json.dumps({"id2label": names}))
+        digest = provenance.sha256_file(path)
+        return {"seed": seed, "folder": folder.name, "weights_sha256": digest}
+
+    def validation(self, records: list[dict]) -> None:
+        """Name a validation list in the round."""
+        lines = "".join(f"{r['client']},{r['id']}\n" for r in records)
+        write_text(self.folder / "validation.csv", "client,id\n" + lines)
+        self.values["validation_records"] = "validation.csv"
+
+    def write(self) -> "Round":
+        """Write every file of the round, with the pins of what was written."""
+        labelled = [r for r in self.rows if r["id"] != self.unlabelled]
+        write_text(self.folder / "labels.jsonl", json_lines(map(label_row, labelled)))
+        split = "".join(f"{r['client']},{r['id']},{r['side']},no\n" for r in self.rows)
+        split_path = self.folder / self.values["split"]
+        split_path.parent.mkdir(exist_ok=True)
+        write_text(split_path, "client,id,split,second_review\n" + split)
+        corpus = [{k: r[k] for k in ("id", "client", "title")} for r in self.rows]
+        write_text(self.folder / "corpus.jsonl", json_lines(corpus))
+        write_text(self.folder / "owner.jsonl", json_lines(self.owner))
+        settled = self.settled
+        if settled is None:
+            settled = [
+                r
+                for r in self.owner
+                if r.get("blind_labels") != r.get("settled_labels")
+            ]
+        # The harness reads the client and the id of a row, not its labels.
+        lines = "".join(f"{r.get('client')},{r.get('id')},none\n" for r in settled)
+        write_text(self.folder / "settled.csv", "client,id,labels\n" + lines)
+        values = dict(self.values)
+        for key in ("labels", "split", "corpus", "owner_file", "settled_file"):
+            if values.get(key):
+                digest = provenance.sha256_file(self.folder / values[key])
+                values.setdefault(f"{key}_sha256", digest)
+        lines = [f"{k} = {json.dumps(v)}" for k, v in values.items() if v is not None]
+        if not self.checkpoints:
+            lines.append("checkpoints = []")
+        for table in self.checkpoints:
+            lines += ["", "[[checkpoints]]"]
+            lines += [f"{k} = {json.dumps(v)}" for k, v in table.items()]
+        write_text(self.folder / "round.toml", "\n".join(lines) + "\n")
+        write_text(self.folder / "LANE-001.toml", LANE.format(digest="a" * 64))
+        return self
+
+    def run(self, out: str = "out") -> int:
+        """Run the command on this round."""
+        arguments = ["--round", str(self.folder / "round.toml")]
+        arguments += ["--lane", str(self.folder / "LANE-001.toml")]
+        arguments += ["--out", str(self.folder / out)]
+        return harness.main(arguments)
+
+    def results(self, out: str = "out") -> list[dict]:
+        """Read the results table that the run wrote."""
+        path = self.folder / out / "results.csv"
+        with path.open(newline="", encoding="utf-8") as file:
+            return list(csv.DictReader(file))
+
+    def summary(self, out: str = "out") -> str:
+        """Read the summary that the run wrote."""
+        return (self.folder / out / "summary.md").read_text(encoding="utf-8")
+
+
+def values_of(rows: list[dict], split: str = "held_out", seed: str = "1") -> dict:
+    """Return ``{metric: value}`` for one checkpoint on one split."""
+    return {
+        r["metric"]: float(r["value"])
+        for r in rows
+        if r["split"] == split and r["seed"] == seed
+    }
+
+
+def fake_predict(folder, texts, settings) -> list[list[float]]:
+    """Give 0.9 to each topic that a made-up title names, else 0.1."""
+    return [[0.9 if topic in text else 0.1 for topic in TOPICS] for text in texts]
+
+
+def failing_on(records: list[dict]):
+    """Return a fake model that fails on a text of one of ``records``."""
+    titles = {r["title"] for r in records}
+
+    def fake(folder, texts, settings):
+        if titles & set(texts):
+            raise RuntimeError("made-up failure")
+        return fake_predict(folder, texts, settings)
+
+    return fake
+
+
+@pytest.fixture
+def seen(monkeypatch) -> list:
+    """Put the fake in place of the model and collect the texts it is given."""
+    texts_seen: list[str] = []
+
+    def fake(folder, texts, settings):
+        texts_seen.extend(texts)
+        return fake_predict(folder, texts, settings)
+
+    monkeypatch.setattr(harness.classifier, "predict", fake)
+    return texts_seen
+
+
+def assert_refused(made: Round, seen: list, capsys, words: str) -> None:
+    """Check for exit 2 with ``words``, before any held-out text or read record."""
+    assert made.run() == 2
+    assert words in capsys.readouterr().err
+    held = {r["title"] for r in made.rows if r["side"] == "held_out"}
+    assert not held & set(seen)
+    assert not (made.folder / "test_reads.json").exists()
+
+
+# A full review: the held-out score is made.
+
+
+def test_a_full_review_gives_one_held_out_score(tmp_path, seen) -> None:
+    """Check the clean round: exit 0, one read on record, label error beside it."""
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    rows = made.results()
+    assert {r["split"] for r in rows} == {"held_out"}
+    assert all(r["run_status"] == "ok" and r["label_err_high"] for r in rows)
+    values = values_of(rows)
+    assert values["macro_f1"] == 1.0
+    assert values["precision:taxes"] == 1.0
+    assert values["share_below"] == pytest.approx(0.7)
+    assert values["rows_without_topic"] == 10
+    reads = json.loads((tmp_path / "test_reads.json").read_text(encoding="utf-8"))
+    assert [r["round_id"] for r in reads] == ["made-up"]
+    path = tmp_path / "out" / "provenance.json"
+    prov = json.loads(path.read_text(encoding="utf-8"))
+    digest = provenance.sha256_file(tmp_path / "test_reads.json")
+    assert prov["test_reads_sha256"] == digest
+    assert prov["inputs"]["owner_file_sha256"] != "none"
+    assert prov["inputs"]["settled_file_sha256"] != "none"
+    summary = made.summary()
+    assert "chosen threshold: 0.5" in summary
+    assert "records with no topic at or above it: 10 of 100" in summary
+    assert "the spread between seeds was not measured" in summary
+
+
+def test_no_output_names_a_record_or_a_title(tmp_path, seen, capsys) -> None:
+    """Check that outputs and messages carry no id and no title."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.owner[0]["blind_labels"] = []  # one record that the settled file names
+    made.write()
+    assert made.run() == 0
+    written = "".join(
+        p.read_text(encoding="utf-8") for p in (tmp_path / "out").iterdir()
+    )
+    written += (tmp_path / "test_reads.json").read_text(encoding="utf-8")
+    captured = capsys.readouterr()
+    written += captured.out + captured.err
+    assert "rec-" not in written
+    assert "made-up notice" not in written
+
+
+# Each refusal of a held-out score.
+
+
+@pytest.mark.parametrize(
+    ("name", "words"),
+    [
+        ("split.csv", "the split file is not the one the round file pins"),
+        ("labels.jsonl", "the labels file is not the one the round file pins"),
+        ("owner.jsonl", "the owner's file is not the one the round file pins"),
+        ("settled.csv", "the settled file is not the one the round file pins"),
+        ("corpus.jsonl", "the corpus file is not the one the round file pins"),
+    ],
+)
+def test_a_file_other_than_the_pinned_one_is_refused(
+    tmp_path, seen, capsys, name, words
+) -> None:
+    """Check each pin: one added empty line is enough."""
+    made = Round(tmp_path).write()
+    path = tmp_path / name
+    path.write_bytes(path.read_bytes() + b"\n")
+    assert_refused(made, seen, capsys, words)
+
+
+@pytest.mark.parametrize(
+    ("name", "words"),
+    [
+        ("owner.jsonl", "cannot read the owner's file"),
+        ("settled.csv", "cannot read the settled file"),
+        ("corpus.jsonl", "cannot read the corpus file"),
+    ],
+)
+def test_a_missing_pinned_file_is_refused(tmp_path, seen, capsys, name, words) -> None:
+    """Check that a pinned file that is not there stops the round."""
+    made = Round(tmp_path).write()
+    (tmp_path / name).unlink()
+    assert_refused(made, seen, capsys, words)
+
+
+def test_a_split_without_100_held_out_records_is_refused(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that 99 held-out records are refused though all 99 are reviewed."""
+    made = Round(tmp_path)
+    made.rows[0]["side"] = "train"
+    del made.owner[0]
+    made.write()
+    assert_refused(made, seen, capsys, "holds 99 held-out records, not 100")
+
+
+def test_a_check_round_refuses_a_split_without_held_out_records(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that the held-out records can't be scored as training ones by mistake."""
+    made = Round(tmp_path)
+    for row in made.rows[:HELD]:
+        row["side"] = "train"
+    made.validation(made.rows[:HELD])
+    made.values["evaluate_test"] = False
+    made.write()
+    assert_refused(made, seen, capsys, "holds 0 held-out records, not 100")
+    assert seen == []
+
+
+def test_99_reviewed_pairs_are_refused(tmp_path, seen, capsys) -> None:
+    """Check that one record without the owner's review stops the score."""
+    made = Round(tmp_path)
+    made.owner.pop()
+    made.write()
+    assert_refused(made, seen, capsys, "1 record(s) missing, 0 not held out")
+
+
+def test_a_pair_that_is_not_held_out_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that a review of a training record is refused."""
+    made = Round(tmp_path)
+    made.owner.append(owner_row(made.rows[110]))
+    made.write()
+    assert_refused(made, seen, capsys, "0 record(s) missing, 1 not held out")
+
+
+def test_a_pair_listed_twice_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that the same pair twice is refused."""
+    made = Round(tmp_path)
+    made.owner.append(dict(made.owner[0]))
+    made.write()
+    assert_refused(made, seen, capsys, "repeat a pair")
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "words"),
+    [
+        ("blind_labels", None, "have no blind labels"),
+        ("blind_labels", "housing", "have no blind labels"),
+        ("settled_labels", None, "have no settled labels"),
+        ("reviewed_at", None, "have no review time"),
+        ("reviewed_at", "yesterday", "have no review time"),
+        ("settled_labels", ["weather"], "a topic the round doesn't list"),
+        ("id", None, "lack a client or an id"),
+    ],
+)
+def test_an_incomplete_owner_row_is_refused(
+    tmp_path, seen, capsys, key, value, words
+) -> None:
+    """Check each missing or unusable field of one owner row."""
+    made = Round(tmp_path)
+    made.owner[3][key] = value
+    made.write()
+    assert_refused(made, seen, capsys, words)
+
+
+@pytest.mark.parametrize("key", ["blind_labels", "settled_labels", "reviewed_at"])
+def test_an_absent_owner_key_is_refused(tmp_path, seen, capsys, key) -> None:
+    """Check that an absent key is refused like a null one."""
+    made = Round(tmp_path)
+    del made.owner[3][key]
+    made.write()
+    assert_refused(made, seen, capsys, "held-out record(s) have no")
+
+
+def test_a_held_out_record_without_a_label_row_is_refused(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that every held-out record needs a row in the label file."""
+    made = Round(tmp_path)
+    made.unlabelled = "rec-003"
+    made.write()
+    assert_refused(made, seen, capsys, "no row in the label file")
+
+
+def test_a_record_of_the_split_without_a_title_is_refused(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that a record with a blank title stops the round."""
+    made = Round(tmp_path)
+    made.rows[3]["title"] = "  "
+    made.write()
+    assert made.run() == 2
+    assert "have no title" in capsys.readouterr().err
+    assert seen == []
+
+
+def test_a_held_out_title_in_training_is_refused(tmp_path, seen, capsys) -> None:
+    """Check the leak refusal: a count, no hash and no id."""
+    made = Round(tmp_path)
+    made.rows[110]["title"] = "  " + made.rows[7]["title"].upper()
+    made.write()
+    assert made.run() == 2
+    err = capsys.readouterr().err
+    assert "1 held-out text(s) also in ['train']" in err
+    assert not re.search(r"[0-9a-f]{8}", err)
+    assert "rec-" not in err
+    assert seen == []
+    assert not (tmp_path / "test_reads.json").exists()
+
+
+def test_a_label_error_above_10_percent_stops_nothing(tmp_path, seen) -> None:
+    """Check 5 of 100: the read happens, and the files give the figure."""
+    made = Round(tmp_path)
+    made.settled = made.owner[:5]  # the label file now holds the owner's answers
+    made.write()
+    assert made.run() == 0
+    rows = made.results()
+    assert all(float(r["label_err_high"]) > 0.10 for r in rows)
+    assert {r["label_err_method"] for r in rows} == {"wilson_95"}
+    assert "records that differ: 5 of 100" in made.summary()
+
+
+def test_each_row_of_the_settled_file_is_one_error(tmp_path, seen) -> None:
+    """Check that each row of the settled file is one label error."""
+    made = Round(tmp_path)
+    for row in made.owner[:2]:
+        row["blind_labels"] = []
+    made.settled = made.owner[:4]  # two more were settled for the owner
+    made.write()
+    assert made.run() == 0
+    summary = made.summary()
+    assert "records that differ: 4 of 100" in summary
+    assert "95% Wilson interval [0.0157, 0.0984]" in summary
+    assert values_of(made.results())["macro_f1"] == 1.0
+    assert {r["label_err_method"] for r in made.results()} == {"wilson_95"}
+
+
+def test_the_label_error_stands_beside_the_figures_and_the_threshold(
+    tmp_path, seen
+) -> None:
+    """Check the one line in its three places: two headings and the threshold."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.settled = made.owner[:4]
+    made.write()
+    assert made.run() == 0
+    summary = made.summary()
+    for heading in ("validation (20 records)", "held-out (100 records)"):
+        assert f"## Result checkpoint, {heading}\n\n{NOTE}\n" in summary
+    assert f"- chosen threshold: 0.5. {NOTE}\n" in summary
+    assert summary.count(NOTE) == 3
+
+
+def test_a_round_without_the_measurement_says_so_in_the_same_places(
+    tmp_path, seen
+) -> None:
+    """Check a validation-only round: it has no held-out figures, so two places."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.values["evaluate_test"] = False
+    made.write()
+    assert made.run() == 0
+    summary = made.summary()
+    note = "Label error: not measured in this round."
+    assert f"## Result checkpoint, validation (20 records)\n\n{note}\n" in summary
+    assert f"- chosen threshold: 0.5. {note}\n" in summary
+    assert summary.count(note) == 2
+    assert "## Label error" not in summary
+
+
+@pytest.mark.parametrize(
+    ("held_out", "note"),
+    [(True, NOTE), (False, "Label error: not measured in this round.")],
+)
+def test_the_label_error_stands_under_the_headings_of_the_spread(
+    tmp_path, seen, held_out, note
+) -> None:
+    """Check the line under each sub-heading of the spread between five seeds."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.settled = made.owner[:4]
+    made.values["evaluate_test"] = held_out
+    made.checkpoints = [made.checkpoint(s) for s in (1, 2, 3, 4, 5)]
+    made.write()
+    assert made.run() == 0
+    summary = made.summary()
+    headings = ["validation", "held-out"] if held_out else ["validation"]
+    for heading in headings:
+        assert f"### {heading}, 5 checkpoints\n\n{note}\n\n| figure |" in summary
+
+
+def test_a_differing_record_without_a_settled_row_is_refused(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that the settled file names each blind answer unlike what was settled."""
+    made = Round(tmp_path)
+    made.owner[0]["blind_labels"] = []
+    made.settled = []
+    made.write()
+    words = "1 record(s) without a row, 0 row(s) not held out"
+    assert_refused(made, seen, capsys, words)
+
+
+def test_a_settled_row_that_is_not_held_out_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that a settled file of other records is refused."""
+    made = Round(tmp_path)
+    made.settled = [made.rows[110]]
+    made.write()
+    words = "0 record(s) without a row, 1 row(s) not held out"
+    assert_refused(made, seen, capsys, words)
+
+
+def test_settled_labels_that_differ_from_the_label_file_are_refused(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that the owner's file and the label file must hold one truth."""
+    made = Round(tmp_path)
+    made.owner[0]["settled_labels"] = []
+    made.write()
+    assert_refused(made, seen, capsys, "settled labels differ from the file")
+
+
+# The held-out read: for one round file only, which may run again.
+
+
+def test_a_second_read_of_the_same_records_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that another round file gets no read, also with the split rewritten."""
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    held = {r["title"] for r in made.rows[:HELD]}
+    seen.clear()
+    made.rows.reverse()
+    made.values["threshold"] = 0.4  # one changed value: another round file
+    made.write()
+    assert made.run("out2") == 2
+    assert "by another round file is already on record" in capsys.readouterr().err
+    assert not held & set(seen)
+
+
+def test_another_results_folder_allows_no_second_read(tmp_path, seen, capsys) -> None:
+    """Check that the note stands beside the split file, wherever --out points."""
+    made = Round(tmp_path)
+    made.values["split"] = "frozen/split.csv"
+    made.write()
+    assert made.run() == 0
+    assert (tmp_path / "frozen" / "test_reads.json").exists()
+    seen.clear()
+    made.values["threshold"] = 0.4  # one changed value: another round file
+    made.write()
+    assert made.run("elsewhere/out") == 2
+    assert "by another round file is already on record" in capsys.readouterr().err
+    assert seen == []
+
+
+def test_the_same_round_file_runs_again_with_the_same_figures(tmp_path, seen) -> None:
+    """Check a repeat into a second folder: same figures, and an entry of its own."""
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    assert made.run("again") == 0
+    first, second = made.results(), made.results("again")
+    columns = ("metric", "value", "ci_low", "ci_high")
+    assert [[r[c] for c in columns] for r in first] == [
+        [r[c] for c in columns] for r in second
+    ]
+    assert "held-out records: read\n" in made.summary()
+    note = "held-out records: read again with the same round file\n"
+    assert note in made.summary("again")
+    note_path = tmp_path / "test_reads.json"
+    reads = json.loads(note_path.read_text(encoding="utf-8"))
+    assert [r["round_sha256"] for r in reads] == [first[0]["round_sha256"]] * 2
+    path = tmp_path / "again" / "provenance.json"
+    prov = json.loads(path.read_text(encoding="utf-8"))
+    assert prov["test_reads_sha256"] == provenance.sha256_file(note_path)
+
+
+def test_a_run_with_five_checkpoints_notes_one_read(tmp_path, seen) -> None:
+    """Check that a run and its repeat add one entry each, not one for a checkpoint."""
+    made = Round(tmp_path)
+    made.checkpoints = [made.checkpoint(s) for s in (1, 2, 3, 4, 5)]
+    made.write()
+    assert made.run() == 0
+    assert made.run("again") == 0
+    reads = json.loads((tmp_path / "test_reads.json").read_text(encoding="utf-8"))
+    assert len(reads) == 2
+
+
+def test_a_stop_after_the_preflight_uses_up_no_read(tmp_path, seen) -> None:
+    """Check that a stop between the preflight and the first score notes no read."""
+    made = Round(tmp_path).write()
+    rules = stoprules.StopRules.from_lane(lanes.load_lane(tmp_path / "LANE-001.toml"))
+    rules.min_free_gb = 50.0
+    monitor = stoprules.Monitor(
+        rules,
+        tmp_path,
+        0.0,
+        lambda: 0.0,
+        disk_reader=lambda path: 1.0 if seen else 100.0,  # full once a model has run
+    )
+    code = harness.run_round(
+        tmp_path / "round.toml",
+        tmp_path / "LANE-001.toml",
+        tmp_path / "out",
+        monitor=monitor,
+    )
+    assert code == 1
+    assert set(seen) == {harness.PREFLIGHT_TEXT}
+    assert not (tmp_path / "test_reads.json").exists()
+    assert "not read: the run stopped" in made.summary()
+
+
+def test_the_preflight_runs_a_full_batch(tmp_path, seen) -> None:
+    """Check that a checkpoint takes a batch of the round's size before the read."""
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    assert seen.count(harness.PREFLIGHT_TEXT) == made.values["batch_size"]
+
+
+def test_an_error_after_the_note_still_says_the_read_is_on_record(
+    tmp_path, seen, monkeypatch, capsys
+) -> None:
+    """Check that the operator is told when a failure has already used the read."""
+
+    def broken(writer, row, run):
+        raise OSError("made-up")
+
+    monkeypatch.setattr(harness, "_write_run", broken)
+    made = Round(tmp_path).write()
+    assert made.run() == 3
+    err = capsys.readouterr().err
+    assert err == "the held-out read is on record (H-4)\nERROR OSError\n"
+
+
+def test_a_checkpoint_that_does_not_run_uses_up_no_read(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """Check that a model that cannot run stops the round before the read."""
+
+    def broken(folder, texts, settings):
+        raise OSError("made-up")
+
+    monkeypatch.setattr(harness.classifier, "predict", broken)
+    made = Round(tmp_path).write()
+    assert made.run() == 2
+    assert "a checkpoint does not run: OSError" in capsys.readouterr().err
+    assert not (tmp_path / "test_reads.json").exists()
+
+
+def test_a_failed_held_out_run_is_a_row_and_exits_1(tmp_path, monkeypatch) -> None:
+    """Check that a failure after the read gives a failed row and keeps the read."""
+    made = Round(tmp_path).write()
+    fake = failing_on(made.rows[:HELD])
+    monkeypatch.setattr(harness.classifier, "predict", fake)
+    assert made.run() == 1
+    rows = made.results()
+    assert [r["run_status"] for r in rows] == ["failed"]
+    assert rows[0]["error_text"] == "RuntimeError"
+    assert (tmp_path / "test_reads.json").exists()
+    assert "No run of the result checkpoint finished." in made.summary()
+
+
+def test_a_failed_validation_run_leaves_the_held_out_set_unread(
+    tmp_path, monkeypatch
+) -> None:
+    """Check that the read is not used up when a validation run fails."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.write()
+    fake = failing_on(made.rows[HELD:])
+    monkeypatch.setattr(harness.classifier, "predict", fake)
+    assert made.run() == 1
+    assert not (tmp_path / "test_reads.json").exists()
+    assert {r["split"] for r in made.results()} == {"validation"}
+
+
+# The validation set is optional.
+
+
+def test_a_validation_set_adds_its_own_rows_first(tmp_path, seen) -> None:
+    """Check that a named validation list is scored before the held-out records."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.write()
+    assert made.run() == 0
+    splits = [r["split"] for r in made.results()]
+    assert splits.index("validation") < splits.index("held_out")
+    assert values_of(made.results(), "validation")["macro_f1"] == 1.0
+    assert seen.index(made.rows[HELD]["title"]) < seen.index(made.rows[0]["title"])
+
+
+def test_a_validation_round_needs_no_owner_or_settled_file(tmp_path, seen) -> None:
+    """Check a validation-only round: neither file and no read on record."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.values["evaluate_test"] = False
+    made.values["owner_file"] = None
+    made.values["settled_file"] = None
+    made.write()
+    assert made.run() == 0
+    assert {r["split"] for r in made.results()} == {"validation"}
+    assert not (tmp_path / "test_reads.json").exists()
+    held = {r["title"] for r in made.rows[:HELD]}
+    assert not held & set(seen)
+    assert "held-out records: not asked for" in made.summary()
+
+
+def test_a_round_with_nothing_to_score_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that no validation set and no held-out read is refused."""
+    made = Round(tmp_path)
+    made.values["evaluate_test"] = False
+    made.write()
+    assert_refused(made, seen, capsys, "no score")
+
+
+def test_a_held_out_record_in_the_validation_list_is_refused(
+    tmp_path, seen, capsys
+) -> None:
+    """Check that the validation list stays on the training side."""
+    made = Round(tmp_path)
+    made.validation([made.rows[0], made.rows[110]])
+    made.write()
+    assert_refused(made, seen, capsys, "not on the training side")
+
+
+# The threshold and the other keys that have no default.
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "threshold",
+        "result_seed",
+        "topics",
+        "max_length",
+        "batch_size",
+        "owner_file",
+        "settled_file",
+        "labels_sha256",
+        "split_sha256",
+        "corpus_sha256",
+        "owner_file_sha256",
+        "settled_file_sha256",
+    ],
+)
+def test_a_round_without_a_deciding_key_is_refused(tmp_path, seen, capsys, key) -> None:
+    """Check that the harness has no default for a key that decides a figure."""
+    made = Round(tmp_path)
+    made.values[key] = None
+    made.write()
+    assert_refused(made, seen, capsys, f"lacks {key}\n")
+
+
+@pytest.mark.parametrize("threshold", [0.0, 1.0, 1, "0.5"])
+def test_an_unusable_threshold_is_refused(tmp_path, seen, capsys, threshold) -> None:
+    """Check that the threshold is a number inside (0, 1)."""
+    made = Round(tmp_path)
+    made.values["threshold"] = threshold
+    made.write()
+    assert_refused(made, seen, capsys, "threshold must be a number between 0 and 1")
+
+
+def test_the_rounds_threshold_is_the_one_applied(tmp_path, seen) -> None:
+    """Check that a higher threshold in the round file changes the figures."""
+    made = Round(tmp_path)
+    made.values["threshold"] = 0.95
+    made.write()
+    assert made.run() == 0
+    values = values_of(made.results())
+    assert values["macro_f1"] == 0.0
+    assert values["share_below"] == 1.0
+    assert {r["threshold"] for r in made.results()} == {"0.95"}
+
+
+# One checkpoint, or five.
+
+
+@pytest.mark.parametrize("count", [0, 2, 3, 4, 6])
+def test_another_number_of_checkpoints_is_refused(
+    tmp_path, seen, capsys, count
+) -> None:
+    """Check that only one or five checkpoints run."""
+    made = Round(tmp_path)
+    made.checkpoints = [made.checkpoint(s) for s in range(1, count + 1)]
+    made.write()
+    assert_refused(made, seen, capsys, f"{count} checkpoints listed")
+
+
+def test_the_same_checkpoint_twice_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that two folders with the same weights count as one checkpoint."""
+    made = Round(tmp_path)
+    made.checkpoints = [made.checkpoint(s) for s in (1, 2, 3, 4)]
+    made.checkpoints.append(made.checkpoint(5, weights="made-up weights 4"))
+    made.write()
+    assert_refused(made, seen, capsys, "listed twice")
+
+
+def test_two_entries_on_one_folder_are_each_checked(tmp_path, seen, capsys) -> None:
+    """Check that a false sha256 is found though a second entry has the true one."""
+    made = Round(tmp_path)
+    made.checkpoints = [made.checkpoint(s) for s in (1, 2, 3, 4)]
+    true_entry = made.checkpoints[3]
+    made.checkpoints[3] = dict(true_entry, weights_sha256="0" * 64)
+    made.checkpoints.append(dict(true_entry, seed=5))
+    made.write()
+    assert_refused(made, seen, capsys, "sha256 mismatch")
+
+
+def test_a_changed_weight_file_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that a weight file must match its pinned sha256."""
+    made = Round(tmp_path).write()
+    (tmp_path / "ck1" / "model.safetensors").write_bytes(b"other weights")
+    assert_refused(made, seen, capsys, "H-6")
+
+
+def test_a_checkpoint_with_other_topics_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that the checkpoint's outputs must be the round's topics, in order."""
+    made = Round(tmp_path).write()
+    names = {str(i): topic for i, topic in enumerate(reversed(TOPICS))}
+    write_text(tmp_path / "ck1" / "config.json", json.dumps({"id2label": names}))
+    assert_refused(made, seen, capsys, "topics differ")
+
+
+def test_a_result_seed_that_is_not_listed_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that the result's checkpoint is one of those listed."""
+    made = Round(tmp_path)
+    made.values["result_seed"] = 9
+    made.write()
+    assert_refused(made, seen, capsys, "result_seed names no listed checkpoint")
+
+
+def test_five_checkpoints_give_one_result_and_a_spread(tmp_path, monkeypatch) -> None:
+    """Check that the named checkpoint is the result and the spread is over all five."""
+
+    def fake(folder, texts, settings):
+        if folder.endswith(("ck4", "ck5")):  # two checkpoints that find nothing
+            return [[0.1] * len(TOPICS) for _ in texts]
+        return fake_predict(folder, texts, settings)
+
+    monkeypatch.setattr(harness.classifier, "predict", fake)
+    made = Round(tmp_path)
+    made.checkpoints = [made.checkpoint(s) for s in (1, 2, 3, 4, 5)]
+    made.values["result_seed"] = 3
+    made.write()
+    assert made.run() == 0
+    rows = made.results()
+    assert rows[0]["seed"] == "3"
+    assert {r["role"] for r in rows if r["seed"] == "3"} == {"result"}
+    assert {r["role"] for r in rows if r["seed"] != "3"} == {"spread"}
+    assert all(r["ci_low"] for r in rows if r["seed"] == "3")
+    assert not any(r["ci_low"] for r in rows if r["seed"] != "3")
+    macro = [values_of(rows, seed=str(s))["macro_f1"] for s in (1, 2, 3, 4, 5)]
+    assert macro == [1.0, 1.0, 1.0, 0.0, 0.0]
+    summary = made.summary()
+    assert "5 checkpoints" in summary
+    assert "not measured" not in summary
+    assert "| macro_f1 | 0.6000 | 0.5477 | 0.0000 | 1.0000 |" in summary
+
+
+def test_the_summary_counts_the_records_of_each_topic(tmp_path, seen) -> None:
+    """Check the number of held-out records of each topic beside its figures."""
+    made = Round(tmp_path)
+    made.rows[0]["labels"] = []  # one housing record fewer than of the others
+    made.owner[0] = owner_row(made.rows[0])
+    made.write()
+    assert made.run() == 0
+    summary = made.summary()
+    assert "| topic | records | precision | recall | F1 |" in summary
+    assert "| housing | 29 | " in summary
+    assert "| taxes | 30 | " in summary
+    assert "| schools | 30 | " in summary
+
+
+def test_no_message_and_no_summary_holds_a_local_path(tmp_path, seen, capsys) -> None:
+    """Check that file names are given, never the folder that the round ran in."""
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    assert "harness.py --round round.toml" in made.summary()
+    assert tmp_path.name not in made.summary()
+    (tmp_path / "ck1" / "model.safetensors").write_bytes(b"other weights")
+    assert made.run("out2") == 2
+    err = capsys.readouterr().err
+    assert "sha256 mismatch for ck1/model.safetensors" in err
+    assert tmp_path.name not in err
+    (tmp_path / "LANE-001.toml").unlink()
+    assert made.run("out3") == 2
+    err = capsys.readouterr().err
+    assert "lane file not found: LANE-001.toml" in err
+    assert tmp_path.name not in err
+
+
+# The command line and the run's own stops.
+
+
+def test_an_unforeseen_error_prints_its_class_only(
+    tmp_path, seen, monkeypatch, capsys
+) -> None:
+    """Check with a made-up record: no traceback, no id, no title."""
+
+    def broken(data):
+        raise KeyError(("client1", "rec-007", "made-up notice 7 about taxes"))
+
+    monkeypatch.setattr(harness.inputs, "read_titles", broken)
+    made = Round(tmp_path).write()
+    assert made.run() == 3
+    captured = capsys.readouterr()
+    assert captured.err == "ERROR KeyError\n"
+    assert captured.out == ""
+
+
+def test_a_second_round_into_the_same_folder_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that a results folder is used once."""
+    made = Round(tmp_path).write()
+    assert made.run() == 0
+    assert made.run() == 2
+    assert "H-14" in capsys.readouterr().err
+
+
+def test_a_run_that_stops_itself_reads_no_held_out_record(tmp_path, seen) -> None:
+    """Check that low disk stops the run with exit 1 before the read."""
+    made = Round(tmp_path).write()
+    rules = stoprules.StopRules.from_lane(lanes.load_lane(tmp_path / "LANE-001.toml"))
+    rules.min_free_gb = 50.0
+    monitor = stoprules.Monitor(
+        rules,
+        tmp_path,
+        0.0,
+        lambda: 0.0,
+        temp_reader=lambda gpu: 40.0,
+        disk_reader=lambda path: 1.0,
+    )
+    code = harness.run_round(
+        tmp_path / "round.toml",
+        tmp_path / "LANE-001.toml",
+        tmp_path / "out",
+        monitor=monitor,
+    )
+    assert code == 1
+    assert seen == []
+    assert not (tmp_path / "test_reads.json").exists()
+    summary = made.summary()
+    assert "not read: the run stopped" in summary
+    assert "Morning report" in summary
+
+
+def test_an_example_round_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that ``example = true`` never runs."""
+    made = Round(tmp_path)
+    made.values["example"] = True
+    made.write()
+    assert_refused(made, seen, capsys, "is an example and cannot run")
+
+
+def test_fp16_on_a_cpu_lane_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that half precision needs a GPU lane."""
+    made = Round(tmp_path)
+    made.values["precision"] = "fp16"
+    made.write()
+    assert_refused(made, seen, capsys, "fp16 needs a GPU lane")
+
+
+def test_a_missing_lane_file_is_refused(tmp_path, seen, capsys) -> None:
+    """Check that a round runs only with a lane file."""
+    made = Round(tmp_path).write()
+    (tmp_path / "LANE-001.toml").unlink()
+    assert_refused(made, seen, capsys, "H-13")
