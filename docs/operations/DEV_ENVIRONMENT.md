@@ -103,6 +103,23 @@ Write the exact installed versions in this table on your machine, in your own no
 
 Record also the operating system version and any tool or artifact that is unavailable to you ([role onboarding](ROLE_ONBOARDING.md)).
 
+### Android Lead Verification (macOS / Apple Silicon)
+
+- **Operating System:** macOS 27.0.1 (`aarch64` / Darwin 27.0.0)
+- **Workspace / Branch:** Repo root on `feature/L221-first-day-setup` (single worktree listed)
+- **Unavailable / Not-applicable notes:** Windows/PowerShell 7 baselines in this guide were adapted for macOS (`zsh`) on this machine.
+
+| Tool | Expected version | Installed version | Date |
+|---|---|---|---|
+| Git | 2.56.1 (Windows baseline) | git version 2.54.0 (Apple Git-157) | 2026-12-16 |
+| Eclipse Temurin JDK 17 | 17.0.21+9 | `17.0.21.1+2` (`17.0.21.1`, Temurin-17.0.21.1+2) | 2026-12-16 |
+| Shell / Environment | PowerShell 7 (7.6+) (Windows baseline) | macOS `27.0.1` (`zsh` in VS Code terminal) | 2026-12-16 |
+| Android Studio | Rabbit 2 (2026.2.2), or Quail 2 (2026.1.2)+ | Rabbit 2 2026.2.2 | 2026-12-16 |
+| Android SDK Platform | API level 37 | `android-37.0` (`~/Library/Android/sdk/platforms`) | 2026-12-16 |
+| Android SDK Build-Tools | 36.0.0 | `36.0.0` (`~/Library/Android/sdk/build-tools`) | 2026-12-16 |
+| Android SDK Platform-Tools (`adb`) | 37.0.1 | `37.0.3-16887417` (`~/Library/Android/sdk/platform-tools/adb`) | 2026-12-16 |
+| Gradle (wrapper) | 9.6.0 | `9.6.0` (Kotlin `2.3.21`, Groovy `4.0.32`) | 2026-12-16 |
+
 ## First run: the Gradle wrapper
 
 The wrapper scripts and the wrapper jar are made by a tool, checked in and never written by hand. The repository has them: `gradlew`, `gradlew.bat` and `gradle/wrapper/gradle-wrapper.jar`. Everyone uses `gradlew` and `gradlew.bat`, and no installed Gradle is needed.
