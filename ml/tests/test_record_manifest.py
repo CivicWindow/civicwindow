@@ -271,6 +271,8 @@ def test_the_terms_table_has_every_client_and_state():
     keys = [(row["source"], row["client_or_state"]) for row in rows]
     wanted = [("legistar", client) for client in source_link.KNOWN_CLIENTS]
     wanted += [("openstates", source.state) for source in state_bills.SOURCES]
+    # The reader in ml/sources knows this client, but no record of it is stored.
+    wanted.append(("legistar", "nyc"))
     assert sorted(keys) == sorted(wanted)
     assert {row["terms"] for row in rows} == {"permits", "not found"}
     places = {row["client_or_state"]: row["place"] for row in rows}
