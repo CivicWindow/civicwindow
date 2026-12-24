@@ -1,8 +1,10 @@
 """Loading and validating a round file. Standard library only.
 
 A round file is the pre-registration. The files it pins that a run reads are checked
-against their SHA-256 before a model runs. A file it names without a pin, such as the
-validation list, is not fixed by it. No key that decides a figure has a default.
+against their SHA-256 before a model runs. The training settings file and the
+validation list have no pin of their own: the harness holds the bytes of the first and
+the record ids of the second to the pinned score file of each checkpoint. No key that
+decides a figure has a default.
 """
 
 import json

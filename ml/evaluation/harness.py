@@ -123,8 +123,8 @@ def _hold_to_training(rnd: dict, entries: list[dict]) -> None:
     file of the checkpoint. It has no text length, batch size or precision, but it has
     the hash of the settings file, which has them.
     """
-    path = config.resolve(rnd, rnd["training_config"])
-    settings_data = inputs.read_bytes(path, "training settings")
+    settings_path = config.resolve(rnd, rnd["training_config"])
+    settings_data = inputs.read_bytes(settings_path, "training settings")
     settings_sha256 = provenance.sha256_bytes(settings_data)
     for key, value in inputs.read_training_settings(settings_data).items():
         if rnd[key] != value:
@@ -134,7 +134,11 @@ def _hold_to_training(rnd: dict, entries: list[dict]) -> None:
         data = inputs.pinned_bytes(path, entry["score_file_sha256"], "score")
         score = inputs.read_score(data)
         if score["config_sha256"] != settings_sha256:
-            raise CheckError("H-9", "a checkpoint was trained with other settings")
+            raise CheckError(
+                "H-9",
+                f"the bytes of the training settings file, {settings_path.name}, "
+                "differ from those a checkpoint was trained with",
+            )
         if score["seed"] != entry["seed"]:
             raise CheckError("H-7", "a checkpoint's seed is not that of its training")
         checks.h6_checkpoint_files(entry["folder"], score["files"])

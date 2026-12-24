@@ -230,7 +230,7 @@ def _reads_on_record(path: Path) -> list[dict]:
 def h4_held_out_unread(
     reads_path: str | Path, held_out: Iterable[tuple[str, str]], round_sha256: str
 ) -> list[dict]:
-    """Return the reads on record; refuse a set that another round file read (H-4).
+    """Return the reads on record; refuse a record that another round file read (H-4).
 
     The same round file may run again, so that a second run can show the same figures.
     The harness does not check that the code and the device are the same.

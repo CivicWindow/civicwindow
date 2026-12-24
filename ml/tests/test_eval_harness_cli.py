@@ -1173,7 +1173,7 @@ def test_a_missing_lane_file_is_refused(tmp_path, seen, capsys) -> None:
     [
         ({"eval_ids": ["rec-101"]}, "the validation list is not that of"),
         ({"seeds": {"seed": 2, "threads": 2}}, "seed is not that of its training"),
-        ({"config_sha256": "0" * 64}, "trained with other settings"),
+        ({"config_sha256": "0" * 64}, "settings file, training.toml, differ"),
         ({"checkpoint_files": {}}, "2 file(s) of ck1 are not those of its training"),
         ({"seeds": None}, "cannot use the score file: TypeError"),
     ],
