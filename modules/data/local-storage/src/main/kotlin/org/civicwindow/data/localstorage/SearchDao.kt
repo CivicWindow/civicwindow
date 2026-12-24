@@ -7,7 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 
-// DRAFT (L332 Phase A). Written, never compiled. No network import.
+// DRAFT (L332 Phase A). No network import.
 //
 // The reads of the search, and the one write of an embedding. Both search reads select
 // source_artifact.fetch_event_id, the column the retrieval log added (OUTCOMES_DESIGN.md). Every

@@ -1,6 +1,6 @@
 # local-storage: offline search design (L332, Phase A draft)
 
-**Status:** draft. The Kotlin sources are written and have never been compiled; the Python model and its tests are written and have not been run. **Owner:** Data Integration/Platform lead. Every record, vector, hash and name used in the tests is synthetic.
+**Status:** draft. The Kotlin sources, the Python model and its tests are written; the table under "Checks and evidence" says what has been run. **Owner:** Data Integration/Platform lead. Every record, vector, hash and name used in the tests is synthetic.
 
 **Reading this.** **[P]** marks a proposal. **[GK]** marks a statement from general knowledge that no source in this repository confirms; none is a fact until a compile or a device run shows it.
 
@@ -67,11 +67,11 @@ An embedding is named by two hashes together: `model_sha256` (the model) and `co
 
 ## Contracts: `VectorIndex` and `StoredVector` (OI-0, OI-6)
 
-L332's local storage is to implement contracts' `VectorIndex` and `StoredVector` word for word (AI's R-4). Their Kotlin text is not available to this team (OI-0). Known from AI's ticket only: `StoredVector` holds the pair, and `VectorIndex.vectors` queries by the pair. **No signature, record identifier type or write method is assumed, and the implementing class is not drafted.**
+L332 ships `RecordSearch`'s own vector index only. The adapter that implements contracts' `VectorIndex` and `StoredVector` is a later Data ticket that waits on L121's contracts commit. L332 uses none of their Kotlin text (OI-0). **No signature, record identifier type or write method is assumed, and the implementing class is not drafted.**
 
-**How `StoredVector` names a record is unknown (OI-6).** `RecordSearch.storeEmbedding` takes this database's item row ID, which is Data's own interface; once OI-6 is settled, the `VectorIndex` adapter may need a mapping from what `StoredVector` holds to that row ID.
+**How the record that a `StoredVector` names maps to this database's rows is open (OI-6).** `RecordSearch.storeEmbedding` takes this database's item row ID, which is Data's own interface; once OI-6 is settled, the `VectorIndex` adapter may need a mapping from what `StoredVector` holds to that row ID.
 
-`RecordSearch` stays Data's own interface. The module's build file, which lands with the build follow-up (BLD-1) and is not yet in dev, declares `implementation(project(":contracts"))` for the contracts types.
+`RecordSearch` stays Data's own interface. In L332 the module does not depend on `:contracts`; the later adapter ticket adds `implementation(project(":contracts"))`.
 
 ## How the index follows the content
 
@@ -139,11 +139,12 @@ A refused input throws `IllegalArgumentException` naming the reason; a dimension
 
 | what | how | status |
 |---|---|---|
-| The search queries are valid SQLite; the pair filter, the typed errors, the index requirement, ranking, refusals and refresh states | `tests/test_search_model.py` (query text and delete order read from the Kotlin) | written, not run; skips with its reason where FTS4 is missing |
-| A query of two or more words returns only the records that hold every word | `tests/test_search_model.py`, `test_every_word_must_match` | written, not run; skips with its reason where FTS4 is missing |
+| The search queries are valid SQLite; the pair filter, the typed errors, the index requirement, ranking, refusals and refresh states | `tests/test_search_model.py` (query text and delete order read from the Kotlin) | run: 32 passed, 0 skipped, 0 failed; skips with its reason where FTS4 is missing |
+| A query of two or more words returns only the records that hold every word | `tests/test_search_model.py`, `test_every_word_must_match` | run: passed; skips with its reason where FTS4 is missing |
+| The Kotlin query code over one pair: ranking, limit, typed errors, refusals and refresh states, the database substituted | `VectorSearchTest.kt` | passed on a computer: 11 tests, 0 failed, 0 skipped |
 | Map, entities and delete lines agree; version 1 | `check_local_storage_spec.py`, unchanged | not run on these drafts |
 | Compile, Room's triggers, the cascade, the delete order, a word among 1,000 records in under 1 s on a device | `RecordSearchTest.kt` | **NOT RUNNABLE** |
-| The contracts types implemented word for word | none | **waits on OI-0** |
+| The contracts types implemented word for word | none | not part of L332; a later Data ticket, which waits on L121's contracts commit |
 
 **The model shows that the requirement can hold in SQLite, not that Room does it.** It has its own tables and triggers and its own copy of the word rule, the blob check and the ranking. The row's "Done when" is **not claimed**.
 
@@ -155,7 +156,7 @@ A refused input throws `IllegalArgumentException` naming the reason; a dimension
 - **OI-3:** the embedding model and its dimension (L121).
 - **OI-4:** is a linear scan acceptable?
 - **OI-5:** does L121 want this index to supply `unranked_count`? Not built unless asked.
-- **OI-6:** how `StoredVector` names a record: unknown.
+- **OI-6:** how the record that a `StoredVector` names maps to this database's rows: open.
 
 ## What to revisit as the system grows
 
