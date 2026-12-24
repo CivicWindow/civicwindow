@@ -91,7 +91,7 @@ All three used the seed 1116, the CPU and the threshold 0.5.
 | `config_labels_2.toml` | 5 | 5.0e-5 | 0.2753 | 0.4557 | 2.8 |
 | `config_labels_3.toml` | 10 | 2.0e-5 | 0.3022 | 0.5000 | 5.3 |
 
-**The chosen run is `config_labels_1.toml`.** The run was chosen by this rule: the highest macro F1, and if another run is less than 0.02 below it, the one with fewer epochs, then the one with the lower number. It makes the choice repeatable. It doesn't show that one setting is better.
+**The chosen run is `config_labels_1.toml`.** The run was chosen by this rule: the highest macro F1, and if another run is less than 0.02 below it, the one with fewer epochs, then the one with the lower number. It makes the choice repeatable. It doesn't show that one setting is better. The rule was written down before the first training run on these labels and has not been changed since. The record of that is not part of this repository, so a reader cannot check it here. When the rule was applied to the new runs, their scores and those of the three earlier runs were known.
 
 **Provisional, beside a simple rule** that always names the most frequent topic of the training rows: on the same 40 rows the chosen run has a higher macro F1 and a higher micro F1.
 
