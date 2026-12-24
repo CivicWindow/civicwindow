@@ -1533,6 +1533,47 @@ def test_t33_only_the_settings_file_of_the_run_is_taken(
     )
 
 
+@pytest.mark.parametrize("had", ["lf", "crlf"])
+def test_t33_the_settings_are_compared_before_a_model_is_loaded(
+    tiny_config: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    had: str,
+) -> None:
+    """Check the comparison on a made-up run, where no model file is needed."""
+    loaded: list[Path] = []
+
+    def no_weights(config: dict, folder: Path) -> tuple[torch.nn.Module, None]:
+        loaded.append(folder)
+        return torch.nn.Identity(), None
+
+    monkeypatch.setattr(train, "checkpoint_model", no_weights)
+    monkeypatch.setattr(train, "predict", lambda *args: [[0.1] * len(LABELS)])
+    out = tmp_path / "run"
+    (out / "checkpoint").mkdir(parents=True)
+    (out / "checkpoint" / "model.safetensors").write_bytes(b"")
+    unix = tiny_config.read_bytes().replace(b"\r\n", b"\n")
+    crlf = unix.replace(b"\n", b"\r\n")
+    trained, given = tmp_path / "trained.toml", tmp_path / "given.toml"
+    trained.write_bytes(unix if had == "lf" else crlf)
+    _score_file(out, trained)
+    for same in (unix, crlf):
+        given.write_bytes(same)
+        assert train.main(_sample_argv(given, out)) == 0
+    assert loaded == [out / "checkpoint"] * 2
+    capsys.readouterr()
+    given.write_bytes(unix + b"# one line more\n")
+    assert train.main(_sample_argv(given, out)) == 2
+    assert len(loaded) == 2  # refused before anything was loaded
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == (
+        "refused: the bytes of the settings file, given.toml, differ from those "
+        "this run was trained with\n"
+    )
+
+
 def test_t33_a_run_without_a_score_file_is_refused(
     tiny_config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
