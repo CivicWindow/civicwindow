@@ -356,6 +356,7 @@ def run_round(
     writer = results.ResultsWriter(results_path)
     runs: dict[str, dict[int, dict]] = {}
     failed = False
+    result_failed = []  # the splits on which the result checkpoint's run failed
     stop_reason = "none"
     held_out_note = "not asked for"
     if rnd["evaluate_test"]:
@@ -400,6 +401,8 @@ def run_round(
                 run = _score_run(part["truth"], probs, rnd, is_result)
             except Exception as error:  # a failed run is a row, never a crash
                 failed = True
+                if is_result:
+                    result_failed.append(split)
                 row.update(metric="run", run_status="failed")
                 row["error_text"] = type(error).__name__
                 row["seconds"] = f"{time.monotonic() - began:.3f}"
@@ -473,6 +476,7 @@ def run_round(
             for split, by_seed in runs.items()
             if rnd["result_seed"] in by_seed
         },
+        "result_failed": result_failed,
         "spread": spread,
         "label_error": data["estimate"],
         "checks": [

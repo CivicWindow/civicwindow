@@ -5,6 +5,7 @@ against their SHA-256 before a model runs. A file it names without a pin, such a
 validation list, is not fixed by it. No key that decides a figure has a default.
 """
 
+import json
 import tomllib
 from pathlib import Path
 
@@ -108,6 +109,12 @@ def load_round(path: str | Path) -> dict:
     if config["evaluate_test"]:
         _require(config, HELD_OUT_REQUIRED, round_path.name)
     _check_values(config)
+    try:
+        json.dumps(config)
+    except TypeError:
+        raise CheckError(
+            "H-9", "the round file has a value that JSON can't write, such as a date"
+        ) from None
     # With LF line ends, so a copy with CRLF is the same round file (H-4)
     config["round_sha256"] = sha256_bytes(data.replace(b"\r\n", b"\n"))
     config["_dir"] = str(round_path.parent)

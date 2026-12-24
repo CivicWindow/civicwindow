@@ -1271,3 +1271,28 @@ def test_other_line_ends_are_the_same_round_file(tmp_path, seen) -> None:
     path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
     assert made.run("again") == 0
     assert "read again with the same round file" in made.summary("again")
+
+
+def test_a_value_that_json_cannot_write_is_refused(tmp_path, seen, capsys) -> None:
+    """Check an unquoted date: refused at load, not after all scoring."""
+    made = Round(tmp_path).write()
+    path = tmp_path / "round.toml"
+    text = path.read_text(encoding="utf-8")
+    write_text(path, text + "\n[conversion]\nmade_on = 2026-12-24\n")
+    assert_refused(made, seen, capsys, "a value that JSON can't write")
+    assert seen == []
+
+
+def test_the_summary_names_a_failed_held_out_run_beside_validation_figures(
+    tmp_path, monkeypatch
+) -> None:
+    """Check the line that a reader of summary.md needs."""
+    made = Round(tmp_path)
+    made.validation(made.rows[HELD:])
+    made.write()
+    fake = failing_on(made.rows[:HELD])
+    monkeypatch.setattr(harness.classifier, "predict", fake)
+    assert made.run() == 1
+    summary = made.summary()
+    assert "## Result checkpoint, validation (20 records)" in summary
+    assert "The result checkpoint's run on the held-out records failed." in summary
