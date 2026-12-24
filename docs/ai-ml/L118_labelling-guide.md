@@ -26,7 +26,7 @@ Of a pair, the judge sees the pair id, the interest description, the municipalit
 
 ## Who judges
 
-The primary judge is an AI model, and the baseline report names it. The owner reviews a random batch of its labels. **Labels come from the primary judge and the owner's review only; no other judge is a label source.**
+The primary judge is an AI model, and the baseline report names it. The owner reviews a random batch of its labels. Source for who labels and who reviews: [the comment on #35](https://github.com/CivicWindow/civicwindow/issues/35#issuecomment-8012189392). **Labels come from the primary judge and the owner's review only; no other judge is a label source.**
 
 1. **Primary:** an AI model judges every pair. A judge that has seen the ranking's output doesn't judge.
 2. **Owner review:** the owner reviews a randomized batch. The owner's sheet shows no label. Where the owner's label differs, the owner's label counts. The report gives the judge's error rate against the owner with its 95% Wilson interval, apart from the judge-to-judge figures, and for each of the judge's labels how many pairs of the batch have it and in how many the owner gave another label, as counts, without a rate or an interval (`by_label`).
@@ -35,7 +35,7 @@ A second judge's file can be given with `--second`; the ranking report then adds
 
 **The batch:** a random draw from the kept pairs with a recorded seed, made before the owner's review. Its size is not set. `owner_sheet make` draws it, with `--batch-size` and `--batch-seed`. No batch has been drawn. No agreement threshold is set, and nothing passes or fails on agreement or kappa.
 
-**Privacy and sources:** interest descriptions are written for this set; none comes from a person. A judge gets only such descriptions, and records whose source terms allow it or whose titles the project owner has allowed to be read. On 2026-12-23 the project owner allowed this for one source and for the AI model that the project worked with then: it may read public meeting titles from the public Legistar web API to label them. This is the project's own decision, not a term of the source. No terms of use were found for that API: [`terms.csv`](../../ml/datasets/records/terms.csv) says so for each client. That is no permission to publish or redistribute a title.
+**Privacy and sources:** interest descriptions are written for this set; none comes from a person. A judge gets only such descriptions, and records whose source terms allow it or whose titles the project owner has allowed to be read. On 2026-12-23 the project owner allowed this for one source and for the AI model that the project worked with then: it may read public meeting titles from the public Legistar web API to label them. This is the project's own decision, not a term of the source. No terms of use were found for that API: [`terms.csv`](../../ml/datasets/records/terms.csv) says so for each client. That is no permission to reuse, publish or redistribute a title.
 
 ## Pairing plan
 
