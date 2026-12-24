@@ -97,7 +97,7 @@ Pitch v1.3 named a person for the AI/ML Engineer role and left the other positio
 |---|---|---|
 | Core user path and local inference | Master pitch §§Slides 3, 6–8; deck slides 3, 6–8 | Proposed only; integrated source-to-device demonstration required |
 | Ten Category A features and Month 2 course milestone | Master pitch §Slide 8; deck slide 8; [feature list](../product/FEATURE_LIST.md) | Planned; course calendar, exact acceptance cases and completed feature evidence pending |
-| Release scope: the supported jurisdiction set, in place of the pitch's original objective | [ADR-0010](../adr/0010-supported-jurisdiction-set.md); master pitch §Slide 8; deck slide 8 | Conditional scope, final when ADR-0010 is Accepted; ADR-0010 reports the validation state of each entry |
+| Release scope: the jurisdiction set, in place of the pitch's original objective | [ADR-0010](../adr/0010-supported-jurisdiction-set.md); master pitch §Slide 8; deck slide 8 | Conditional scope, final when ADR-0010 is Accepted; ADR-0010 reports the validation state of each entry |
 | Multi-model classification and matching | Master pitch §Slide 7; deck slide 7 | Model choices, reviewed labels, evaluation, conversion and device measurements pending |
 | Background notifications and offline limits | Master pitch §§Slides 6–8; deck slides 6 and 8 | Runtime and permission cases pending; no exact alert-time promise |
 | Three repository lanes and possible three-to-five-person team | v0.6 §§2, 4; v0.7 §§3–4; master pitch §Slide 9; deck slide 10 | Leads assigned; the branches are created when the repository is published |
