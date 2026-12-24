@@ -68,7 +68,7 @@ One JSON object with exactly these five keys. Each value is a full sha256, taken
 | `weak_labels_header_sha256` | the weak labels' `weak_labels_header.json` |
 | `taxonomy_sha256` | `ml/taxonomy/civic-topics-v1.md`, with LF line ends |
 
-- `build_rows.py` reads `taxonomy_sha256` and stops if it isn't v1's. The other four are for tracing.
+- `build_rows.py` and the evaluation harness read `taxonomy_sha256` and stop if it isn't v1's; the harness also stops if `labels_sha256` is not that of the pinned label file. The other three are for tracing.
 - If the labels change after the header is written, write the header again.
 - `select_sample.py` never replaces an earlier `selection.csv`. If its out folder already holds one, it exits 1 and changes nothing. Use a new folder for a new selection.
 
