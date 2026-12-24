@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from ml.evaluation import checks
+from ml.evaluation import inputs as evaluation_inputs
 from ml.labelling import check_labels, held_out_split, join_items, lead_review
 
 ML_DIR = Path(check_labels.__file__).resolve().parents[1]
@@ -463,3 +465,25 @@ def test_publish_takes_the_file_that_lead_labels_writes(folder):
     marked = [(r["client"], r["id"]) for r in rows if person in r["reviewed_by"]]
     assert marked == HELD
     assert next(r["labels"] for r in rows if r["id"] == changed[1]) == [B]
+
+
+def test_the_harness_takes_the_file_that_lead_labels_writes(folder):
+    """Check the harness's H-2 checks on three answers that differed and 97 equal."""
+    changed, withdrawn, none = ASKED[0], REST[0], REST[1]
+    fill(folder, "first", ASKED, {changed: B})
+    fill(folder, "second", REST, {withdrawn: B, none: "none"})
+    write_labels(folder, {changed: [B]})
+    settle(folder, {changed: B, withdrawn: A, none: A})
+    code, review = run_labels(folder)
+    assert code == 0
+    rows = evaluation_inputs.read_owner_rows(review.read_bytes())
+    records = checks.h2_held_out_gate(HELD, rows, TOPICS)
+    settled = evaluation_inputs.read_settled((folder / "settled.csv").read_bytes())
+    checks.h2_settled_rows(records, settled)
+    lines = (folder / "labels.jsonl").read_text(encoding="utf-8").splitlines()
+    now = {
+        (row["client"], row["id"]): frozenset(row["labels"])
+        for row in map(json.loads, lines)
+    }
+    checks.h2_settled_in_labels(records, now)
+    assert sum(row["differed"] for row in rows) == 3
