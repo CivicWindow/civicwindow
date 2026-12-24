@@ -1,0 +1,123 @@
+"""H-4, H-6 and H-7: the held-out read of one round file and the checkpoints."""
+
+import hashlib
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from ml.evaluation import checks, config
+from ml.evaluation.checks import CheckError
+
+PAIRS = [("c1", "made-up-1"), ("c2", "made-up-2")]
+EVALUATION_DIR = Path(__file__).resolve().parents[1] / "evaluation"
+ROUND = "a" * 64  # made-up sha256 values of two round files
+OTHER_ROUND = "b" * 64
+
+
+def test_the_example_round_parses_and_names_every_required_key() -> None:
+    """Check that the example is refused as one and lists what a round must give."""
+    path = EVALUATION_DIR / "rounds" / "example_round.toml"
+    with pytest.raises(CheckError, match="is an example"):
+        config.load_round(path)
+    text = path.read_text(encoding="utf-8")
+    for key in (*config.ROUND_REQUIRED, *config.HELD_OUT_REQUIRED):
+        given = rf"^(?:# )?{key} = |^\[\[{key}\]\]$"  # a line of its own, or a table
+        assert re.search(given, text, re.MULTILINE), key
+
+
+def test_h4_records_a_read_and_refuses_another_round_file(tmp_path) -> None:
+    """Check that another round file gets no read, in any order of the pairs."""
+    reads = tmp_path / "test_reads.json"
+    assert checks.h4_held_out_unread(reads, PAIRS, ROUND) == []
+    assert not checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
+    record = json.loads(reads.read_text(encoding="utf-8"))
+    assert record[0]["round_id"] == "one"
+    assert record[0]["round_sha256"] == ROUND
+    assert record[0]["read_utc"].startswith("20")
+    with pytest.raises(CheckError, match="by another round file"):
+        checks.h4_held_out_unread(reads, PAIRS[::-1], OTHER_ROUND)
+    with pytest.raises(CheckError, match="by another round file"):
+        checks.h4_record_held_out_read(reads, PAIRS, "two", OTHER_ROUND)
+
+
+def test_h4_lets_the_same_round_file_read_again(tmp_path) -> None:
+    """Check that a repeat is let through and gets an entry of its own."""
+    reads = tmp_path / "test_reads.json"
+    checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
+    assert len(checks.h4_held_out_unread(reads, PAIRS, ROUND)) == 1
+    assert checks.h4_record_held_out_read(reads, PAIRS[::-1], "one", ROUND)
+    record = json.loads(reads.read_text(encoding="utf-8"))
+    assert [entry["round_sha256"] for entry in record] == [ROUND, ROUND]
+
+
+def test_h4_keeps_another_set_apart_and_stores_no_id(tmp_path) -> None:
+    """Check that the record holds a hash of the set and no id."""
+    reads = tmp_path / "test_reads.json"
+    checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
+    assert not checks.h4_record_held_out_read(reads, PAIRS[:1], "two", OTHER_ROUND)
+    text = reads.read_text(encoding="utf-8")
+    assert len(json.loads(text)) == 2
+    assert "made-up" not in text
+
+
+def test_h6_passes_and_fails_on_a_changed_byte(tmp_path) -> None:
+    """Check that one changed byte of a weight file is found."""
+    weight = tmp_path / "model.safetensors"
+    weight.write_bytes(b"weights")
+    digest = hashlib.sha256(b"weights").hexdigest()
+    checks.h6_weight_hashes({str(weight): digest})
+    weight.write_bytes(b"weightz")
+    with pytest.raises(CheckError) as caught:
+        checks.h6_weight_hashes({str(weight): digest})
+    assert caught.value.check_id == "H-6"
+
+
+def test_h6_fails_when_the_file_is_missing(tmp_path) -> None:
+    """Check that a missing weight file is refused."""
+    with pytest.raises(CheckError):
+        checks.h6_weight_hashes({str(tmp_path / "absent.bin"): "0" * 64})
+
+
+def entries(count: int) -> list[dict]:
+    """Return ``count`` made-up checkpoints with different seeds and weights."""
+    return [{"seed": n, "weights_sha256": str(n) * 64} for n in range(1, count + 1)]
+
+
+@pytest.mark.parametrize("count", [1, 5])
+def test_h7_takes_one_checkpoint_or_five(count) -> None:
+    """Check the two allowed numbers."""
+    checks.h7_checkpoints(entries(count), 1)
+
+
+@pytest.mark.parametrize("count", [0, 2, 4, 6])
+def test_h7_refuses_another_number(count) -> None:
+    """Check that no other number is taken."""
+    with pytest.raises(CheckError, match="checkpoints listed"):
+        checks.h7_checkpoints(entries(count), 1)
+
+
+def test_h7_refuses_repeats_and_an_unlisted_result() -> None:
+    """Check a repeated seed, repeated weights and a result seed not listed."""
+    same_seed = entries(5)
+    same_seed[4]["seed"] = 1
+    with pytest.raises(CheckError, match="seed is listed twice"):
+        checks.h7_checkpoints(same_seed, 1)
+    same_weights = entries(5)
+    same_weights[4]["weights_sha256"] = same_weights[0]["weights_sha256"]
+    with pytest.raises(CheckError, match="same checkpoint is listed twice"):
+        checks.h7_checkpoints(same_weights, 1)
+    with pytest.raises(CheckError, match="result_seed"):
+        checks.h7_checkpoints(entries(5), 9)
+
+
+def test_h7_compares_the_checkpoints_topics_in_order(tmp_path) -> None:
+    """Check the topic list of a checkpoint's config.json."""
+    names = {"id2label": {"0": "housing", "1": "taxes"}}
+    (tmp_path / "config.json").write_text(json.dumps(names), encoding="utf-8")
+    checks.h7_checkpoint_topics(tmp_path, ["housing", "taxes"])
+    with pytest.raises(CheckError, match="differ"):
+        checks.h7_checkpoint_topics(tmp_path, ["taxes", "housing"])
+    with pytest.raises(CheckError, match="no topic list"):
+        checks.h7_checkpoint_topics(tmp_path / "absent", ["housing", "taxes"])
