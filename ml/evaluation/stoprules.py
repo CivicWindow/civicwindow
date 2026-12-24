@@ -19,7 +19,7 @@ from ml.evaluation.constants import (  # noqa: F401  (GPU_POLL_SECONDS is re-exp
 
 @dataclass
 class StopRules:
-    """Limits for one run, from the lane file's ``stop_rule`` table."""
+    """Limits for one run, from the lane file and its ``stop_rule`` table."""
 
     gpu: int | str
     hard_time_limit_min: float

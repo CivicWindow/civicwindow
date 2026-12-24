@@ -1,9 +1,15 @@
 """Loading and validating a round file. Standard library only.
 
-A round file is the pre-registration: what it pins and names is fixed before the
-held-out records are read. No key that decides a figure has a default.
+A round file is the pre-registration. The files it pins that a run reads are checked
+against their SHA-256 before a model runs. The training settings file and the
+validation list have no pin of their own: the harness holds the first, with either
+line end, and the record ids of the second to the pinned score file of each
+checkpoint. No key that decides a figure has a default.
 """
 
+import json
+import os
+import stat
 import tomllib
 from pathlib import Path
 
@@ -21,6 +27,8 @@ ROUND_REQUIRED = (
     "batch_size",
     "labels",
     "labels_sha256",
+    "labels_header",
+    "labels_header_sha256",
     "split",
     "split_sha256",
     "corpus",
@@ -28,6 +36,7 @@ ROUND_REQUIRED = (
     "bootstrap_resamples",
     "bootstrap_seed",
     "result_seed",
+    "training_config",
     "checkpoints",
 )
 HELD_OUT_REQUIRED = (
@@ -36,7 +45,13 @@ HELD_OUT_REQUIRED = (
     "settled_file",
     "settled_file_sha256",
 )
-CHECKPOINT_REQUIRED = ("seed", "folder", "weights_sha256")
+CHECKPOINT_REQUIRED = (
+    "seed",
+    "folder",
+    "weights_sha256",
+    "score_file",
+    "score_file_sha256",
+)
 PRECISIONS = ("fp32", "fp16")
 
 
@@ -98,9 +113,61 @@ def load_round(path: str | Path) -> dict:
     if config["evaluate_test"]:
         _require(config, HELD_OUT_REQUIRED, round_path.name)
     _check_values(config)
-    config["round_sha256"] = sha256_bytes(data)
+    try:
+        json.dumps(config, allow_nan=False)
+    except (TypeError, ValueError):
+        raise CheckError(
+            "H-9", "the round file has a value that JSON can't write, such as a date"
+        ) from None
+    # With LF line ends, so a copy with CRLF is the same round file (H-4)
+    config["round_sha256"] = sha256_bytes(data.replace(b"\r\n", b"\n"))
     config["_dir"] = str(round_path.parent)
     return config
+
+
+def find_local_root(repo: Path) -> Path:
+    """Return the project's ``handoff/local/``: in ``repo``, or the nearest above it.
+
+    As ``find_local_root`` in ``ml/labelling/join_items.py``. If none is there, the
+    path in ``repo`` is returned, which git ignores.
+    """
+    for folder in (repo, *repo.parents):
+        root = folder / "handoff" / "local"
+        if os.path.isdir(root):  # no error here: find_local_roots refuses on one
+            return root
+    return repo / "handoff" / "local"
+
+
+def find_local_roots(repo: Path) -> list[Path]:
+    """Return every ``handoff/local/`` in ``repo`` and above it, nearest first.
+
+    An earlier read of the held-out set is looked for in each of them. A ``handoff``
+    or a ``handoff/local`` that is there and can't be looked at fails H-4, as does a
+    link that leads nowhere: a note behind it can't be ruled out.
+    """
+    roots = []
+    for up, folder in enumerate((repo, *repo.parents)):
+        root = folder / "handoff" / "local"
+        try:
+            if _is_folder(root.parent) and _is_folder(root):
+                roots.append(root)
+        except OSError as error:
+            kind = type(error).__name__
+            raise CheckError(
+                "H-4",
+                f"{'../' * up}handoff/local can't be looked at ({kind}), so an earlier "
+                "read can't be ruled out",
+            ) from None
+    return roots
+
+
+def _is_folder(path: Path) -> bool:
+    """Say whether ``path`` is a folder; raise ``OSError`` if that can't be told."""
+    try:
+        os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False  # nothing has this name
+    return stat.S_ISDIR(os.stat(path).st_mode)  # a link that leads nowhere raises
 
 
 def resolve(round_config: dict, value: str) -> Path:

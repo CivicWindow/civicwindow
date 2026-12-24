@@ -55,6 +55,7 @@ PROVENANCE_KEYS = (
     "topics",
     "threshold",
     "inputs",
+    "held_out_rows_near_in_train",
     "checkpoints",
     "result_seed",
     "locks",

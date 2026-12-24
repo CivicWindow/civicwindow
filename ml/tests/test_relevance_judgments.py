@@ -1,7 +1,6 @@
 """The judgment checker. Synthetic data only."""
 
 import json
-from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -49,6 +48,18 @@ def test_each_invalid_example_fails_for_its_reason(name, expected):
         judgments.load(EXAMPLES / f"{name}.jsonl")
 
 
+# Fails on: an empty path, as from an unset variable, read as no such file to check.
+@pytest.mark.parametrize("option", ["--second", "--review"])
+def test_the_checker_refuses_an_empty_path(option, capsys):
+    """Check that an empty path stops the checker before it can print OK."""
+    with pytest.raises(SystemExit) as stopped:
+        judgments.main([str(EXAMPLES / "valid.jsonl"), option, ""])
+    assert stopped.value.code == 2
+    printed = capsys.readouterr()
+    assert f"{option}: the path is empty" in printed.err
+    assert "OK" not in printed.out
+
+
 # Fails on: an empty file taken as clean.
 def test_an_empty_file_is_refused():
     """Check that a file with no pair is refused."""
@@ -73,12 +84,12 @@ def test_a_second_file_must_be_another_judge_on_the_same_text():
     assert "something else" in judgments.overlap_errors(primary, changed)[0]
 
 
-# Fails on: an unseeded sample, one that depends on file order, or a share rounded down.
+# Fails on: an unseeded draw, a changed draw for a seed, file order, or rounding down.
 def test_the_sample_is_seeded_and_rounded_up():
     """Check that the sample depends on the seed only and rounds up."""
     primary = judgments.load(EXAMPLES / "valid.jsonl")
     first = judgments.sample_ids(primary, 0.25, 1)
-    assert len(first) == 3
+    assert first == ["p001", "p002", "p004"]
     assert judgments.sample_ids(list(reversed(primary)), 0.25, 1) == first
     others = {tuple(judgments.sample_ids(primary, 0.25, seed)) for seed in range(2, 8)}
     assert others != {tuple(first)}
@@ -91,28 +102,6 @@ def test_a_draw_that_is_not_possible_is_refused(size):
     primary = judgments.load(EXAMPLES / "valid.jsonl")
     with pytest.raises(ValueError, match=f"cannot draw {size} of"):
         judgments.draw_ids(primary, size, 1)
-
-
-# Fails on: a label below five, a share out of proportion, or a draw by file order.
-@pytest.mark.parametrize(
-    ("given", "size", "wanted"),
-    [
-        (
-            {"relevant": 100, "near_match": 77, "irrelevant": 3},
-            150,
-            {"relevant": 83, "near_match": 64, "irrelevant": 3},
-        ),
-        ({"relevant": 170, "near_match": 10}, 30, {"relevant": 25, "near_match": 5}),
-    ],
-)
-def test_the_draw_by_label_holds_the_shares_and_the_minimum(given, size, wanted):
-    """Check a label with three pairs and one that the minimum lifts."""
-    labels = [label for label, number in given.items() for _ in range(number)]
-    pairs = [{"pair_id": f"p{n:03d}", "label": x} for n, x in enumerate(labels)]
-    drawn = judgments.draw_ids(pairs, size, 51, 5)
-    of = {pair["pair_id"]: pair["label"] for pair in pairs}
-    assert Counter(of[i] for i in drawn) == wanted
-    assert judgments.draw_ids(pairs[::-1], size, 51, 5) == drawn
 
 
 # Fails on: a second-file pair outside the primary batch taken as overlap.

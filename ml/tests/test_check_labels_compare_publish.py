@@ -29,6 +29,7 @@ TOPICS = ("housing", "zoning", "transportation", "health")
 NONE_CODES = ("no_v0_topic", "title_unclear")
 MODELS = ("ai-review-1", "ai-review-2")
 SECOND_REVIEWER = "ai-review-data-lead"
+PERSON = "person-review-project-owner"
 MARK = "zzmark"
 PLANTED = "zzmark planted title"
 TAXONOMY = (
@@ -46,6 +47,7 @@ LABELS = "labels_300.jsonl"
 SECOND = "second_labels_300.jsonl"
 SPLIT = "split_300.csv"
 TAXONOMY_FILE = "civic-topics-v1.md"
+PERSON_REVIEW = "lead_labels_100.jsonl"
 COMPARE_OUT = "checkpoints/labels/label_comparison.jsonl"
 PUBLISH_OUT = "datasets/topic_labels/civic_topics_300_v0.jsonl"
 NETWORK_MODULES = {"socket", "http", "urllib", "requests", "httpx"}
@@ -183,13 +185,16 @@ def full_labels():
     return str(Path(LABELS).resolve())
 
 
-def run_compare(out=COMPARE_OUT, second=SECOND, taxonomy=TAXONOMY_FILE):
+def run_compare(out=COMPARE_OUT, second=SECOND, taxonomy=TAXONOMY_FILE, split=None):
     """Run compare with paths as in a real run; return the exit code."""
     argv = ["compare", "--labels", full_labels(), "--second", second]
-    return check_labels.main([*argv, "--taxonomy", taxonomy, "--out", out])
+    argv += ["--taxonomy", taxonomy, "--out", out]
+    return check_labels.main(argv if split is None else [*argv, "--split", split])
 
 
-def publish_argv(models=MODELS, second_reviewer=SECOND_REVIEWER, out=PUBLISH_OUT):
+def publish_argv(
+    models=MODELS, second_reviewer=SECOND_REVIEWER, out=PUBLISH_OUT, person=None
+):
     """Return the publish arguments: --model once for each model."""
     argv = ["publish", "--labels", full_labels(), "--split", SPLIT]
     argv += ["--taxonomy", TAXONOMY_FILE]
@@ -197,6 +202,8 @@ def publish_argv(models=MODELS, second_reviewer=SECOND_REVIEWER, out=PUBLISH_OUT
         argv += ["--model", model]
     if second_reviewer is not None:
         argv += ["--second-reviewer", second_reviewer]
+    if person is not None:
+        argv += ["--person-review", person]
     return [*argv, "--out", out]
 
 
@@ -305,6 +312,84 @@ def test_compare_takes_two_files_in_the_form_of_a_review(capsys):
     make_inputs(first=second_rows(pairs))
     assert run_compare() == 0
     assert json.loads(capsys.readouterr().out)["different"] == 0
+
+
+def asked_rows(rows):
+    """Return the rows of the 30 second-review records."""
+    asked = {row[1] for row in split_rows(make_pairs()) if row[3] == "yes"}
+    return [row for row in rows if row["id"] in asked]
+
+
+def test_compare_with_a_split_takes_only_the_second_review_records(capsys):
+    """Check that 300 labels and a review of the 30 are compared on the 30."""
+    review = asked_rows(second_rows(make_pairs()))
+    toggle(review[3], "zoning")
+    make_inputs(second=review)
+    assert run_compare(split=SPLIT) == 0
+    rows = read_jsonl(COMPARE_OUT)
+    assert [row["id"] for row in rows] == [row["id"] for row in review]
+    shown = capsys.readouterr().out
+    assert not ID_IN_TEXT.search(shown)
+    summary = json.loads(shown)
+    assert (summary["rows"], summary["different"]) == (30, 1)
+    assert summary["inputs"]["split_sha256"] == sha256_of(SPLIT)
+
+
+def test_compare_counts_the_topics_that_both_sides_gave(capsys):
+    """Check labels_shared and labels_total on five made-up records."""
+    cases = [
+        (["housing", "zoning"], ["housing"]),
+        (["health"], ["health"]),
+        ([], []),
+        ([], ["zoning"]),
+        (["housing"], ["zoning"]),
+    ]
+    first, second = [], []
+    for number, (mine, theirs) in enumerate(cases):
+        row = {"id": f"synth_a-{number}", "client": "synth_a"}
+        first.append(dict(row, labels=mine))
+        code = None if theirs else "no_v0_topic"
+        second.append(dict(row, labels=theirs, none_code=code))
+    make_inputs(first=first, second=second)
+    assert run_compare() == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert (summary["labels_shared"], summary["labels_total"]) == (3, 7)
+
+
+@pytest.mark.parametrize(
+    ("change", "fragment"),
+    [
+        ("one-missing", "the id is not in the second labels"),
+        ("one-not-asked", "the id is not in the labels"),
+        ("all-300", "the id is not in the labels"),
+    ],
+)
+def test_compare_with_a_split_refuses_other_records(capsys, change, fragment):
+    """Check that a review of other records than the 30 is refused."""
+    every = second_rows(make_pairs())
+    review = asked_rows(every)
+    if change == "one-missing":
+        del review[5]
+    elif change == "one-not-asked":
+        review.append(every[1])
+    else:
+        review = every
+    make_inputs(second=review)
+    assert fragment in refused(capsys, run_compare(split=SPLIT))
+
+
+def test_compare_refuses_a_split_that_publish_would_refuse(capsys):
+    """Check that a split with 29 in the second review, or a row short, is refused."""
+    split = split_rows(make_pairs())
+    one_review_short(None, split)
+    make_inputs(second=asked_rows(second_rows(make_pairs())), split=split)
+    message = refused(capsys, run_compare(split=SPLIT))
+    assert "the split has 29 second_review rows" in message
+    split = split_rows(make_pairs())
+    del split[150]
+    write_split(SPLIT, split)
+    message = refused(capsys, run_compare(split=SPLIT))
+    assert "the id is not in the split" in message
 
 
 def test_compare_writes_no_title_and_prints_no_id(capsys):
@@ -518,6 +603,7 @@ def test_publish_writes_the_five_keys_in_order_and_the_right_marks(capsys):
     assert summary["rows"] == 300
     sides = (summary["held_out"], summary["train"], summary["second_review"])
     assert sides == (100, 200, 30)
+    assert summary["by_person"] == 0
     assert summary["models"] == list(MODELS)
     assert summary["second_reviewer"] == SECOND_REVIEWER
     counted = Counter(topic for row in rows for topic in row["labels"])
@@ -708,6 +794,14 @@ def test_publish_refuses_a_taxonomy_that_is_not_v1(capsys):
             "a model or second reviewer name is repeated",
         ),
         ({"models": [MODELS[0], "  "]}, "a model name is blank"),
+        (
+            {"models": [MODELS[0], PERSON]},
+            "a model or second reviewer name is repeated",
+        ),
+        ({"models": [MODELS[0], "someone@example.org"]}, "must be ai-review- and"),
+        ({"models": [MODELS[0], "Some Person"]}, "must be ai-review- and"),
+        ({"models": [MODELS[0], "Madeupname"]}, "must be ai-review- and"),
+        ({"models": [MODELS[0], ""]}, "a model name is blank"),
     ],
     ids=[
         "other-reviewer",
@@ -716,12 +810,17 @@ def test_publish_refuses_a_taxonomy_that_is_not_v1(capsys):
         "repeated-model",
         "model-is-reviewer",
         "blank",
+        "model-is-person",
+        "address",
+        "name-with-blank",
+        "single-word",
+        "empty",
     ],
 )
 def test_publish_refuses_a_bad_reviewer_or_name_and_writes_nothing(
     capsys, kwargs, fragment
 ):
-    """Check that a wrong second reviewer, a repeated or a blank name exits 2."""
+    """Check that a wrong reviewer or a repeated, blank or badly formed name exits 2."""
     make_inputs()
     message = refused(capsys, run_publish(**kwargs))
     assert fragment in message
@@ -772,6 +871,75 @@ def test_publish_without_hard_links_exits_1_and_leaves_nothing(capsys, monkeypat
     assert list(Path("datasets").iterdir()) == []
 
 
+def person_rows(pairs):
+    """Return rows as lead-labels writes them, plus a planted title."""
+    rows = []
+    for index, (client, record_id) in enumerate(pairs[:100]):
+        row = {"client": client, "id": record_id, "blind_labels": ["zoning"]}
+        row["settled_labels"] = label_set(index)
+        rows.append(dict(row, reviewed_at="2026-12-24T09:00:00Z", title=PLANTED))
+    return rows
+
+
+def test_publish_marks_the_held_out_rows_with_the_person(capsys):
+    """Check the person's mark on the 100, after the second reviewer on the 30."""
+    pairs = make_pairs()
+    make_inputs()
+    write_jsonl(PERSON_REVIEW, person_rows(pairs))
+    assert run_publish(person=PERSON_REVIEW) == 0
+    split = {row[1]: row for row in split_rows(pairs)}
+    labels = {row["id"]: row["labels"] for row in first_rows(pairs)}
+    for row in read_jsonl(PUBLISH_OUT):
+        _, _, side, asked = split[row["id"]]
+        marks = list(MODELS) + ([SECOND_REVIEWER] if asked == "yes" else [])
+        assert row["reviewed_by"] == marks + ([PERSON] if side == "held_out" else [])
+        assert row["labels"] == labels[row["id"]]
+    text, shown = Path(PUBLISH_OUT).read_text(encoding="utf-8"), capsys.readouterr().out
+    assert MARK not in (text + shown).lower()
+    assert "blind" not in text
+    assert not ID_IN_TEXT.search(shown)
+    summary = json.loads(shown)
+    assert summary["by_person"] == 100
+    assert summary["inputs"]["person_review_sha256"] == sha256_of(PERSON_REVIEW)
+
+
+PERSON_FAULTS = {
+    "missing": (lambda rows: rows.pop(), "has 99 records, not 100"),
+    "repeated": (lambda rows: rows.append(rows[0]), "a repeated id"),
+    "training": (
+        lambda rows: rows[4].update(client="synth_b", id="synth_b-0"),
+        "the record is not held out",
+    ),
+    "unknown": (
+        lambda rows: rows[4].update(id="synth_z-1"),
+        "the record is not held out",
+    ),
+    "client": (lambda rows: rows[3].update(client="x"), "the client differs from"),
+    "other-labels": (
+        lambda rows: rows[2].update(settled_labels=["housing"]),
+        "settled_labels differ from the labels file",
+    ),
+    "no-list": (lambda rows: rows[1].update(blind_labels=None), "two lists of labels"),
+    "no-settled-list": (
+        lambda rows: rows[1].update(settled_labels=None),
+        "two lists of labels",
+    ),
+    "no-id": (lambda rows: rows[1].pop("id"), "needs an id, a client"),
+    "no-client": (lambda rows: rows[1].pop("client"), "needs an id, a client"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(PERSON_FAULTS))
+def test_publish_refuses_a_persons_review_that_does_not_fit(capsys, name):
+    """Check that each fault exits 2 with one line, no id, and no file written."""
+    fault, fragment = PERSON_FAULTS[name]
+    rows = person_rows(make_pairs())
+    fault(rows)
+    make_inputs()
+    write_jsonl(PERSON_REVIEW, rows)
+    assert fragment in refused(capsys, run_publish(person=PERSON_REVIEW))
+
+
 # ------------------------------------------------- check and the code itself
 
 
@@ -817,6 +985,7 @@ def test_the_check_options_are_the_same_and_the_new_commands_have_their_own():
         "second": "s",
         "taxonomy": "t",
         "out": "o",
+        "split": None,
     }
     published = parser.parse_args(publish_argv(out="o"))
     assert published.command == "publish"
@@ -824,6 +993,7 @@ def test_the_check_options_are_the_same_and_the_new_commands_have_their_own():
     assert published.second_reviewer == SECOND_REVIEWER
     assert published.split == SPLIT
     assert published.out == "o"
+    assert published.person_review is None
 
 
 def test_no_network_module_is_imported():

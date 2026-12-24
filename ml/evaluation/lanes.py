@@ -1,4 +1,8 @@
-"""Lane files, the limits that a run is given: H-13. Standard library only."""
+"""Lane files, their form and the clash check: H-13. Standard library only.
+
+``cpu_socket``, ``memory_cap_gb`` and ``run_plan`` are checked for form only: the
+harness applies none of them and does not limit memory.
+"""
 
 import tomllib
 from datetime import UTC, datetime, timedelta
@@ -63,7 +67,10 @@ def window(lane: dict) -> tuple[datetime, datetime]:
 
 
 def check_clashes(lane: dict, lanes_dir: str | Path) -> None:
-    """One job per GPU: no other lane file on that GPU with an overlapping window."""
+    """One job per GPU: refuse a window that overlaps another lane's on that GPU.
+
+    Only the ``LANE-*.toml`` files in ``lanes_dir`` are looked at.
+    """
     if lane["gpu"] == "none":
         return
     start, end = window(lane)

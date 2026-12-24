@@ -9,6 +9,7 @@ Standard library only.
 import csv
 import io
 import json
+import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -20,6 +21,9 @@ SIDES = ("train", "held_out")
 LIST_COLUMNS = ("client", "id")
 SETTLED_COLUMNS = ("client", "id", "labels")
 DECISIONS = ("confirm", "correct", "none_fits")
+# The sha256 of ml/taxonomy/civic-topics-v1.md with LF line ends, the one value that
+# ml/labelling/build_rows.py takes. A test holds the two equal.
+TAXONOMY_V1_SHA256 = "eea461d0a4f220a3dcdd2935bc12edcbd9cc4557e16c790383b82a25dde5806a"
 
 
 def read_bytes(path: str | Path, what: str) -> bytes:
@@ -97,6 +101,24 @@ def read_split(data: bytes) -> dict[tuple[str, str], str]:
     return sides
 
 
+def check_labels_header(data: bytes, labels_sha256: str) -> None:
+    """Refuse labels whose header does not name topic list version 1 (H-2).
+
+    The header is the label file's ``labels_300_header.json``. It names the topic list
+    and the label file, each by its sha256. No label row is read for the version.
+    """
+    try:
+        header = json.loads(_text(data, "labels header"))
+    except json.JSONDecodeError:
+        raise CheckError("H-2", "the labels header is not JSON") from None
+    if not isinstance(header, dict):
+        raise CheckError("H-2", "the labels header is not an object")
+    if header.get("taxonomy_sha256") != TAXONOMY_V1_SHA256:
+        raise CheckError("H-2", "the labels header does not name topic list version 1")
+    if header.get("labels_sha256") != labels_sha256:
+        raise CheckError("H-2", "the labels header is for another label file")
+
+
 def read_labels(data: bytes, topics: Sequence[str]) -> dict:
     """Return ``{(client, id): topic set}`` from the bytes of ``labels_300.jsonl``."""
     known = set(topics)
@@ -150,13 +172,17 @@ def read_settled(data: bytes) -> list[tuple[str, str]]:
     is not UTF-8 is no fault, since it may stand in a column that isn't read.
     """
     text = data.decode("utf-8-sig", errors="replace")
-    reader = csv.DictReader(io.StringIO(text, newline=""))
-    if not set(SETTLED_COLUMNS) <= set(reader.fieldnames or ()):
+    reader = csv.reader(io.StringIO(text, newline=""))
+    header = next(reader, [])
+    if not set(SETTLED_COLUMNS) <= set(header):
         wanted = ",".join(SETTLED_COLUMNS)
         raise CheckError("H-2", f"the settled file lacks a column of {wanted}")
     pairs = []
-    for row in reader:
-        if not any(row[name] for name in SETTLED_COLUMNS):
+    # The first column of a name counts, as in lead-labels
+    places = {name: header.index(name) for name in SETTLED_COLUMNS}
+    for cells in reader:
+        row = {n: cells[p] if p < len(cells) else "" for n, p in places.items()}
+        if not any(row.values()):
             continue
         pair = _pair(row, reader.line_num, "settled")
         if pair in pairs:
@@ -175,3 +201,33 @@ def read_record_list(data: bytes) -> list[tuple[str, str]]:
             raise CheckError("H-2", f"validation line {number}: a record listed twice")
         pairs.append(pair)
     return pairs
+
+
+def read_score(data: bytes) -> dict:
+    """Return what a round is held to from the bytes of a run's ``score.json``."""
+    try:
+        score = json.loads(_text(data, "score"))
+        return {
+            "seed": score["seeds"]["seed"],
+            "threads": score["seeds"]["threads"],
+            "config_sha256": score["config_sha256"],
+            "eval_ids": sorted(score["eval_ids"]),
+            "files": dict(score["checkpoint_files"]),
+        }
+    except (ValueError, KeyError, TypeError) as error:
+        kind = type(error).__name__
+        raise CheckError("H-2", f"cannot use the score file: {kind}") from None
+
+
+def read_training_settings(data: bytes) -> dict:
+    """Return the settings of a training run that a round has to share."""
+    try:
+        train = tomllib.loads(_text(data, "training settings"))["train"]
+        return {
+            "max_length": train["max_length"],
+            "batch_size": train["batch_size"],
+            "precision": "fp16" if train.get("fp16") else "fp32",
+        }
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        kind = type(error).__name__
+        raise CheckError("H-9", f"cannot use the training settings: {kind}") from None

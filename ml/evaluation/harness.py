@@ -5,12 +5,15 @@
 A round scores one classifier: one checkpoint, or one for each of five training seeds,
 to show the spread between seeds. Its validation set is optional. The held-out records
 are read for one round file only, which may run again, and only with the owner's review
-of exactly the 100 of the split. Exit codes: 0 complete, 1 a run failed or the run
-stopped itself, 2 a check failed, 3 any other error, of which only the class is printed.
+of exactly the 100 of the split. The read is noted in the project's ``handoff/local/``,
+with one hash for each record, and a note in any ``handoff/local/`` from the repository
+up counts. Exit codes: 0 complete, 1 a run failed or the run stopped itself, 2 a check
+failed, 3 any other error, of which only the class is printed.
 Offline only: nothing here opens a socket, downloads, changes a lock or pushes.
 """
 
 import argparse
+import os
 import sys
 import time
 from datetime import UTC, datetime
@@ -33,10 +36,16 @@ from ml.evaluation import (  # noqa: E402
 from ml.evaluation.checks import CheckError  # noqa: E402
 from ml.evaluation.constants import HELD_OUT_SIZE  # noqa: E402
 from ml.evaluation.models import classifier  # noqa: E402
+from ml.training import data as training_data  # noqa: E402
 from ml.training import score as scoring  # noqa: E402
 
 # One made-up line: each checkpoint runs a full batch of it before the held-out read.
 PREFLIGHT_TEXT = "a made-up line for the run before the held-out read"
+# This file is ml/evaluation/harness.py, so the repository is two folders up. The note
+# of the held-out read stands here: the round file does not choose its place (H-4).
+REPO = Path(__file__).resolve().parents[2]
+LOCAL_ROOT = config.find_local_root(REPO)  # the note of the held-out read goes here
+READS = "test_reads.json"
 
 
 def overall(truth: list, probs: list, threshold: float) -> dict[str, float]:
@@ -63,10 +72,18 @@ def overall(truth: list, probs: list, threshold: float) -> dict[str, float]:
 
 
 def figures(truth: list, probs: list, threshold: float, topics: list) -> dict:
-    """Return every figure of one set of records: ``score()``'s, then the four."""
+    """Return every figure of one set of records.
+
+    They are those of ``score()`` and the four of ``overall``. Macro precision and
+    macro recall are means over every topic, also one scored 0.0, as macro F1 is.
+    """
     scored = scoring.score(truth, probs, threshold, labels=topics)
+    per_topic = scored["per_topic"]
     flat = {"macro_f1": scored["macro_f1"], "micro_f1": scored["micro_f1"]}
-    for topic, values in scored["per_topic"].items():
+    for name in ("precision", "recall"):
+        total = sum(values[name] for values in per_topic.values())
+        flat[f"macro_{name}"] = total / len(per_topic)
+    for topic, values in per_topic.items():
         for name, value in values.items():
             flat[f"{name}:{topic}"] = value
     flat.update(overall(truth, probs, threshold))
@@ -96,11 +113,55 @@ def _score_run(truth: list, probs: list, rnd: dict, with_intervals: bool) -> dic
         topic: sum(row[place] for row in truth)
         for place, topic in enumerate(rnd["topics"])
     }
+    run["given"] = {
+        topic: sum(row[place] >= rnd["threshold"] for row in probs)
+        for place, topic in enumerate(rnd["topics"])
+    }
     if with_intervals:
         run["intervals"] = stats.record_bootstrap(
             len(truth), of, rnd["bootstrap_resamples"], rnd["bootstrap_seed"]
         )
     return run
+
+
+def _line_end_hashes(data: bytes) -> set[str]:
+    """Return the sha256 of a text file as it is, with LF and with CRLF line ends.
+
+    Git writes a committed text file with the line ends of the clone, so one settings
+    file has other bytes in another clone than in the one that trained.
+    """
+    lf = data.replace(b"\r\n", b"\n")
+    forms = (data, lf, lf.replace(b"\n", b"\r\n"))
+    return {provenance.sha256_bytes(form) for form in forms}
+
+
+def _hold_to_training(rnd: dict, entries: list[dict]) -> None:
+    """Refuse a round that differs from the training runs it scores (H-6, H-7, H-9).
+
+    ``score.json`` has the seed, the threads, the validation ids and the hash of every
+    file of the checkpoint. It has no text length, batch size or precision, but it has
+    the hash of the settings file, which has them.
+    """
+    settings_path = config.resolve(rnd, rnd["training_config"])
+    settings_data = inputs.read_bytes(settings_path, "training settings")
+    settings_hashes = _line_end_hashes(settings_data)
+    for key, value in inputs.read_training_settings(settings_data).items():
+        if rnd[key] != value:
+            raise CheckError("H-9", f"{key} is not that of the training settings")
+    for entry in entries:
+        path = config.resolve(rnd, entry["score_file"])
+        data = inputs.pinned_bytes(path, entry["score_file_sha256"], "score")
+        score = inputs.read_score(data)
+        if score["config_sha256"] not in settings_hashes:
+            raise CheckError(
+                "H-9",
+                f"the training settings file, {settings_path.name}, differs from the "
+                "one a checkpoint was trained with, line ends aside",
+            )
+        if score["seed"] != entry["seed"]:
+            raise CheckError("H-7", "a checkpoint's seed is not that of its training")
+        checks.h6_checkpoint_files(entry["folder"], score["files"])
+        entry.update(eval_ids=score["eval_ids"], threads=score["threads"])
 
 
 def _checkpoints(rnd: dict) -> list[dict]:
@@ -113,6 +174,7 @@ def _checkpoints(rnd: dict) -> list[dict]:
         weights = str(entry["folder"] / checks.WEIGHTS_FILE)
         checks.h6_weight_hashes({weights: entry["weights_sha256"]})
         checks.h7_checkpoint_topics(entry["folder"], rnd["topics"])
+    _hold_to_training(rnd, entries)
     return sorted(entries, key=lambda e: e["seed"] != rnd["result_seed"])
 
 
@@ -121,10 +183,12 @@ def _pinned(rnd: dict, key: str, what: str) -> bytes:
     return inputs.pinned_bytes(path, rnd[f"{key}_sha256"], what)
 
 
-def _prepare(rnd: dict) -> dict:
-    """Read the round's files and run every check that needs no model (H-1, H-2)."""
+def _prepare(rnd: dict, entries: list[dict]) -> dict:
+    """Read the round's data files and run the H-1 and H-2 checks on them."""
     topics = rnd["topics"]
     labels_data = _pinned(rnd, "labels", "labels")
+    header_data = _pinned(rnd, "labels_header", "labels header")
+    inputs.check_labels_header(header_data, rnd["labels_sha256"])
     split_data = _pinned(rnd, "split", "split")
     corpus_data = _pinned(rnd, "corpus", "corpus")
     labels = inputs.read_labels(labels_data, topics)
@@ -149,6 +213,11 @@ def _prepare(rnd: dict) -> dict:
         raise CheckError(
             "H-2", f"{outside} validation record(s) are not on the training side"
         )
+    ids = sorted(record_id for _, record_id in validation)
+    if rnd.get("validation_records") and any(ids != e["eval_ids"] for e in entries):
+        raise CheckError(
+            "H-2", "the validation list is not that of a checkpoint's training run"
+        )
     if not validation and not rnd["evaluate_test"]:
         raise CheckError("H-9", "no validation record and no held-out read: no score")
     untitled = sum(1 for pair in sides if pair not in titles)
@@ -158,6 +227,11 @@ def _prepare(rnd: dict) -> dict:
         [checks.text_sha256(titles[pair]) for pair in held_out],
         {"train": [checks.text_sha256(titles[pair]) for pair in train]},
     )
+    # Counted as training's split calls two texts near. It refuses nothing.
+    near_in_train = training_data.split_counts(
+        [{"text": titles[pair]} for pair in train],
+        [{"text": titles[pair]} for pair in held_out],
+    )["eval_rows_near_in_train"]
     shas = {
         "labels_sha256": rnd["labels_sha256"],
         "split_sha256": rnd["split_sha256"],
@@ -185,7 +259,8 @@ def _prepare(rnd: dict) -> dict:
     estimate = None
     if records is not None:
         checks.h2_settled_in_labels(records, labels)
-        estimate = checks.h2_label_error(len(records), len(settled))
+        differed = sum(record["differed"] for record in records.values())
+        estimate = checks.h2_label_error(len(records), differed)
         splits["held_out"] = (held_out, [labels[p] for p in held_out])
     return {
         "splits": {
@@ -198,9 +273,21 @@ def _prepare(rnd: dict) -> dict:
         "held_out": held_out,
         "estimate": estimate,
         "exclusion": exclusion,
+        "near_in_train": near_in_train,
         "shas": shas,
         "validation_sha256": validation_sha256,
     }
+
+
+def _from_repository(path: Path) -> str:
+    """Return ``path`` as seen from the repository: no name of a user or a project."""
+    return Path(os.path.relpath(path, REPO)).as_posix()
+
+
+def _other_notes() -> dict[str, Path]:
+    """Return the notes of the reads in every ``handoff/local/`` but the own (H-4)."""
+    paths = [r / READS for r in config.find_local_roots(REPO) if r != LOCAL_ROOT]
+    return {_from_repository(path): path for path in paths}
 
 
 def _preflight(entries: list[dict], width: int, settings: dict) -> None:
@@ -259,11 +346,18 @@ def run_round(
     if rnd["precision"] == "fp16" and device == "cpu":
         raise CheckError("H-9", "fp16 needs a GPU lane")
     entries = _checkpoints(rnd)  # H-6, H-7
-    data = _prepare(rnd)  # H-1, H-2
-    # H-4: the note stands beside the pinned split file, wherever --out points
-    reads_path = config.resolve(rnd, rnd["split"]).parent / "test_reads.json"
+    data = _prepare(rnd, entries)  # H-1, H-2
+    reads_path = LOCAL_ROOT / READS  # H-4
     if rnd["evaluate_test"]:
-        checks.h4_held_out_unread(reads_path, data["held_out"], rnd["round_sha256"])
+        checks.h4_held_out_unread(
+            reads_path, data["held_out"], rnd["round_sha256"], _other_notes()
+        )
+    try:
+        # Every checkpoint has the same settings file, so the same thread count
+        runtime = classifier.prepare(entries[0]["threads"])
+    except Exception as error:
+        kind = type(error).__name__
+        raise CheckError("H-6", f"the model's libraries do not start: {kind}") from None
     out.mkdir(parents=True, exist_ok=True)
     if monitor is None:
         rules = stoprules.StopRules.from_lane(lane)
@@ -290,7 +384,7 @@ def run_round(
         cuda=rnd.get("cuda", "none"),
         driver=rnd.get("driver", "none"),
         torch_build=rnd.get("torch_build", "none"),
-        deterministic=str(bool(rnd.get("deterministic", False))).lower(),
+        deterministic=str(runtime["deterministic"]).lower(),
         hardware_id=rnd.get("hardware_id", "unknown"),
         tier=rnd.get("tier", "none"),
         device_profile_sha256=rnd.get("device_profile_sha256", "none"),
@@ -299,6 +393,7 @@ def run_round(
     writer = results.ResultsWriter(results_path)
     runs: dict[str, dict[int, dict]] = {}
     failed = False
+    result_failed = []  # the splits on which the result checkpoint's run failed
     stop_reason = "none"
     held_out_note = "not asked for"
     if rnd["evaluate_test"]:
@@ -330,19 +425,26 @@ def run_round(
             if split == "held_out" and not read_on_record:
                 # H-4: after the last stop check, directly before the first score
                 repeat = checks.h4_record_held_out_read(
-                    reads_path, data["held_out"], rnd["round_id"], rnd["round_sha256"]
+                    reads_path,
+                    data["held_out"],
+                    rnd["round_id"],
+                    rnd["round_sha256"],
+                    _other_notes(),
                 )
                 read_on_record = True
                 held_out_note = "read"
                 if repeat:
                     held_out_note = "read again with the same round file"
-                print("the held-out read is on record (H-4)", file=sys.stderr)
+                said = "the held-out read is on record (H-4) in "
+                print(said + _from_repository(reads_path), file=sys.stderr)
             began = time.monotonic()
             try:
                 probs = _predict(entry["folder"], part["texts"], len(topics), settings)
                 run = _score_run(part["truth"], probs, rnd, is_result)
             except Exception as error:  # a failed run is a row, never a crash
                 failed = True
+                if is_result:
+                    result_failed.append(split)
                 row.update(metric="run", run_status="failed")
                 row["error_text"] = type(error).__name__
                 row["seconds"] = f"{time.monotonic() - began:.3f}"
@@ -366,13 +468,20 @@ def run_round(
     reads_sha256 = "none"
     if read_on_record:
         reads_sha256 = provenance.sha256_file(reads_path)
+    lane_sha256 = provenance.sha256_file(lane_path)
+    input_shas = dict(
+        data["shas"],
+        validation_sha256=data["validation_sha256"],
+        labels_header_sha256=rnd["labels_header_sha256"],
+    )
     prov = provenance.build_provenance(
         round_file_sha256=rnd["round_sha256"],
         code={"commit": rnd["code_commit"]},
-        lane={"id": lane["lane_id"], "sha256": provenance.sha256_file(lane_path)},
+        lane={"id": lane["lane_id"], "sha256": lane_sha256},
         topics=topics,
         threshold=rnd["threshold"],
-        inputs=dict(data["shas"], validation_sha256=data["validation_sha256"]),
+        inputs=input_shas,
+        held_out_rows_near_in_train=data["near_in_train"],
         checkpoints={str(e["seed"]): e["weights_sha256"] for e in entries},
         result_seed=rnd["result_seed"],
         locks={
@@ -385,18 +494,21 @@ def run_round(
             "driver": base_row["driver"],
             "torch_build": base_row["torch_build"],
             "deterministic": base_row["deterministic"],
+            "threads": runtime["threads"],
         },
         conversion=rnd.get("conversion", {}),
         test_reads_sha256=reads_sha256,
     )
     outputs["provenance.json"] = provenance.write_json(out / "provenance.json", prov)
     exclusion = data["exclusion"]
-    gate = "not run: no held-out read asked for"
+    gate = "the gate on the held-out read was not run: none was asked for"
     if rnd["evaluate_test"]:
         gate = "pass; the owner's file is the held-out set and the settled file fits it"
     info = {
         "round_id": rnd["round_id"],
         "held_out": held_out_note,
+        "read_note": _from_repository(reads_path) if read_on_record else "",
+        "near_in_train": (data["near_in_train"], len(data["held_out"])),
         "threshold": rnd["threshold"],
         "topics": topics,
         "result_seed": rnd["result_seed"],
@@ -407,6 +519,7 @@ def run_round(
             for split, by_seed in runs.items()
             if rnd["result_seed"] in by_seed
         },
+        "result_failed": result_failed,
         "spread": spread,
         "label_error": data["estimate"],
         "checks": [
@@ -422,10 +535,16 @@ def run_round(
             ("H-14", f"stop reason: {stop_reason}"),
         ],
     }
+    hashed = {
+        "round file": rnd["round_sha256"],
+        "lane file": lane_sha256,
+        **input_shas,
+        **{f"weights, seed {e['seed']}": e["weights_sha256"] for e in entries},
+    }
     info["morning_report"] = stoprules.morning_report(
         lane["lane_id"],
         f"harness.py --round {Path(round_path).name}",
-        {"round file": rnd["round_sha256"], **data["shas"]},
+        hashed,
         outputs,
         stop_reason,
         time.monotonic() - started,

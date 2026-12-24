@@ -9,8 +9,9 @@ library only. ``h2_label_error`` only estimates and stops nothing.
 
 import hashlib
 import json
+import os
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -27,6 +28,7 @@ WEIGHTS_FILE = "model.safetensors"
 BLIND_KEY = "blind_labels"
 SETTLED_KEY = "settled_labels"
 TIME_KEY = "reviewed_at"
+DIFFERED_KEY = "differed"
 
 
 class CheckError(Exception):
@@ -100,8 +102,9 @@ def h2_held_out_gate(
 
     ``held_out`` holds the split's held-out (client, id) pairs. ``owner_rows`` are the
     rows of the owner's file. An empty list of labels is the answer "no topic"; a
-    missing key or null is no answer. Returns
-    ``{pair: {"blind", "settled", "reviewed"}}``.
+    missing key or null is no answer. Each row also says, as true or false, whether
+    the record differed before anything was settled (see ``h2_settled_rows``). Returns
+    ``{pair: {"blind", "settled", "reviewed", "differed"}}``.
     """
     wanted = set(held_out)
     if len(wanted) != HELD_OUT_SIZE or len(held_out) != HELD_OUT_SIZE:
@@ -127,18 +130,26 @@ def h2_held_out_gate(
             f"missing, {extra} not held out",
         )
     records = {}
-    lacking = {"blind labels": 0, "settled labels": 0, "review time": 0}
+    mark = f'true or false under "{DIFFERED_KEY}"'
+    lacking = {"blind labels": 0, "settled labels": 0, "review time": 0, mark: 0}
     unlisted = 0
     for pair, row in zip(pairs, owner_rows, strict=True):
         blind = _label_list(row.get(BLIND_KEY))
         settled = _label_list(row.get(SETTLED_KEY))
         reviewed = _review_time(row.get(TIME_KEY))
+        differed = row.get(DIFFERED_KEY)
         lacking["blind labels"] += blind is None
         lacking["settled labels"] += settled is None
         lacking["review time"] += reviewed is None
+        lacking[mark] += not isinstance(differed, bool)
         given = (blind or frozenset()) | (settled or frozenset())
         unlisted += bool(given - set(topics))
-        records[pair] = {"blind": blind, "settled": settled, "reviewed": reviewed}
+        records[pair] = {
+            "blind": blind,
+            "settled": settled,
+            "reviewed": reviewed,
+            "differed": differed,
+        }
     for what, count in lacking.items():
         if count:
             raise CheckError("H-2", f"{count} held-out record(s) have no {what}")
@@ -165,32 +176,45 @@ def h2_settled_in_labels(records: dict, file_labels: dict) -> None:
 def h2_settled_rows(records: dict, settled: Sequence[tuple[str, str]]) -> None:
     """Refuse a settled file that does not fit the owner's file (H-2).
 
-    The settled file has a row for each record whose blind answer differed
-    from the label file. So each record whose blind answer differs from its settled
-    labels needs a row, and each row must be one of the held-out records.
+    A record is marked as differed if its blind answer differed from the label file
+    before anything was settled. The settled file is to have a row for each marked
+    record and for no other. A record settled for the blind answer has two equal
+    answers now, so equal answers say nothing about the mark. Unequal answers do:
+    such a record must be marked.
     """
-    listed = set(settled)
-    unlisted = sum(
+    marked = {pair for pair, record in records.items() if record["differed"]}
+    denied = sum(
         1
         for pair, record in records.items()
-        if record["blind"] != record["settled"] and pair not in listed
+        if record["blind"] != record["settled"] and pair not in marked
     )
+    if denied:
+        raise CheckError(
+            "H-2",
+            f"{denied} record(s) not marked as differed have a blind answer unlike "
+            "the settled labels",
+        )
+    listed = set(settled)
+    unlisted = len(marked - listed)
+    unmarked = len(listed & (set(records) - marked))
     outside = len(listed - set(records))
-    if unlisted or outside:
+    if unlisted or unmarked or outside:
         raise CheckError(
             "H-2",
             f"the settled file does not fit the owner's file: {unlisted} record(s) "
-            f"without a row, {outside} row(s) not held out",
+            f"without a row, {unmarked} row(s) for a record not marked as differed, "
+            f"{outside} row(s) not held out",
         )
 
 
 def h2_label_error(total: int, errors: int) -> dict[str, float]:
     """Estimate the label error from the blind review.
 
-    ``errors`` is the number of rows of the settled file: the held-out records whose
-    blind answer differed from the label file before anything was settled. The label
-    file now holds the settled labels, so comparing with it would not show a record
-    that was settled for the blind answer. It only estimates and stops nothing.
+    ``errors`` is the number of records marked as differed, which the settled file is
+    checked to list (``h2_settled_rows``). The label file now holds the settled
+    labels, so the marks are made from the label file as it was before anything was
+    settled. No check shows that the file given as that one really is it. It only
+    estimates and stops nothing.
     """
     estimate = stats.stratified_error(
         [{"name": "held_out", "n": total, "errors": errors, "share": 1.0}]
@@ -199,32 +223,77 @@ def h2_label_error(total: int, errors: int) -> dict[str, float]:
     return estimate
 
 
-def _set_key(held_out: Iterable[tuple[str, str]]) -> str:
-    lines = sorted(f"{client}\t{record_id}\n" for client, record_id in held_out)
-    return sha256_bytes("".join(lines).encode("utf-8"))
+def _record_keys(held_out: Iterable[tuple[str, str]]) -> list[str]:
+    """Return one sha256 for each held-out record.
+
+    Who has the list of records can match them, so the note stays a local file.
+    """
+    return sorted(
+        sha256_bytes(f"{client}\t{record_id}\n".encode())
+        for client, record_id in held_out
+    )
+
+
+def _reads_on_record(path: Path, shown: str = "") -> list[dict]:
+    """Return the entries of one note of the reads (H-4).
+
+    Only a name that is not there is no note. One that is there and can't be read,
+    or is broken, is a failed check and not a first read.
+    """
+    name = shown or path.name
+    try:
+        try:
+            os.lstat(path)
+        except (FileNotFoundError, NotADirectoryError):
+            return []
+        reads = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as error:
+        kind = type(error).__name__
+        raise CheckError(
+            "H-4", f"the note of the reads, {name}, can't be read ({kind})"
+        ) from None
+    except ValueError:  # not UTF-8, or not JSON
+        reads = None
+    if not isinstance(reads, list) or not all(
+        isinstance(entry, dict) and isinstance(entry.get("record_sha256"), list)
+        for entry in reads
+    ):
+        raise CheckError("H-4", f"the note of the reads, {name}, is broken")
+    return reads
 
 
 def h4_held_out_unread(
-    reads_path: str | Path, held_out: Iterable[tuple[str, str]], round_sha256: str
+    reads_path: str | Path,
+    held_out: Iterable[tuple[str, str]],
+    round_sha256: str,
+    other_notes: Mapping[str, Path] | None = None,
 ) -> list[dict]:
-    """Return the reads on record; refuse a set that another round file read (H-4).
+    """Return the reads on record; refuse a record that another round file read (H-4).
 
-    The same round file may run again, so that a second run can show the same figures:
-    a repeat of an unchanged round file can't be used to choose anything. A read is
-    keyed on the sha256 of the sorted pairs, so a rewritten copy of the split counts as
-    the same set.
+    The reads are those of the note at ``reads_path``, where a new one is written,
+    and of ``other_notes``, each under the name a message gives it.
+    The same round file may run again, so that a second run can show the same figures.
+    The harness does not check that the code and the device are the same.
+    Another round file is refused as soon as it shares one record with a read on
+    record, so neither a copy of the split nor a changed record opens a second read.
     """
-    path = Path(reads_path)
-    reads = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
-    key = _set_key(held_out)
-    if any(
-        entry["held_out_sha256"] == key and entry.get("round_sha256") != round_sha256
-        for entry in reads
-    ):
+    reads = _reads_on_record(Path(reads_path))
+    for shown, path in (other_notes or {}).items():
+        reads += _reads_on_record(path, shown)
+    keys = set(_record_keys(held_out))
+    shared = max(
+        (
+            len(keys.intersection(entry["record_sha256"]))
+            for entry in reads
+            if entry.get("round_sha256") != round_sha256
+        ),
+        default=0,
+    )
+    if shared:
         raise CheckError(
             "H-4",
-            "a read of these held-out records by another round file is already on "
-            "record",
+            f"a read of {shared} of these held-out records by another round file is "
+            "already on record",
         )
     return reads
 
@@ -234,25 +303,32 @@ def h4_record_held_out_read(
     held_out: Sequence[tuple[str, str]],
     round_id: str,
     round_sha256: str,
+    other_notes: Mapping[str, Path] | None = None,
 ) -> bool:
     """Record the read before any held-out text reaches a model (H-4).
 
-    Return True for a repeat of the same round file. A repeat adds an entry of its own,
-    so the note shows how often the round ran.
+    Return True for a repeat of the same round file, wherever that is on record. A
+    repeat adds an entry of its own, to the note at ``reads_path`` only: a note has
+    one for each run that reached the held-out read and wrote there.
     """
-    reads = h4_held_out_unread(reads_path, held_out, round_sha256)
-    key = _set_key(held_out)
-    repeat = any(entry["held_out_sha256"] == key for entry in reads)
+    found = h4_held_out_unread(reads_path, held_out, round_sha256, other_notes)
+    repeat = any(entry.get("round_sha256") == round_sha256 for entry in found)
+    reads = _reads_on_record(Path(reads_path))
     reads.append(
         {
-            "held_out_sha256": key,
+            "record_sha256": _record_keys(held_out),
             "round_id": round_id,
             "round_sha256": round_sha256,
             "read_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         }
     )
     text = json.dumps(reads, indent=2) + "\n"
-    Path(reads_path).write_text(text, encoding="utf-8", newline="\n")
+    # Beside the note first, then put in its place: a write that breaks leaves the old
+    note = Path(reads_path)
+    note.parent.mkdir(parents=True, exist_ok=True)
+    part = note.with_name(f".{note.name}.tmp")
+    part.write_text(text, encoding="utf-8", newline="\n")
+    part.replace(note)
     return repeat
 
 
@@ -264,6 +340,27 @@ def h6_weight_hashes(expected: dict[str, str]) -> None:
             raise CheckError("H-6", f"weight file missing: {name}")
         if sha256_file(path) != wanted:
             raise CheckError("H-6", f"sha256 mismatch for {name}")
+
+
+def h6_checkpoint_files(folder: str | Path, expected: dict[str, str]) -> None:
+    """Refuse a checkpoint folder whose files are not those of its training (H-6).
+
+    ``expected`` is ``checkpoint_files`` of the run's ``score.json``: the sha256 of
+    every file by its path in the folder, so the tokenizer's files count too. A file
+    more or a file less is a difference.
+    """
+    root = Path(folder)
+    found = {
+        path.relative_to(root).as_posix(): sha256_file(path)
+        for path in root.rglob("*")
+        if path.is_file()
+    }
+    names = found.keys() | expected.keys()
+    count = sum(1 for name in names if found.get(name) != expected.get(name))
+    if count:
+        raise CheckError(
+            "H-6", f"{count} file(s) of {root.name} are not those of its training run"
+        )
 
 
 def h7_checkpoints(checkpoints: Sequence[dict], result_seed: int) -> None:

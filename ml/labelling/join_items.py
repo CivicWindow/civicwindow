@@ -40,8 +40,9 @@ hard links; nothing is written in either case.
 Two more commands serve the lead's blind review of the 100 held-out records:
   rest-sheet --corpus corpus.jsonl --split split_300.csv --out DIR
   lead-labels --split split_300.csv --labels labels_300.jsonl
-        --taxonomy civic-topics-v1.md --first FILE --first-time UTC
-        --second FILE --second-time UTC --settled FILE --out DIR
+        --labels-before FILE --taxonomy civic-topics-v1.md
+        --first FILE --first-time UTC --second FILE --second-time UTC
+        --settled FILE --out DIR
 rest-sheet writes the sheet of the 70 held-out records not in split's sheet.
 lead-labels writes one file with the answers to all 100 and the settled labels.
 README_lead_review.md describes both, and lead_review.py holds their code. The
@@ -307,6 +308,7 @@ def run_lead_review(args):
                 (args.first, args.first_time),
                 (args.second, args.second_time),
                 args.settled,
+                args.labels_before,
             )
         review.held_out_split.write_split(out, files)
     except review.ERRORS as err:
@@ -346,6 +348,9 @@ def make_parser():
     )
     lead_parser.add_argument("--split", required=True, help="split_300.csv")
     lead_parser.add_argument("--labels", required=True, help="labels_300.jsonl")
+    lead_parser.add_argument(
+        "--labels-before", required=True, help="the labels before the settling"
+    )
     lead_parser.add_argument("--taxonomy", required=True, help="civic-topics-v1.md")
     lead_parser.add_argument("--first", required=True, help="split's filled sheet")
     lead_parser.add_argument("--first-time", required=True, help="its time, in UTC")

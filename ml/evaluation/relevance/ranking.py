@@ -8,7 +8,7 @@ counts ``relevant`` only, and strict P@3 is the headline; lenient also counts
 import math
 from collections.abc import Callable, Sequence
 
-from ml.evaluation.relevance.judgments import LABELS, draw_ids, record_key, seeded_key
+from ml.evaluation.relevance.judgments import LABELS, record_key, seeded_key
 
 KS = (3, 5)
 STRICT = ("relevant",)
@@ -16,8 +16,6 @@ LENIENT = ("relevant", "near_match")
 HEADLINE = ("strict", "p@3")
 # The two-sided 95% normal quantile, for the Wilson interval.
 Z_95 = 1.959963984540054
-# The fewest pairs of each of the first judge's labels in the owner's batch.
-MIN_PER_LABEL = 5
 
 
 def cosine(a: Sequence[float], b: Sequence[float]) -> float:
@@ -128,42 +126,6 @@ def disagreement_flags(primary: list[dict], second: list[dict]) -> list[dict]:
         for pair in primary
         if pair["pair_id"] in seconds and seconds[pair["pair_id"]] != pair["label"]
     ]
-
-
-def owner_groups(
-    primary: list[dict], second: list[dict], size: int, seed: int
-) -> tuple[list[str], list[str]]:
-    """Return the ids of the owner's random batch, and those of every disagreement.
-
-    A pair can be in both. The batch is drawn by the first judge's label: in
-    proportion, with at least MIN_PER_LABEL pairs of each or all that it has. It
-    depends on the ids, those labels, the size and the seed.
-    """
-    batch = draw_ids(primary, size, seed, MIN_PER_LABEL)
-    return batch, [flag["pair_id"] for flag in disagreement_flags(primary, second)]
-
-
-def settled_disagreements(
-    primary: list[dict], second: list[dict], review: list[dict]
-) -> dict | None:
-    """Count whose label the owner gave where the two judges differ.
-
-    This is no error rate, because the disagreements are not a random draw. Return
-    None when nothing was reviewed.
-    """
-    if not review:
-        return None
-    owner = {pair["pair_id"]: pair["label"] for pair in review}
-    flags = disagreement_flags(primary, second)
-    labels = [(owner[f["pair_id"]], f) for f in flags if f["pair_id"] in owner]
-    as_primary = sum(label == flag["primary"] for label, flag in labels)
-    as_second = sum(label == flag["second"] for label, flag in labels)
-    return {
-        "reviewed": len(labels),
-        "as_primary": as_primary,
-        "as_second": as_second,
-        "as_neither": len(labels) - as_primary - as_second,
-    }
 
 
 def wilson_interval(errors: int, n: int, z: float = Z_95) -> tuple[float, float]:

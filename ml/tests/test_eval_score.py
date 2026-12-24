@@ -30,7 +30,18 @@ def test_the_figures_are_those_of_score(threshold) -> None:
     for topic in TOPICS:
         for name, value in scored["per_topic"][topic].items():
             assert found[f"{name}:{topic}"] == value
-    assert len(found) == 2 + 3 * len(TOPICS) + len(FOUR)
+    assert len(found) == 4 + 3 * len(TOPICS) + len(FOUR)
+
+
+def test_macro_precision_and_recall_are_means_over_every_topic() -> None:
+    """Check them by hand; a topic that the model gives to no record counts as 0."""
+    truth = [[1, 1, 0], [0, 1, 0], [1, 0, 1]]
+    probs = [[0.9, 0.5, 0.1], [0.6, 0.4, 0.2], [0.7, 0.1, 0.3]]
+    found = harness.figures(truth, probs, 0.5, TOPICS)
+    assert found["macro_precision"] == pytest.approx(5 / 9)
+    assert found["macro_recall"] == pytest.approx(1 / 2)
+    assert found["micro_precision"] == pytest.approx(3 / 4)
+    assert found["micro_recall"] == pytest.approx(3 / 5)
 
 
 def test_the_four_figures_by_hand() -> None:

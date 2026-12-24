@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from ml.evaluation import checks, config
+from ml.evaluation import checks, config, harness
 from ml.evaluation.checks import CheckError
 
 PAIRS = [("c1", "made-up-1"), ("c2", "made-up-2")]
@@ -22,7 +22,8 @@ def test_the_example_round_parses_and_names_every_required_key() -> None:
     with pytest.raises(CheckError, match="is an example"):
         config.load_round(path)
     text = path.read_text(encoding="utf-8")
-    for key in (*config.ROUND_REQUIRED, *config.HELD_OUT_REQUIRED):
+    required = (*config.ROUND_REQUIRED, *config.HELD_OUT_REQUIRED)
+    for key in (*required, *config.CHECKPOINT_REQUIRED):
         given = rf"^(?:# )?{key} = |^\[\[{key}\]\]$"  # a line of its own, or a table
         assert re.search(given, text, re.MULTILINE), key
 
@@ -53,13 +54,93 @@ def test_h4_lets_the_same_round_file_read_again(tmp_path) -> None:
 
 
 def test_h4_keeps_another_set_apart_and_stores_no_id(tmp_path) -> None:
-    """Check that the record holds a hash of the set and no id."""
+    """Check that a read of other records gets its own entry and no id is stored."""
     reads = tmp_path / "test_reads.json"
     checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
-    assert not checks.h4_record_held_out_read(reads, PAIRS[:1], "two", OTHER_ROUND)
+    others = [("c3", "made-up-3")]
+    assert not checks.h4_record_held_out_read(reads, others, "two", OTHER_ROUND)
     text = reads.read_text(encoding="utf-8")
     assert len(json.loads(text)) == 2
     assert "made-up" not in text
+
+
+def test_h4_refuses_a_round_that_shares_one_record(tmp_path) -> None:
+    """Check one shared record of two, and that the note's folder is made."""
+    reads = tmp_path / "handoff" / "local" / "test_reads.json"
+    checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
+    shared = [PAIRS[0], ("c3", "made-up-3")]
+    with pytest.raises(CheckError, match="a read of 1 of these held-out records"):
+        checks.h4_held_out_unread(reads, shared, OTHER_ROUND)
+
+
+def test_the_note_has_its_place_in_the_project(tmp_path) -> None:
+    """Check a clone in a project folder, without and with a handoff/local above it."""
+    repo = tmp_path / "project" / "seat" / "clone"
+    repo.mkdir(parents=True)
+    assert config.find_local_root(repo) == repo / "handoff" / "local"
+    above = tmp_path / "project" / "handoff" / "local"
+    above.mkdir(parents=True)
+    assert config.find_local_root(repo) == above
+
+
+def test_every_handoff_local_upward_is_looked_in(tmp_path) -> None:
+    """Check the nearest first, the one above after it, and a file that is no folder."""
+    repo = tmp_path / "project" / "seat" / "clone"
+    nearer = repo / "handoff" / "local"
+    above = tmp_path / "project" / "handoff" / "local"
+    nearer.mkdir(parents=True)
+    above.mkdir(parents=True)
+    (tmp_path / "project" / "seat" / "handoff").write_text("made-up")
+    assert config.find_local_roots(repo)[:2] == [nearer, above]
+
+
+def test_the_harness_takes_both_places_from_its_own_repository() -> None:
+    """Hold REPO and LOCAL_ROOT as the module makes them, neither one replaced."""
+    repo = Path(__file__).resolve().parents[2]
+    assert harness.REPO == repo
+    there = config.find_local_roots(repo)
+    assert harness.LOCAL_ROOT == (there[0] if there else repo / "handoff" / "local")
+
+
+def test_h4_a_write_that_breaks_leaves_the_note_whole(tmp_path, monkeypatch) -> None:
+    """Check that half a new note never takes the place of the old one."""
+    reads = tmp_path / "test_reads.json"
+    checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
+    assert [path.name for path in tmp_path.iterdir()] == ["test_reads.json"]
+    before = reads.read_bytes()
+    write_text = Path.write_text
+
+    def half(path, text, **options):
+        write_text(path, text[: len(text) // 2], **options)
+        raise OSError("made-up: no space left")
+
+    monkeypatch.setattr(Path, "write_text", half)
+    with pytest.raises(OSError, match="made-up"):
+        checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
+    assert reads.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"",
+        b"[{",
+        b"\xff",
+        b"{}",
+        b"[1]",
+        b'[{"round_id": "one"}]',
+        b'[{"record_sha256": "one"}]',
+    ],
+)
+def test_h4_refuses_a_broken_note_and_leaves_it(tmp_path, content) -> None:
+    """Check that a note that can't be read is a failed check, not another error."""
+    reads = tmp_path / "test_reads.json"
+    reads.write_bytes(content)
+    with pytest.raises(CheckError, match="test_reads.json, is broken"):
+        checks.h4_held_out_unread(reads, PAIRS, ROUND)
+    with pytest.raises(CheckError, match="test_reads.json, is broken"):
+        checks.h4_record_held_out_read(reads, PAIRS, "one", ROUND)
+    assert reads.read_bytes() == content
 
 
 def test_h6_passes_and_fails_on_a_changed_byte(tmp_path) -> None:

@@ -23,10 +23,13 @@ topics = [
     "business_work",
 ]
 precision = "fp32"            # fp32 or fp16
-# max_length = <as in the scored run's settings>
-# batch_size = <as in the scored run's settings>
+# max_length = <as in training_config>
+# batch_size = <as in training_config>
+training_config = "<folder>/config_labels_1.toml"   # settings of the training run
 labels = "<folder>/labels_300.jsonl"
 labels_sha256 = "<sha256>"
+labels_header = "<folder>/labels_300_header.json"   # must name topic list version 1
+labels_header_sha256 = "<sha256>"
 split = "<folder>/split_300.csv"
 split_sha256 = "<sha256>"
 corpus = "<folder>/corpus.jsonl"
@@ -48,3 +51,5 @@ bootstrap_seed = 20260202
 seed = 1
 folder = "<checkpoint folder>"
 weights_sha256 = "<sha256 of model.safetensors>"
+score_file = "<folder>/score.json"   # of the training run that wrote the checkpoint
+score_file_sha256 = "<sha256>"

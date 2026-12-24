@@ -1,8 +1,9 @@
 """What the core may import and run.
 
 An AST scan of the harness modules, the .py files directly under ml/evaluation but
-run_relevance.py: the standard library, ``ml.evaluation`` and ``ml.training.score``
-only, no network module, and no tool but nvidia-smi.
+run_relevance.py: the standard library, ``ml.evaluation``, ``ml.training.score`` and
+``ml.training.data`` only, no network module, and no tool but nvidia-smi. The scan does
+not follow what ``ml.training.data`` loads by path.
 """
 
 import ast
@@ -53,8 +54,8 @@ def outside_the_core(names: set[str]) -> set[str]:
         allowed = (
             name == "ml.evaluation"
             or name.startswith("ml.evaluation.")
-            or name == "ml.training.score"
-            or name.startswith("ml.training.score.")
+            or name in ("ml.training.data", "ml.training.score")
+            or name.startswith(("ml.training.data.", "ml.training.score."))
         )
         if name.split(".")[0] == "ml" and not allowed:
             refused.add(name)
@@ -76,7 +77,7 @@ def test_the_core_imports_only_the_standard_library_and_ml(path: Path) -> None:
 
 @pytest.mark.parametrize("path", CORE_FILES, ids=lambda p: p.name)
 def test_the_core_imports_no_other_part_of_ml(path: Path) -> None:
-    """Check that only ml.evaluation and ml.training.score are imported."""
+    """Check that of ml only evaluation, training.score and training.data come in."""
     assert outside_the_core(imported_names(path)) == set()
     assert "importlib" not in imported_roots(path)
 
@@ -85,11 +86,11 @@ def test_the_scan_sees_another_part_of_ml(tmp_path) -> None:
     """Check the scan itself on a made-up module."""
     path = tmp_path / "made_up.py"
     path.write_text(
-        "from ml.training import data, score\nimport ml.labelling.build_rows\n",
+        "from ml.training import score, train\nimport ml.labelling.build_rows\n",
         encoding="utf-8",
     )
     assert outside_the_core(imported_names(path)) == {
-        "ml.training.data",
+        "ml.training.train",
         "ml.labelling.build_rows",
     }
 
