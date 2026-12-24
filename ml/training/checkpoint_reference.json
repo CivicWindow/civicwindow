@@ -7,23 +7,50 @@
   "command": "HF_HUB_OFFLINE=1 uv run --locked --offline python train.py --config config_labels_1.toml --data <rows.jsonl> --out <new dir>",
   "weights": "Not in the repository and not published. A second run with the same code, settings, data and seed gave the same model.safetensors.",
   "checkpoint_bytes": 602060103,
-  "checkpoint_files": {
-    "config.json": "bd97c88d6c1c46786997a2728ace083218eeb13d26065170c9462656d4160a4d",
-    "model.safetensors": "3e355f49454557e8605235845564674a6e73df637278146dfa3301cfdf5fd5e1",
-    "tokenizer.json": "8eb3950859984c5e7062c5e94d8d8026df86a527a5b6015f1d06d1a89cebd5f4",
-    "tokenizer_config.json": "68acf857b869285d8c3ac2757ddd26e6f8030fb275d6800131521eb736084608"
-  },
+  "checkpoint_files": [
+    {
+      "sha256": "bd97c88d6c1c46786997a2728ace083218eeb13d26065170c9462656d4160a4d",
+      "file": "config.json"
+    },
+    {
+      "sha256": "3e355f49454557e8605235845564674a6e73df637278146dfa3301cfdf5fd5e1",
+      "file": "model.safetensors"
+    },
+    {
+      "sha256": "8eb3950859984c5e7062c5e94d8d8026df86a527a5b6015f1d06d1a89cebd5f4",
+      "file": "tokenizer.json"
+    },
+    {
+      "sha256": "68acf857b869285d8c3ac2757ddd26e6f8030fb275d6800131521eb736084608",
+      "file": "tokenizer_config.json"
+    }
+  ],
   "config_sha256": "fe95513cc25535f44b0cd236f076590ee83fe905fe588ce32f31244dae090e77",
   "data_digest": "b445f38e351185e054b1c1de13ab5e32f69f33d96e08d9fdbac8a79f6903824d",
   "model_identity": {
     "id": "ModernBERT-base",
-    "source_files": {
-      "config.json": "1609d59e627c33eaed524b4f01e546d42e84190a079a5a5ded84b212c41c324f",
-      "model.safetensors": "340ac08b74eef0d7bdec2d7981a6a3d4249bf0e6aab60634b72ad02c2b8023a9",
-      "special_tokens_map.json": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049",
-      "tokenizer.json": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1",
-      "tokenizer_config.json": "3cd2017ff46d0a527e5d39cae39272eccfa1f19bb9f89b05d166aab2e38354e2"
-    },
+    "source_files": [
+      {
+        "sha256": "1609d59e627c33eaed524b4f01e546d42e84190a079a5a5ded84b212c41c324f",
+        "file": "config.json"
+      },
+      {
+        "sha256": "340ac08b74eef0d7bdec2d7981a6a3d4249bf0e6aab60634b72ad02c2b8023a9",
+        "file": "model.safetensors"
+      },
+      {
+        "sha256": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049",
+        "file": "special_tokens_map.json"
+      },
+      {
+        "sha256": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1",
+        "file": "tokenizer.json"
+      },
+      {
+        "sha256": "3cd2017ff46d0a527e5d39cae39272eccfa1f19bb9f89b05d166aab2e38354e2",
+        "file": "tokenizer_config.json"
+      }
+    ],
     "weights_loaded": true
   },
   "seeds": {

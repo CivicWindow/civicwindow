@@ -3,8 +3,8 @@
 """Tests for ml/training/checkpoint_reference.json.
 
 They check what the repository alone can show: the keys, the hash of the settings file
-and the values that the settings fix. The other values are lines of the run's
-score.json, which is not in the repository.
+and the values that the settings fix. The values taken from the run's score.json,
+which is not in the repository, stand here in a form of our own.
 """
 
 from __future__ import annotations
@@ -72,15 +72,18 @@ def test_values_that_the_settings_fix() -> None:
 
 
 def test_every_hash_is_whole() -> None:
-    """Check that no hash was cut and that the model file is among them."""
-    files = REFERENCE["checkpoint_files"]
-    assert "model.safetensors" in files
+    """Check that no hash was cut, no name stands twice and the model file is listed."""
+    checkpoint = REFERENCE["checkpoint_files"]
+    source = REFERENCE["model_identity"]["source_files"]
+    for files in (checkpoint, source):
+        names = [entry["file"] for entry in files]
+        assert len(names) == len(set(names))
+    assert "model.safetensors" in [entry["file"] for entry in checkpoint]
     hashes = [
         REFERENCE["config_sha256"],
         REFERENCE["data_digest"],
         REFERENCE["data_file_sha256"],
-        *files.values(),
-        *REFERENCE["model_identity"]["source_files"].values(),
+        *[entry["sha256"] for entry in checkpoint + source],
     ]
     assert all(re.fullmatch(r"[0-9a-f]{64}", value) for value in hashes)
     assert re.fullmatch(r"[0-9a-f]{40}", REFERENCE["code_commit"])
