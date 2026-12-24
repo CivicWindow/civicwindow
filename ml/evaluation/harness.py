@@ -501,7 +501,7 @@ def run_round(
     )
     outputs["provenance.json"] = provenance.write_json(out / "provenance.json", prov)
     exclusion = data["exclusion"]
-    gate = "not run: no held-out read asked for"
+    gate = "the gate on the held-out read was not run: none was asked for"
     if rnd["evaluate_test"]:
         gate = "pass; the owner's file is the held-out set and the settled file fits it"
     info = {
