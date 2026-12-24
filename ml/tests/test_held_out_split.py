@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import csv
 import errno
+import hashlib
 import io
 import json
 import os
@@ -24,6 +25,7 @@ import pytest
 
 from ml.corpus import select_sample
 from ml.labelling import held_out_split, join_items
+from ml.tests import test_check_labels_compare_publish as publishing
 
 CLIENTS = {"synth_a": 300, "synth_b": 200, "synth_c": 100}
 GROUPS_PER_CLIENT = 5
@@ -239,6 +241,26 @@ def test_two_runs_and_a_run_with_shuffled_rows_give_the_same_files(tmp_path):
     for key in ("selection_sha256", "split_sha256"):
         assert header_one[key] == header_three[key]
     assert header_one["corpus_sha256"] != header_three["corpus_sha256"]
+
+
+# Set from one run of the next test. It stands nowhere else.
+DRAW_SHA256 = "866384f730944f89773bf5b4345048ca2e5602debfbb57d1b0e65503be540a7c"
+
+
+def test_the_draw_of_the_made_up_corpus_is_the_recorded_one():
+    """Check one fixed draw, so that a later edit cannot change it unseen."""
+    files, _ = held_out_split.draw_split(corpus_bytes(corpus_rows()))
+    assert hashlib.sha256(files["split_300.csv"]).hexdigest() == DRAW_SHA256
+
+
+def test_the_second_review_is_drawn_from_the_held_out_pairs_in_order():
+    """Check that the 30 are sampled from the 100 pairs in sorted order."""
+    files, _ = held_out_split.draw_split(corpus_bytes(corpus_rows()))
+    text = files["split_300.csv"].decode("utf-8")
+    rows = list(csv.DictReader(io.StringIO(text, newline="")))
+    held = [(r["client"], r["id"]) for r in rows if r["split"] == "held_out"]
+    drawn = {(r["client"], r["id"]) for r in rows if r["second_review"] == "yes"}
+    assert drawn == set(random.Random(1156).sample(sorted(held), 30))
 
 
 def test_the_300_and_their_hash_equal_what_select_sample_writes(tmp_path):
@@ -505,3 +527,27 @@ def test_no_network_module_is_imported():
             elif isinstance(node, ast.ImportFrom) and node.module:
                 names.add(node.module.split(".")[0])
         assert not names & NETWORK_MODULES
+
+
+# --------------------------------------------------------- split, then publish
+
+
+def test_publish_takes_the_split_file_that_split_writes(tmp_path, monkeypatch):
+    """Check that publish reads split_300.csv as split wrote it."""
+    code, out = run_split(tmp_path, corpus_bytes(corpus_rows()))
+    assert code == 0
+    drawn = read_csv(out / publishing.SPLIT)
+    pairs = [(row["client"], row["id"]) for row in drawn]
+    monkeypatch.chdir(out)
+    publishing.write_jsonl(publishing.LABELS, publishing.first_rows(pairs))
+    taxonomy = Path(publishing.TAXONOMY_FILE)
+    taxonomy.write_text(publishing.TAXONOMY, encoding="utf-8", newline="")
+    assert publishing.run_publish() == 0
+    rows = publishing.read_jsonl(publishing.PUBLISH_OUT)
+    assert [(row["client"], row["id"]) for row in rows] == pairs
+    assert [row["split"] for row in rows] == [row["split"] for row in drawn]
+    labels = [publishing.label_set(index) for index in range(len(pairs))]
+    assert [row["labels"] for row in rows] == labels
+    for row, asked in zip(rows, drawn, strict=True):
+        again = [publishing.SECOND_REVIEWER] if asked["second_review"] == "yes" else []
+        assert row["reviewed_by"] == [*publishing.MODELS, *again]

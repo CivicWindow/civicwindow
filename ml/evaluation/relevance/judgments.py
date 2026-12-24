@@ -200,13 +200,37 @@ def seeded_key(seed: int, *parts: str) -> str:
     return hashlib.sha256("|".join((str(seed), *parts)).encode("utf-8")).hexdigest()
 
 
+def draw_ids(
+    pairs: list[dict], size: int, seed: int, least: int | None = None
+) -> list[str]:
+    """Return the ids of a seeded draw of ``size`` pairs, in the order of the ids.
+
+    With ``least``, the draw is stratified by label: each label gets its share of
+    ``size`` and at least ``least`` pairs, or all that it has. A ``size`` too small
+    for that gives every label the same number first.
+    """
+    if not 0 < size <= len(pairs):
+        raise ValueError(f"cannot draw {size} of {len(pairs)} pairs")
+    strata: dict[str | None, list[str]] = {}
+    for pair in sorted(pairs, key=lambda p: seeded_key(seed, p["pair_id"])):
+        stratum = None if least is None else pair["label"]
+        strata.setdefault(stratum, []).append(pair["pair_id"])
+    floor = min(least or 0, size // len(strata))
+    count = {label: min(floor, len(ids)) for label, ids in strata.items()}
+    while sum(count.values()) < size:
+        label = min(
+            (name for name in strata if count[name] < len(strata[name])),
+            key=lambda name: ((count[name] + 0.5) / len(strata[name]), name),
+        )
+        count[label] += 1
+    return sorted(i for label, ids in strata.items() for i in ids[: count[label]])
+
+
 def sample_ids(pairs: list[dict], share: float, seed: int) -> list[str]:
     """Return the ids of a seeded sample of ``share`` of the pairs, rounded up."""
     if not 0 < share <= 1:
         raise ValueError("share must be above 0 and at most 1")
-    ids = (pair["pair_id"] for pair in pairs)
-    ordered = sorted(ids, key=lambda i: seeded_key(seed, i))
-    return sorted(ordered[: math.ceil(share * len(ordered) - 1e-9)])
+    return draw_ids(pairs, math.ceil(share * len(pairs) - 1e-9), seed)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -8,7 +8,7 @@ id = "ModernBERT-base"
 # Relative to ml/; a local copy, not in git (as in config_dryrun.toml).
 source = "checkpoints/L110/source/ModernBERT-base"
 class = "ModernBertForSequenceClassification"
-num_labels = 9
+num_labels = 13
 
 [data]
 generator = "training/synthetic.py"

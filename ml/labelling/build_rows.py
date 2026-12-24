@@ -22,10 +22,10 @@ Stops (exit 2, nothing written):
     bad line or repeats an id;
   - a split that holds other ids than the labels file, gives an id another
     client, or holds out no record;
-  - a labels header whose taxonomy sha256 is not that of taxonomy v0;
+  - a labels header whose taxonomy sha256 is not that of taxonomy v1;
   - an id repeated in the labels file or in the corpus;
-  - a label id outside the nine taxonomy v0 ids, in any row: the file is not a
-    v0 labelling;
+  - a label id outside the thirteen taxonomy v1 ids, in any row: the file is not
+    a v1 labelling;
   - a bad line: not UTF-8 or not JSON, not an object, no string id, a decision
     outside confirm/correct/none_fits, a label list of a wrong type, or a
     confirm/correct row with no label;
@@ -45,7 +45,7 @@ Dropped and counted (each label row counts once, in this order):
   missing_in_corpus  the id is not in the corpus
   repeated_label     a label id appears twice in the row
 
-The label ids are ``data.LABEL_IDS``: the nine ids of taxonomy v0. Rows keep the
+The label ids are ``data.LABEL_IDS``: the thirteen ids of taxonomy v1. Rows keep the
 labels file's order, and each row keeps its labels' order.
 
 Output: one JSON line per kept row (sorted keys, ASCII). It holds text, so it
@@ -78,8 +78,9 @@ LABELS_KEY = "labels"
 DECISION_KEY = "decision"
 # README_reviewed_labels.md gives the key names of the labels file and its header.
 HEADER_TAXONOMY_KEY = "taxonomy_sha256"
-# The sha256 of ml/taxonomy/civic-topics-v0.md, taxonomy v0.
-TAXONOMY_V0_SHA256 = "99e278cb064aec7b5c26b81ea85d1d823c22fe52e90745c08bce44b8732c7d17"
+# The sha256 of ml/taxonomy/civic-topics-v1.md, taxonomy v1, with LF line ends.
+# test_build_rows.py holds this value against the file.
+TAXONOMY_V1_SHA256 = "eea461d0a4f220a3dcdd2935bc12edcbd9cc4557e16c790383b82a25dde5806a"
 
 ID_KEY = "id"
 CLIENT_KEY = "client"
@@ -167,7 +168,7 @@ def check_unique(rows: list[tuple[int, dict[str, Any]]], what: str) -> None:
 
 
 def check_label_row(number: int, row: dict[str, Any]) -> None:
-    """Stop on a decision, a label list or a label id that is not v0."""
+    """Stop on a decision, a label list or a label id that is not v1."""
     decision = row.get(DECISION_KEY)
     if not isinstance(decision, str) or decision not in DECISIONS:
         raise BuildError(
@@ -182,7 +183,7 @@ def check_label_row(number: int, row: dict[str, Any]) -> None:
     if decision != "none_fits" and not labels:
         raise BuildError(f"labels line {number}: a {decision} row has no label")
     if any(label not in LABEL_IDS for label in labels):
-        raise BuildError(f"labels line {number}: a label id is not a v0 id")
+        raise BuildError(f"labels line {number}: a label id is not a v1 id")
 
 
 def check_corpus(
@@ -323,7 +324,7 @@ def to_jsonl(rows: list[dict[str, Any]]) -> bytes:
 
 
 def check_header(path: Path) -> None:
-    """Stop unless the labels header names the taxonomy v0 sha256."""
+    """Stop unless the labels header names the taxonomy v1 sha256."""
     try:
         header = json.loads(Path(path).read_bytes().decode("utf-8"))
     except OSError as err:
@@ -332,7 +333,7 @@ def check_header(path: Path) -> None:
         raise BuildError("the header file is not UTF-8 JSON") from None
     if not isinstance(header, dict) or HEADER_TAXONOMY_KEY not in header:
         raise BuildError(f"the header file has no {HEADER_TAXONOMY_KEY}")
-    if header[HEADER_TAXONOMY_KEY] != TAXONOMY_V0_SHA256:
+    if header[HEADER_TAXONOMY_KEY] != TAXONOMY_V1_SHA256:
         raise BuildError("stop: taxonomy mismatch")
 
 

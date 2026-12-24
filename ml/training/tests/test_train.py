@@ -91,18 +91,18 @@ TINY_CONFIG = """\
 id = "ModernBERT-base"
 source = "checkpoints/L110/source/ModernBERT-base"
 class = "ModernBertForSequenceClassification"
-num_labels = 9
+num_labels = 13
 
 [data]
 generator = "training/synthetic.py"
 seed = 7
-size = 18
-eval_size = 9
+size = 26
+eval_size = 13
 
 [train]
 seed = 7
 epochs = 1
-batch_size = 9
+batch_size = 13
 lr = 1.0e-3
 max_length = 16
 threads = 1
@@ -258,7 +258,7 @@ def test_t2_split_is_deterministic_disjoint_and_complete() -> None:
 
 
 def test_t2_every_label_is_in_eval() -> None:
-    """Check that all 9 labels appear in the eval rows."""
+    """Check that all 13 labels appear in the eval rows."""
     _, held = data.split(synthetic.generate(1116, 90), 1116, 18)
     assert {label for row in held for label in row["labels"]} == set(LABELS)
 
@@ -269,7 +269,7 @@ def test_t2_a_different_seed_changes_the_split() -> None:
     assert data.split(rows, 1, 18)[1] != data.split(rows, 2, 18)[1]
 
 
-@pytest.mark.parametrize("eval_size", [8, 90])
+@pytest.mark.parametrize("eval_size", [12, 90])
 def test_t2_an_eval_size_that_cannot_work_is_refused(eval_size: int) -> None:
     """Check eval_size below the label count, or leaving no train row, raises."""
     with pytest.raises(ValueError):
@@ -454,9 +454,9 @@ def test_t7_the_shipped_config_loads() -> None:
     [
         ("lr = 1.0e-3\n", "", "missing key train.lr"),
         ("lr = 1.0e-3", "lr = 1", "train.lr must be float"),
-        ("num_labels = 9", "num_labels = 8", "num_labels must be 9"),
+        ("num_labels = 13", "num_labels = 9", "num_labels must be 13"),
         ("threads = 1", "threads = true", "train.threads must be int"),
-        ("eval_size = 9\n", "", "missing key data.eval_size"),
+        ("eval_size = 13\n", "", "missing key data.eval_size"),
         ("[score]\nthreshold = 0.5\n", "", "missing section"),
     ],
 )
@@ -507,14 +507,14 @@ def test_t8_tiny_run_writes_every_field(tiny_config: Path, tmp_path: Path) -> No
     """Check the 1-step run's score.json fields, checkpoint, log and hashed files."""
     record = _tiny_run(tiny_config, tmp_path / "run")
     assert set(record) == SCORE_FIELDS
-    assert (record["train_rows"], len(record["step_losses"])) == (9, 1)
+    assert (record["train_rows"], len(record["step_losses"])) == (13, 1)
     metrics = record["metrics"]
     assert set(metrics) == {"per_topic", "micro_f1", "macro_f1", "eval_rows"}
     assert set(metrics["per_topic"]) == set(LABELS)
-    assert metrics["eval_rows"] == len(record["eval_ids"]) == 9
+    assert metrics["eval_rows"] == len(record["eval_ids"]) == 13
     assert record["score_kind"] == "validation"
     assert set(record["eval_rows_per_topic"]) == set(LABELS)
-    assert all(0 <= n <= 9 for n in record["eval_rows_per_topic"].values())
+    assert all(0 <= n <= 13 for n in record["eval_rows_per_topic"].values())
     table = record["threshold_table"]
     assert [entry["threshold"] for entry in table] == list(train.TABLE_THRESHOLDS)
     assert record["baseline"]["always"] in LABELS
@@ -563,7 +563,7 @@ def test_t10_the_block_is_on_and_the_tiny_run_completes(
     """Check the block raises and T-8 completes under it (the HF hub isn't reached)."""
     with pytest.raises(NetworkBlockedError):
         socket.create_connection(("127.0.0.1", 9))
-    assert _tiny_run(tiny_config, tmp_path / "run")["metrics"]["eval_rows"] == 9
+    assert _tiny_run(tiny_config, tmp_path / "run")["metrics"]["eval_rows"] == 13
 
 
 # T-11: --data rows.
@@ -590,7 +590,7 @@ def test_t11_load_rows_refuses_a_bad_row(tmp_path: Path, line: str) -> None:
 def test_t11_data_file_runs_the_tiny_path(tiny_config: Path, tmp_path: Path) -> None:
     """Check --data with a synthetic file runs T-8's path and is recorded as a file.
 
-    The file has 18 rows, not 3: split keeps all 9 labels in eval
+    The file has 18 rows, not 3: split keeps all 13 labels in eval
     which 3 rows can't do and still leave a train row.
     """
     rows = synthetic.generate(7, 18)
@@ -613,14 +613,14 @@ def _tiny(tiny_config: Path) -> tuple[dict[str, Any], Any, Any]:
 
 
 def test_t12_logits_shape_and_label_names(tiny_config: Path) -> None:
-    """Check logits of shape (2, 9), the problem type and id2label in order."""
+    """Check logits of shape (2, 13), the problem type and id2label in order."""
     config, model, tokenize = _tiny(tiny_config)
     model.eval()
     rows = synthetic.generate(config["data"]["seed"], 2)
     inputs = tokenize([r["text"] for r in rows], config["train"]["max_length"])
     with torch.no_grad():
         logits = model(**inputs).logits
-    assert tuple(logits.shape) == (2, len(LABELS)) == (2, 9)
+    assert tuple(logits.shape) == (2, len(LABELS)) == (2, 13)
     assert model.config.problem_type == "multi_label_classification"
     assert [model.config.id2label[i] for i in range(len(LABELS))] == list(LABELS)
     assert model.config.label2id == {label: i for i, label in enumerate(LABELS)}
@@ -1066,7 +1066,7 @@ RESOURCE_FIELDS = {
 
 def test_t26_resources_json_fields(tiny_config: Path, tmp_path: Path) -> None:
     """Check resources.json's fields and counts; no id, no eval_ids, no text."""
-    rows = synthetic.generate(7, 18)
+    rows = synthetic.generate(7, 26)
     record = _tiny_run(tiny_config, tmp_path / "run")
     path = tmp_path / "run" / "resources.json"
     resources = _resources(tmp_path / "run")
@@ -1077,7 +1077,7 @@ def test_t26_resources_json_fields(tiny_config: Path, tmp_path: Path) -> None:
     counts = resources["rows"]
     assert counts["train"] == record["train_rows"]
     assert counts["eval"] == len(record["eval_ids"])
-    assert counts["read"] == counts["train"] + counts["eval"] == 18
+    assert counts["read"] == counts["train"] + counts["eval"] == 26
     raw = path.read_text(encoding="ascii")
     assert '"id"' not in raw and "eval_ids" not in raw
     assert not any(row["id"] in raw for row in rows)
@@ -1185,3 +1185,20 @@ def test_t30_main_hands_the_seed_on(monkeypatch: pytest.MonkeyPatch) -> None:
     assert train.main(argv) == 0
     assert train.main([*argv, "--train-seed", "1117"]) == 0
     assert seen == [None, 1117]
+
+
+def test_t11_rows_without_a_topic_of_v1_start_no_run(
+    tiny_config: Path, tmp_path: Path
+) -> None:
+    """Check --data rows that use only the nine topics of v0 are refused."""
+
+    def no_model(config: dict) -> None:
+        raise AssertionError("a model was built")
+
+    nine = set(LABELS[:9])
+    rows = [r for r in synthetic.generate(7, 200) if set(r["labels"]) <= nine]
+    path = tmp_path / "rows.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="ascii")
+    with pytest.raises(ValueError, match="topics that v1 adds"):
+        train.run(tiny_config, tmp_path / "run", path, model_factory=no_model)
+    assert not (tmp_path / "run").exists()

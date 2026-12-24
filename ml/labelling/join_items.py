@@ -1,17 +1,15 @@
-"""Join weak labels to the corpus into label_batch.py's items file.
+"""Join weak labels to the corpus into an items file.
 
-weak_labels.jsonl holds no text, and label_batch.py's items reader needs
-`id`, `text` and `source` (check_item_row, :271-289). This step joins the weak
-labels to corpus.jsonl on `id` and writes that items file. label_batch.py
-is not edited.
+weak_labels.jsonl holds no text, and an item needs `id`, `text` and `source`.
+This step joins the weak labels to corpus.jsonl on `id` and writes that items
+file.
 
 Command:
   join --weak weak_labels.jsonl --corpus corpus.jsonl --out DIR [--class-by-queue]
 
 Each item is {"id", "text": the corpus title, "source": the client}, plus
-"class": the queue reason when --class-by-queue is given (on every item, so the
-reader's all-or-none class rule holds). Items are sorted by id, as load_items
-sorts them.
+"class": the queue reason when --class-by-queue is given (on every item or on
+none). Items are sorted by id.
 
 A weak-label id that cannot become an item is a counted refusal, not a stop:
   missing_in_corpus  the id is not in corpus.jsonl
@@ -27,17 +25,27 @@ before its write; a failed write. An out folder whose file system cannot make
 hard links exits 1, also with nothing written.
 
 Outputs:
-  items.jsonl       the reader's items, with text; it stays under handoff/local/
+  items.jsonl       the items, with text; it stays under handoff/local/
   join_header.json  input and code sha256s, counts, refused ids; no text
 
 A second command draws the held-out split of the 300 labelled records:
   split --corpus corpus.jsonl --out DIR
 It reads only corpus.jsonl and writes split_300.csv, split_header.json and
 second_review_sheet.csv into DIR. The sheet holds 30 titles, so DIR is under
-handoff/local/ as for join. The draw is in held_out_split.py, which this file
-loads only for this command. The exit codes are join's: 2 for a refused input
+handoff/local/ as for join. The draw is in held_out_split.py.
+The exit codes are join's: 2 for a refused input
 or a draw that cannot reach 100 held-out records, 1 for a file system without
 hard links; nothing is written in either case.
+
+Two more commands serve the lead's blind review of the 100 held-out records:
+  rest-sheet --corpus corpus.jsonl --split split_300.csv --out DIR
+  lead-labels --split split_300.csv --labels labels_300.jsonl
+        --taxonomy civic-topics-v1.md --first FILE --first-time UTC
+        --second FILE --second-time UTC --settled FILE --out DIR
+rest-sheet writes the sheet of the 70 held-out records not in split's sheet.
+lead-labels writes one file with the answers to all 100 and the settled labels.
+README_lead_review.md describes both, and lead_review.py holds their code. The
+exit codes and the rule for DIR are those of split.
 """
 
 from __future__ import annotations
@@ -254,12 +262,12 @@ def run(weak_path, corpus_path, out, class_by_queue=False):
     return header
 
 
-def _load_held_out_split():
-    """Load ml/labelling/held_out_split.py once, from its path, under one name."""
-    name = "ml.labelling.held_out_split"
+def _load_module(stem):
+    """Load ml/labelling/<stem>.py once, from its path, under one name."""
+    name = f"ml.labelling.{stem}"
     if name in sys.modules:
         return sys.modules[name]
-    path = Path(__file__).resolve().parents[1] / "labelling" / "held_out_split.py"
+    path = Path(__file__).resolve().parents[1] / "labelling" / f"{stem}.py"
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
@@ -269,7 +277,7 @@ def _load_held_out_split():
 
 def run_split(corpus_path, out):
     """Draw the held-out split of the corpus; write its three files; return counts."""
-    split = _load_held_out_split()
+    split = _load_module("held_out_split")
     out = check_out(out)
     try:
         data = Path(corpus_path).read_bytes()
@@ -284,13 +292,36 @@ def run_split(corpus_path, out):
     return counts
 
 
+def run_lead_review(args):
+    """Run rest-sheet or lead-labels; write its one file; return the counts."""
+    review = _load_module("lead_review")
+    out = check_out(args.out)
+    try:
+        if args.command == "rest-sheet":
+            files, counts = review.rest_sheet(args.corpus, args.split)
+        else:
+            files, counts = review.lead_labels(
+                args.split,
+                args.labels,
+                args.taxonomy,
+                (args.first, args.first_time),
+                (args.second, args.second_time),
+                args.settled,
+            )
+        review.held_out_split.write_split(out, files)
+    except review.ERRORS as err:
+        failure = NoHardLinkError if getattr(err, "exit_code", 2) == 1 else JoinError
+        raise failure(str(err)) from None
+    return counts
+
+
 def make_parser():
     """Return the command-line parser."""
     parser = argparse.ArgumentParser(
         prog="join_items", description="Join weak labels to the corpus."
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    join_parser = commands.add_parser("join", help="write label_batch.py items")
+    join_parser = commands.add_parser("join", help="write the items file")
     join_parser.add_argument("--weak", required=True, help="weak_labels.jsonl")
     join_parser.add_argument("--corpus", required=True, help="corpus.jsonl")
     join_parser.add_argument("--out", required=True, help="under handoff/local/")
@@ -304,6 +335,24 @@ def make_parser():
     )
     split_parser.add_argument("--corpus", required=True, help="corpus.jsonl")
     split_parser.add_argument("--out", required=True, help="under handoff/local/")
+    sheet_parser = commands.add_parser(
+        "rest-sheet", help="write the sheet of the other held-out records"
+    )
+    sheet_parser.add_argument("--corpus", required=True, help="corpus.jsonl")
+    sheet_parser.add_argument("--split", required=True, help="split_300.csv")
+    sheet_parser.add_argument("--out", required=True, help="under handoff/local/")
+    lead_parser = commands.add_parser(
+        "lead-labels", help="write one file with the lead's answers"
+    )
+    lead_parser.add_argument("--split", required=True, help="split_300.csv")
+    lead_parser.add_argument("--labels", required=True, help="labels_300.jsonl")
+    lead_parser.add_argument("--taxonomy", required=True, help="civic-topics-v1.md")
+    lead_parser.add_argument("--first", required=True, help="split's filled sheet")
+    lead_parser.add_argument("--first-time", required=True, help="its time, in UTC")
+    lead_parser.add_argument("--second", required=True, help="the other filled sheet")
+    lead_parser.add_argument("--second-time", required=True, help="its time, in UTC")
+    lead_parser.add_argument("--settled", required=True, help="the settled answers")
+    lead_parser.add_argument("--out", required=True, help="under handoff/local/")
     return parser
 
 
@@ -313,6 +362,8 @@ def main(argv=None):
     try:
         if args.command == "split":
             counts = run_split(args.corpus, args.out)
+        elif args.command in ("rest-sheet", "lead-labels"):
+            counts = run_lead_review(args)
         else:
             header = run(args.weak, args.corpus, args.out, args.class_by_queue)
             counts = header["counts"]
