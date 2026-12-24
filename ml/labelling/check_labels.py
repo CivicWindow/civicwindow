@@ -53,6 +53,7 @@ changed, and exits as compare does.
 
 Two more commands read the labels of the 300 records and write one new file each:
   compare --labels FILE --second FILE --taxonomy civic-topics-v1.md --out FILE
+          [--split split_300.csv]
   publish --labels FILE --split split_300.csv --taxonomy civic-topics-v1.md
           --model NAME [--model NAME ...] --second-reviewer ai-review-data-lead
           --out FILE
@@ -66,6 +67,12 @@ side gave it. publish writes the five fields id, client, labels, split and
 reviewed_by of each record, sorted by client and id. reviewed_by lists the models
 in the order given, and for the 30 second-review rows it ends with the second
 reviewer. Neither command writes a decision, a reason code or a title.
+
+With --split, compare takes from the first file only the records that the split
+marks for the second review; the second file then holds these 30 and no other.
+With or without --split it prints labels_shared, the topics that both sides gave,
+added up over the records, and labels_total, the different topics that either side
+gave. A record to which neither side gave a topic counts as 1 in both.
 
 Both exit with 2 and write nothing on a refused input: an id that is missing,
 extra or repeated, a client that differs between the files, a label that is not a
@@ -505,16 +512,26 @@ def same_ids(first, second, names):
             raise InputError(f"{right} line {row[0]}: the id is not in {left}")
 
 
-def compare(labels, second, taxonomy, out):
-    """Compare two labels files, write the comparison and return the counts."""
+def compare(labels, second, taxonomy, out, split=None):
+    """Compare two labels files, write the comparison and return the counts.
+
+    With `split`, only the records of the second review are taken from `labels`.
+    """
     topics, taxonomy_sha256 = read_taxonomy(taxonomy)
     first, first_sha256 = read_label_rows(labels, "the labels", topics)
     other, second_sha256 = read_label_rows(second, "the second labels", topics, True)
     if not first:
         raise InputError("the labels hold no row")
+    inputs = {
+        "labels_sha256": first_sha256,
+        "second_labels_sha256": second_sha256,
+        "taxonomy_sha256": taxonomy_sha256,
+    }
+    if split is not None:
+        first, inputs["split_sha256"] = second_review_only(first, split)
     same_ids(first, other, ("the labels", "the second labels"))
     only = {topic: {"first": 0, "second": 0} for topic in topics}
-    lines, differ = [], 0
+    lines, differ, shared, total = [], 0, 0, 0
     for record_id in sorted(first, key=lambda key: (first[key][1], key)):
         _, client, mine = first[record_id]
         theirs = other[record_id][2]
@@ -527,6 +544,8 @@ def compare(labels, second, taxonomy, out):
         }
         lines.append(json_line(row))
         differ += mine != theirs
+        shared += len(mine & theirs) if mine | theirs else 1
+        total += len(mine | theirs) or 1
         for topic in mine - theirs:
             only[topic]["first"] += 1
         for topic in theirs - mine:
@@ -537,12 +556,10 @@ def compare(labels, second, taxonomy, out):
         "rows": len(lines),
         "same": len(lines) - differ,
         "different": differ,
+        "labels_shared": shared,
+        "labels_total": total,
         "only_one_side": only,
-        "inputs": {
-            "labels_sha256": first_sha256,
-            "second_labels_sha256": second_sha256,
-            "taxonomy_sha256": taxonomy_sha256,
-        },
+        "inputs": inputs,
         "comparison_sha256": hashlib.sha256(data).hexdigest(),
     }
 
@@ -587,6 +604,17 @@ def check_split(sides):
         if side != HELD_OUT:
             where = f"the split line {number}"
             raise InputError(f"{where}: a second_review row that is not held_out")
+
+
+def second_review_only(rows, split):
+    """Return (the rows of the split's second-review records, the split's sha256).
+
+    The split has to hold the same records as the labels file, as for publish.
+    """
+    sides, split_sha256 = read_split(split)
+    check_split(sides)
+    same_ids(rows, sides, ("the labels", "the split"))
+    return {key: row for key, row in rows.items() if sides[key][3]}, split_sha256
 
 
 def check_reviewers(models, second_reviewer):
@@ -834,6 +862,9 @@ def make_parser():
     compare_parser.add_argument("--second", required=True, help="the second file")
     compare_parser.add_argument("--taxonomy", required=True, help="the v1 file")
     compare_parser.add_argument("--out", required=True, help="a new comparison file")
+    compare_parser.add_argument(
+        "--split", help="split_300.csv: take only its second-review records"
+    )
     publish_parser = commands.add_parser("publish", help="write the published labels")
     publish_parser.add_argument("--labels", required=True, help="the reviewed labels")
     publish_parser.add_argument("--split", required=True, help="split_300.csv")
@@ -873,7 +904,9 @@ def run_command(args):
     """
     try:
         if args.command == "compare":
-            summary = compare(args.labels, args.second, args.taxonomy, args.out)
+            summary = compare(
+                args.labels, args.second, args.taxonomy, args.out, args.split
+            )
         elif args.command == "add-topics":
             summary = add_topics(
                 args.labels,

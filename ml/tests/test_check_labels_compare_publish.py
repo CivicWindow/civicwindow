@@ -183,10 +183,11 @@ def full_labels():
     return str(Path(LABELS).resolve())
 
 
-def run_compare(out=COMPARE_OUT, second=SECOND, taxonomy=TAXONOMY_FILE):
+def run_compare(out=COMPARE_OUT, second=SECOND, taxonomy=TAXONOMY_FILE, split=None):
     """Run compare with paths as in a real run; return the exit code."""
     argv = ["compare", "--labels", full_labels(), "--second", second]
-    return check_labels.main([*argv, "--taxonomy", taxonomy, "--out", out])
+    argv += ["--taxonomy", taxonomy, "--out", out]
+    return check_labels.main(argv if split is None else [*argv, "--split", split])
 
 
 def publish_argv(models=MODELS, second_reviewer=SECOND_REVIEWER, out=PUBLISH_OUT):
@@ -305,6 +306,84 @@ def test_compare_takes_two_files_in_the_form_of_a_review(capsys):
     make_inputs(first=second_rows(pairs))
     assert run_compare() == 0
     assert json.loads(capsys.readouterr().out)["different"] == 0
+
+
+def asked_rows(rows):
+    """Return the rows of the 30 second-review records."""
+    asked = {row[1] for row in split_rows(make_pairs()) if row[3] == "yes"}
+    return [row for row in rows if row["id"] in asked]
+
+
+def test_compare_with_a_split_takes_only_the_second_review_records(capsys):
+    """Check that 300 labels and a review of the 30 are compared on the 30."""
+    review = asked_rows(second_rows(make_pairs()))
+    toggle(review[3], "zoning")
+    make_inputs(second=review)
+    assert run_compare(split=SPLIT) == 0
+    rows = read_jsonl(COMPARE_OUT)
+    assert [row["id"] for row in rows] == [row["id"] for row in review]
+    shown = capsys.readouterr().out
+    assert not ID_IN_TEXT.search(shown)
+    summary = json.loads(shown)
+    assert (summary["rows"], summary["different"]) == (30, 1)
+    assert summary["inputs"]["split_sha256"] == sha256_of(SPLIT)
+
+
+def test_compare_counts_the_topics_that_both_sides_gave(capsys):
+    """Check labels_shared and labels_total on five made-up records."""
+    cases = [
+        (["housing", "zoning"], ["housing"]),
+        (["health"], ["health"]),
+        ([], []),
+        ([], ["zoning"]),
+        (["housing"], ["zoning"]),
+    ]
+    first, second = [], []
+    for number, (mine, theirs) in enumerate(cases):
+        row = {"id": f"synth_a-{number}", "client": "synth_a"}
+        first.append(dict(row, labels=mine))
+        code = None if theirs else "no_v0_topic"
+        second.append(dict(row, labels=theirs, none_code=code))
+    make_inputs(first=first, second=second)
+    assert run_compare() == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert (summary["labels_shared"], summary["labels_total"]) == (3, 7)
+
+
+@pytest.mark.parametrize(
+    ("change", "fragment"),
+    [
+        ("one-missing", "the id is not in the second labels"),
+        ("one-not-asked", "the id is not in the labels"),
+        ("all-300", "the id is not in the labels"),
+    ],
+)
+def test_compare_with_a_split_refuses_other_records(capsys, change, fragment):
+    """Check that a review of other records than the 30 is refused."""
+    every = second_rows(make_pairs())
+    review = asked_rows(every)
+    if change == "one-missing":
+        del review[5]
+    elif change == "one-not-asked":
+        review.append(every[1])
+    else:
+        review = every
+    make_inputs(second=review)
+    assert fragment in refused(capsys, run_compare(split=SPLIT))
+
+
+def test_compare_refuses_a_split_that_publish_would_refuse(capsys):
+    """Check that a split with 29 in the second review, or a row short, is refused."""
+    split = split_rows(make_pairs())
+    one_review_short(None, split)
+    make_inputs(second=asked_rows(second_rows(make_pairs())), split=split)
+    message = refused(capsys, run_compare(split=SPLIT))
+    assert "the split has 29 second_review rows" in message
+    split = split_rows(make_pairs())
+    del split[150]
+    write_split(SPLIT, split)
+    message = refused(capsys, run_compare(split=SPLIT))
+    assert "the id is not in the split" in message
 
 
 def test_compare_writes_no_title_and_prints_no_id(capsys):
@@ -817,6 +896,7 @@ def test_the_check_options_are_the_same_and_the_new_commands_have_their_own():
         "second": "s",
         "taxonomy": "t",
         "out": "o",
+        "split": None,
     }
     published = parser.parse_args(publish_argv(out="o"))
     assert published.command == "publish"
