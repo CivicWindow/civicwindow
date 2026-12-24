@@ -99,7 +99,7 @@ The figures of that rule and those for single topics are left out while the pers
 
 ### The repeat
 
-**Provisional, like the figures above.** With the changed `train.py`, the chosen settings ran twice on one computer, on the same data and with the same seed. Both runs have the same `model.safetensors`, sha256 `3e355f49454557e8605235845564674a6e73df637278146dfa3301cfdf5fd5e1`. The `score.json` files of the two runs differ in one line only, `elapsed_s`, the time of the run. So each score in `metrics` is the same in both, and agrees to two decimals too. The two files stay outside the repository, as `ml/training/README.md` says for everything that a run writes. That doesn't show that the change to `train.py` is the reason.
+**Provisional, like the figures above.** With the changed `train.py`, the chosen settings ran twice on one computer, on the same data and with the same seed. Both runs have the same `model.safetensors`, sha256 `3e355f49454557e8605235845564674a6e73df637278146dfa3301cfdf5fd5e1`. The `score.json` files of the two runs differ in one line only, `elapsed_s`, the time of the run. So each score in `metrics` is the same in both, and agrees to two decimals too. That doesn't show that the change to `train.py` is the reason. The two files stay outside the repository, as `ml/training/README.md` says for everything that a run writes.
 
 ### One made-up record
 
