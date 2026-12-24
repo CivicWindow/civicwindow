@@ -1,8 +1,9 @@
 """What the core may import and run.
 
 An AST scan of the harness modules, the .py files directly under ml/evaluation but
-run_relevance.py: the standard library, ``ml.evaluation`` and ``ml.training.score``
-only, no network module, and no tool but nvidia-smi.
+run_relevance.py: the standard library, ``ml.evaluation``, ``ml.training.score`` and
+``ml.training.data`` only, no network module, and no tool but nvidia-smi. The scan does
+not follow what ``ml.training.data`` loads by path.
 """
 
 import ast
