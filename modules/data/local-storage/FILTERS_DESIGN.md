@@ -1,6 +1,6 @@
 # local-storage: local filter queries (L340, Phase A draft, jurisdiction filter only)
 
-**Status:** draft. The Kotlin sources are written and have never been compiled; nothing here has been run. The module is not registered in the build (BL-PRJ-009). **Owner:** Data Integration/Platform lead. This builds on L329's local database (`STORAGE_DESIGN.md`), whose Phase A drafts are audited (A-012a) and landed as L329's commit a44d18e.
+**Status:** draft. The Kotlin sources are written; this file records no build or test result for them. The module is registered in the build (`settings.gradle.kts` and `role-configs/data-platform.properties`) as an Android library; its build file is `build.gradle.kts`. **Owner:** Data Integration/Platform lead. This builds on L329's local database (`STORAGE_DESIGN.md`), whose Phase A drafts are audited (A-012a) and landed as L329's commit a44d18e.
 
 **Reading the sources.** "SDD line n" is `docs/design/SOFTWARE_DESIGN_DOCUMENT.md`. **[P]** marks a proposal made for this draft. **[PM]** and **[C]** are rulings the conductor relayed (T-009r1).
 
@@ -56,7 +56,7 @@ Whole-file drafts of three L329 files, each with a small addition (the L329 draf
 | `LocalStorage.kt` | `filterRecords(filter: RecordFilter)` on the interface |
 | `RoomLocalStorage.kt` | the `FilterDao` constructor parameter and `filterRecords` |
 
-**One consequence to settle.** `RoomLocalStorage` now takes two parameters. L329's `LocalStorageTest.kt` builds `RoomLocalStorage(database.dao())`, so it needs a one-line change (`, database.filterDao()`) when the L340 files land. The test is carried as a whole-file draft under L340 (`LocalStorageTest.kt`, sha256 `cba8a6a902fae910584cccd25c85c0d960b55408bf47751ad8a4c0bb4e58de5b`), changed only at the construction line, and lands after L329.
+**Settled.** `RoomLocalStorage` takes three parameters: the storage DAO, the `FilterDao` and the `FetchEventDao` ([OUTCOMES_DESIGN.md](OUTCOMES_DESIGN.md)). The module's four instrumented tests build it as `RoomLocalStorage(database.dao(), database.filterDao(), database.fetchEventDao())`.
 
 ## Checks and evidence
 
@@ -81,7 +81,7 @@ Whole-file drafts of three L329 files, each with a small addition (the L329 draf
 | An empty result without error (R-4) | **NOT RUNNABLE.** The fixture model shows the expected empty set; the query's behavior is not shown |
 | No network (R-5) | **PARTLY, as text only.** The check shows no network class is imported; nothing is run |
 
-The row's "Done when" is **not claimed**: this draft covers J only, and the rest needs E, R, a registered and compiled module (BL-PRJ-009), a seat Gradle form and a device run.
+The row's "Done when" is **not claimed**: this draft covers J only, and the rest needs E, R, a compiled module, a seat Gradle form and a device run.
 
 ## Fixtures
 
@@ -97,4 +97,4 @@ The row's "Done when" is **not claimed**: this draft covers J only, and the rest
 
 ## What to revisit as the system grows
 
-The E and R filters once their inputs exist; a case-insensitive or partial jurisdiction match if L246 or L342 asks; paging for large result sets; and the module manifest, **defined in the build follow-up (BL-PRJ-009)**.
+The E and R filters once their inputs exist; a case-insensitive or partial jurisdiction match if L246 or L342 asks; paging for large result sets; and the module manifest: the module's build file ([build.gradle.kts](build.gradle.kts)) sets the namespace, and whether a manifest file is also needed is settled by the first build.
