@@ -124,7 +124,7 @@ LAYER_COSINE = 0.99999
 LAYER_MAX_ABS = 1e-4  # times max|reference|
 MODEL_COSINE = 0.9999
 MODEL_MAX_ABS = 1e-4  # on L2-normalized vectors
-VECTOR_LENGTH = 768  # both models' vector length (Gemma: run B; ModernBERT: config)
+VECTOR_LENGTH = 768  # both models' vector length (Gemma: measured; ModernBERT: config)
 RELATIVE_FLOOR = 1e-3
 GRID_POINTS = 1_000_001
 MLP_WIDTH = 1152
@@ -132,11 +132,11 @@ MLP_WIDTH = 1152
 EXACT_SQRT_HALF = math.sqrt(0.5)
 
 # Fix (a), T-1 in every tanh-GELU slot, and fix (b), B-CAT, for EmbeddingGemma 2.
-GEMMA_T1_SLOTS = 48  # measured in the step-2 run
+GEMMA_T1_SLOTS = 48  # measured in an earlier run
 CAT_KV_HEADS = 1
 WIDE_HEAD_DIM = 512
 # One forward of Gemma's text model: repeat_kv calls, total / on one KV head, and
-# eager attention calls, total / at head_dim 512 (measured in the step-2 run).
+# eager attention calls, total / at head_dim 512 (measured in an earlier run).
 GEMMA_REPEAT_CALLS = (48, 8)
 GEMMA_EAGER_CALLS = (24, 4)
 NOT_PASSED = "not passed"
@@ -704,7 +704,7 @@ def tanh_gelu_slots(module):
 def swap_tanh_gelu(module, label):
     """Put T-1 in every tanh-GELU slot under module; print and return the slots.
 
-    It prints "T-1 swap: n slots (label)", then one line per slot (P-SW).
+    It prints "T-1 swap: n slots (label)", then one line per slot.
     """
     slots = tanh_gelu_slots(module)
     print(f"T-1 swap: {len(slots)} slots ({label})")

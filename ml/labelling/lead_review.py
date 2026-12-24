@@ -9,12 +9,11 @@ review does not ask for. It reads the corpus and the split. No labels file is an
 input, so the sheet cannot hint at a label that exists.
 
 lead_labels puts the two filled sheets and the settled answers together, one row
-for each held-out record. The labels file must hold what was settled:
-lead_labels refuses an answer that differs from it and is not settled, and a
-settled answer that differs from it. It sees the labels file only as it is now.
-If a label was changed to the person's answer and the record is not among the
-settled answers, nothing here shows that the two ever differed. Only a count
-against the labels file as it was shows that.
+for each held-out record. It reads the labels file as it is now and as it was
+before anything was settled. An answer that differs from the earlier labels needs
+a settled row, and a settled row needs such an answer. The labels file must hold
+what was settled. If another file is given as the earlier one, this may not
+notice it: the printed sha256 says which file it was.
 """
 
 from __future__ import annotations
@@ -69,10 +68,10 @@ def read_bytes(path, name):
 
 
 def read_sides(split):
-    """Return the split's rows as check_labels reads and checks them."""
-    sides, _ = check_labels.read_split(split)
+    """Return (rows, sha256) of the split, as check_labels reads and checks it."""
+    sides, digest = check_labels.read_split(split)
     check_labels.check_split(sides)
-    return sides
+    return sides, digest
 
 
 def held_out_pairs(sides, asked):
@@ -89,10 +88,12 @@ def rest_sheet(corpus, split):
 
     The rows are sorted by (client, id) and numbered from 1, as in the first sheet.
     """
-    rest = sorted(held_out_pairs(read_sides(split), asked=False))
+    sides, split_sha256 = read_sides(split)
+    rest = sorted(held_out_pairs(sides, asked=False))
+    corpus_bytes = read_bytes(corpus, "the corpus")
     titles = {
         (row["client"], row["id"]): row["title"]
-        for row in held_out_split.read_corpus(read_bytes(corpus, "the corpus"))
+        for row in held_out_split.read_corpus(corpus_bytes)
         if held_out_split.has_title(row)
     }
     untitled = sum(pair not in titles for pair in rest)
@@ -100,7 +101,14 @@ def rest_sheet(corpus, split):
         raise ReviewError(f"held-out records without a title in the corpus: {untitled}")
     rows = [(n, *pair, titles[pair], "") for n, pair in enumerate(rest, start=1)]
     data = held_out_split.csv_bytes(held_out_split.SHEET_COLUMNS, rows)
-    counts = {"rows": len(rows), "sheet_sha256": held_out_split.sha256(data)}
+    counts = {
+        "inputs": {
+            "corpus_sha256": held_out_split.sha256(corpus_bytes),
+            "split_sha256": split_sha256,
+        },
+        "rows": len(rows),
+        "sheet_sha256": held_out_split.sha256(data),
+    }
     return {SHEET_FILE: data}, counts
 
 
@@ -119,14 +127,17 @@ def topics_of(cell, topics):
 
 
 def read_answers(path, name, topics):
-    """Return {(client, id): topics} of a filled sheet or of the settled answers.
+    """Return ({(client, id): (topics, line)}, sha256) of one file of answers.
 
+    The file is a filled sheet or the settled answers. `line` is the line of the
+    file on which the record ends; the header is line 1.
     Only client, id and labels are read. Text past the header, or under a column
     that the sheets do not have, is refused: it may be a part of the answer. Blank
     cells there are no fault. A byte that is not UTF-8 is no fault in a title, and
     in an id it makes a pair that the split does not have.
     """
-    text = read_bytes(path, name).decode("utf-8-sig", errors="replace")
+    data = read_bytes(path, name)
+    text = data.decode("utf-8-sig", errors="replace")
     reader = csv.reader(io.StringIO(text, newline=""))
     answers = {}
     try:
@@ -154,10 +165,10 @@ def read_answers(path, name, topics):
             found = topics_of(cell, topics)
             if found is None:
                 raise ReviewError(f"{where}: the answer is not topic ids or none")
-            answers[(client, record_id)] = found
+            answers[(client, record_id)] = (found, reader.line_num)
     except csv.Error:
         raise ReviewError(f"{name} line {reader.line_num}: not valid CSV") from None
-    return answers
+    return answers, held_out_split.sha256(data)
 
 
 def is_utc(text):
@@ -169,59 +180,93 @@ def is_utc(text):
 
 
 def read_sheet(sheet, name, wanted, topics):
-    """Return {pair: (topics, time)} of one filled sheet that has every wanted pair.
+    """Return ({pair: (topics, time, place)}, sha256) of one filled sheet.
 
-    `sheet` is the sheet's path and the time of its review.
+    It must have every wanted pair and no other. `sheet` is the sheet's path and the
+    time of its review. A place is the sheet's name and the record's line in it.
     """
     path, time = sheet
     if not is_utc(time):
         raise ReviewError(f"{name}: the time must look like 2026-12-24T09:00:00Z")
-    answers = read_answers(path, name, topics)
+    answers, digest = read_answers(path, name, topics)
     missing, extra = len(wanted - set(answers)), len(set(answers) - wanted)
     if missing or extra:
         raise ReviewError(f"{name}: {missing} missing, {extra} not asked for")
-    return {pair: (found, time) for pair, found in answers.items()}
+    rows = {pair: (found, time, (name, n)) for pair, (found, n) in answers.items()}
+    return rows, digest
 
 
-def lead_labels(split, labels, taxonomy, first, second, settled):
+def in_words(places):
+    """Return how many places there are, and where: 2 (the first sheet line 4, 9)."""
+    lines = {}
+    for name, number in sorted(places):
+        lines.setdefault(name, []).append(str(number))
+    where = "; ".join(f"{name} line {', '.join(n)}" for name, n in lines.items())
+    return f"{len(places)} ({where})"
+
+
+def lead_labels(split, labels, taxonomy, first, second, settled, labels_before):
     """Return (files, counts): one row for each of the 100 held-out records.
 
     `first` and `second` are each a filled sheet's path and the time of its review.
+    `labels_before` is the labels file as it was before anything was settled.
     """
-    topics, _ = check_labels.read_taxonomy(taxonomy)
-    sides = read_sides(split)
-    on_file, _ = check_labels.read_label_rows(labels, "the labels", topics)
+    topics, taxonomy_sha256 = check_labels.read_taxonomy(taxonomy)
+    sides, split_sha256 = read_sides(split)
+    on_file, labels_sha256 = check_labels.read_label_rows(labels, "the labels", topics)
     check_labels.same_ids(on_file, sides, ("the labels", "the split"))
+    name = "the earlier labels"
+    before, before_sha256 = check_labels.read_label_rows(labels_before, name, topics)
+    check_labels.same_ids(before, sides, (name, "the split"))
     asked, rest = held_out_pairs(sides, asked=True), held_out_pairs(sides, asked=False)
-    blind = read_sheet(first, "the first sheet", asked, topics)
-    blind |= read_sheet(second, "the second sheet", rest, topics)
-    decided = read_answers(settled, "the settled answers", topics)
+    blind, first_sha256 = read_sheet(first, "the first sheet", asked, topics)
+    others, second_sha256 = read_sheet(second, "the second sheet", rest, topics)
+    blind |= others
+    decided, settled_sha256 = read_answers(settled, "the settled answers", topics)
     strange = len(set(decided) - set(blind))
     if strange:
         raise ReviewError(f"the settled answers: {strange} not held out")
-    lines, unsettled, stale = [], 0, 0
+    lines, needless, unsettled, stale = [], [], [], 0
     for pair in sorted(blind):
         client, record_id = pair
-        answer, time = blind[pair]
+        answer, time, place = blind[pair]
         final = on_file[record_id][2]
+        differed = set(answer) != before[record_id][2]
         if pair in decided:
-            stale += set(decided[pair]) != final
-        else:
-            unsettled += set(answer) != final
+            found, number = decided[pair]
+            if not differed:
+                needless.append(("the settled answers", number))
+            stale += set(found) != final
+        elif differed or set(answer) != final:
+            unsettled.append(place)
         row = {
             "client": client,
             "id": record_id,
             "blind_labels": answer,
             "settled_labels": [topic for topic in topics if topic in final],
+            "differed": differed,
             "reviewed_at": time,
         }
         lines.append(check_labels.json_line(row))
+    if needless:
+        where = in_words(needless)
+        raise ReviewError(f"settled rows for answers that did not differ: {where}")
     if stale:
         raise ReviewError(f"settled answers that are not in the labels file: {stale}")
     if unsettled:
-        raise ReviewError(f"answers that differ and are not settled: {unsettled}")
+        where = in_words(unsettled)
+        raise ReviewError(f"answers that differ and are not settled: {where}")
     data = "".join(lines).encode("ascii")
     counts = {
+        "inputs": {
+            "split_sha256": split_sha256,
+            "labels_sha256": labels_sha256,
+            "labels_before_sha256": before_sha256,
+            "taxonomy_sha256": taxonomy_sha256,
+            "first_sheet_sha256": first_sha256,
+            "second_sheet_sha256": second_sha256,
+            "settled_sha256": settled_sha256,
+        },
         "records": len(lines),
         "first_sheet": len(asked),
         "second_sheet": len(rest),

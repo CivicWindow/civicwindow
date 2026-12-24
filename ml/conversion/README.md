@@ -28,7 +28,7 @@ Both formats take a fixed length of 64 tokens, padded on the right, with an atte
 
 ## Commands
 
-The conversion packages install on Linux only, so these two commands are for Linux (for example under WSL). Set `UV_PROJECT_ENVIRONMENT` to a folder outside the repository first, so that Linux does not overwrite a Windows environment. Run them from the `ml` folder.
+The conversion packages install on Linux only, so the commands below are for Linux (for example under WSL). Set `UV_PROJECT_ENVIRONMENT` to a folder outside the repository first, so that Linux does not overwrite a Windows environment. Run them from the `ml` folder.
 
 Install the packages once, online:
 

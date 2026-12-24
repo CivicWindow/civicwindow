@@ -9,7 +9,7 @@
   - records are ordered by client, then MatterId. A duplicate id within a client exits 2 and names the id only.
 - **Privacy scan:** before any write, a key-like value (40 or more of `A-Z a-z 0-9 _ -`) or a `token=` value exits 2. The message names the id and the field, never the value.
 - **Outputs** (`<out>` must be empty or new):
-  - `corpus.jsonl`: the records, with text. It stays local and is never staged.
+  - `corpus.jsonl`: the records, with text. It stays local and is never staged. The command refuses an `<out>` inside the repository.
   - `corpus_manifest.csv`: `id,client,title_sha256`.
   - `corpus_counts.json`: counts per client, the null-title count, the count of titles that the cleaning changed, and the total.
   - `corpus_header.json`: the copy folder name; the sha256 of the sums file, `run_report.json` and `build_corpus.py`; and the sha256 of the id list.
@@ -18,7 +18,7 @@
 
 ## Title lengths in tokens
 
-`title_lengths.py --corpus <corpus.jsonl> --tokenizer <tokenizer.json> --limits <n> [<n> ...]` counts the length in tokens of the `title` of each record in a corpus file, with the tokenizer's special tokens counted and no cut, and prints numbers only: the count of titles, the count of records without a title, the smallest, median, 90th, 95th and 99th percentile and largest length, for each limit the count of titles longer than it, and the sha256 of the corpus file and of the tokenizer file. It reads the two local paths and nothing else: it makes no network call, loads no tokenizer by name, writes no file, and never prints or stores a title or a record id. A refused input exits 2 with one line, which never holds a title. It needs the `tokenizers` package, which the ml project does not list, so it runs only in an environment that has it.
+`title_lengths.py --corpus <corpus.jsonl> --tokenizer <tokenizer.json> --limits <n> [<n> ...]` counts the length in tokens of the `title` of each record in a corpus file, with the tokenizer's special tokens counted and no cut, and prints numbers only: the count of titles, the count of records without a title, the smallest, median, 90th, 95th and 99th percentile and largest length, for each limit the count of titles longer than it, and the sha256 of the corpus file and of the tokenizer file. It reads the two local paths and nothing else: it makes no network call, loads no tokenizer by name, writes no file, and never prints or stores a title or a record id. A refused input exits 2 with one line, which never holds a title. It needs the `tokenizers` package, which the ml project lists only in its `conversion` extra, for Linux, so it runs only in an environment that has the package.
 
 ## State bills
 

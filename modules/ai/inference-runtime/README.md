@@ -4,6 +4,8 @@
 
 **Purpose:** Loads compatible on-device model artifacts and reports unavailable or incompatible model states clearly. One runtime object holds at most one model.
 
+Before accepting work, define the real inputs/outputs, approved contract versions, dependencies, failure behavior, checks and evidence in a module manifest and architecture/testing documents. Build boundaries follow the actual dependency graph rather than the number of folders.
+
 ## Inputs and outputs
 Inputs: a model name (not blank, at most 128 characters, `A-Za-z0-9._-`), its manifest entry, the model and companion files, and input tensors. Outputs: a `LoadedModel` (name, verified SHA-256, one SHA-256 over the verified companions, version), companion buffers and output tensors.
 

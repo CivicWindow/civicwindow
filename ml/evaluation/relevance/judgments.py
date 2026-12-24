@@ -200,30 +200,12 @@ def seeded_key(seed: int, *parts: str) -> str:
     return hashlib.sha256("|".join((str(seed), *parts)).encode("utf-8")).hexdigest()
 
 
-def draw_ids(
-    pairs: list[dict], size: int, seed: int, least: int | None = None
-) -> list[str]:
-    """Return the ids of a seeded draw of ``size`` pairs, in the order of the ids.
-
-    With ``least``, the draw is stratified by label: each label gets its share of
-    ``size`` and at least ``least`` pairs, or all that it has. A ``size`` too small
-    for that gives every label the same number first.
-    """
+def draw_ids(pairs: list[dict], size: int, seed: int) -> list[str]:
+    """Return the ids of a seeded draw of ``size`` pairs, in the order of the ids."""
     if not 0 < size <= len(pairs):
         raise ValueError(f"cannot draw {size} of {len(pairs)} pairs")
-    strata: dict[str | None, list[str]] = {}
-    for pair in sorted(pairs, key=lambda p: seeded_key(seed, p["pair_id"])):
-        stratum = None if least is None else pair["label"]
-        strata.setdefault(stratum, []).append(pair["pair_id"])
-    floor = min(least or 0, size // len(strata))
-    count = {label: min(floor, len(ids)) for label, ids in strata.items()}
-    while sum(count.values()) < size:
-        label = min(
-            (name for name in strata if count[name] < len(strata[name])),
-            key=lambda name: ((count[name] + 0.5) / len(strata[name]), name),
-        )
-        count[label] += 1
-    return sorted(i for label, ids in strata.items() for i in ids[: count[label]])
+    drawn = sorted(pairs, key=lambda p: seeded_key(seed, p["pair_id"]))[:size]
+    return sorted(pair["pair_id"] for pair in drawn)
 
 
 def sample_ids(pairs: list[dict], share: float, seed: int) -> list[str]:
@@ -233,12 +215,19 @@ def sample_ids(pairs: list[dict], share: float, seed: int) -> list[str]:
     return draw_ids(pairs, math.ceil(share * len(pairs) - 1e-9), seed)
 
 
+def given_path(value: str) -> str:
+    """Return the path of an option; refuse an empty one, as an unset variable gives."""
+    if not value:
+        raise argparse.ArgumentTypeError("the path is empty")
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
     """Check the files. Exit 0 when clean, 1 with one line per error."""
     parser = argparse.ArgumentParser(description="Check relevance judgment files.")
     parser.add_argument("primary")
-    parser.add_argument("--second")
-    parser.add_argument("--review")
+    parser.add_argument("--second", type=given_path)
+    parser.add_argument("--review", type=given_path)
     parser.add_argument("--min-pairs", type=int, default=0)
     parser.add_argument("--min-near-match", type=int, default=0)
     parser.add_argument("--sample-share", type=float)

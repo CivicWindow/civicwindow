@@ -1330,10 +1330,25 @@ def test_t32_split_only_prints_counts_and_writes_nothing(
         "eval_texts": size,
         "eval_rows_exact_in_train": 0,
         "eval_rows_near_in_train": 0,
+        "topics_without_a_train_row": size - 1,
     }
     assert not out.exists()
     assert "syn-" not in printed and "notice" not in printed
     assert train.split_only(tiny_config)["eval"] == size
+
+
+def test_t32_a_topic_with_a_training_row_is_not_counted(
+    tiny_config: Path, tmp_path: Path
+) -> None:
+    """Check the count is 0 if each topic has one row for each side."""
+    rows = [
+        _split_row(2 * i + j, f"{label} {word}", label)
+        for i, label in enumerate(LABELS)
+        for j, word in enumerate(("opens", "closes"))
+    ]
+    path = tmp_path / "rows.jsonl"
+    synthetic.write_jsonl(rows, path)
+    assert train.split_only(tiny_config, path)["topics_without_a_train_row"] == 0
 
 
 def test_t32_the_counts_see_a_text_on_both_sides() -> None:
@@ -1368,6 +1383,12 @@ SAMPLE_FIELDS = {
 def _sample_argv(config: Path, out: Path) -> list[str]:
     """Return the call that shows the sample record of the run in ``out``."""
     return ["--config", str(config), "--out", str(out), "--show-sample"]
+
+
+def _score_file(out: Path, config: Path) -> None:
+    """Write the one value of a run's score.json that --show-sample reads."""
+    record = {"config_sha256": train.load_config(config)[1]}
+    (out / "score.json").write_text(json.dumps(record), encoding="ascii")
 
 
 def _tree(folder: Path) -> tuple[list[str], dict[str, str]]:
@@ -1413,6 +1434,7 @@ def test_t33_a_tie_goes_to_the_first_topic(
     checkpoint = tmp_path / "checkpoint"
     checkpoint.mkdir()
     (checkpoint / "model.safetensors").write_bytes(b"")
+    _score_file(tmp_path, tiny_config)
     probs = [0.1] * len(LABELS)
     probs[2] = probs[5] = 0.4
 
@@ -1488,3 +1510,140 @@ def test_t33_show_sample_goes_with_config_and_out_only(
     assert captured.out == ""
     assert captured.err == "refused: --show-sample takes only --config and --out\n"
     assert not out.exists()
+
+
+def test_t33_only_the_settings_file_of_the_run_is_taken(
+    tiny_config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Check the run's file is taken with LF and with CRLF, and no other file is."""
+    out, other = tmp_path / "run", tmp_path / "other.toml"
+    _tiny_run(tiny_config, out)
+    unix = tiny_config.read_bytes().replace(b"\r\n", b"\n")
+    for same in (unix, unix.replace(b"\n", b"\r\n")):
+        other.write_bytes(same)
+        assert train.main(_sample_argv(other, out)) == 0
+    capsys.readouterr()
+    other.write_bytes(unix + b"# one line more\n")
+    assert train.main(_sample_argv(other, out)) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == (
+        "refused: the bytes of the settings file, other.toml, differ from those "
+        "this run was trained with\n"
+    )
+
+
+@pytest.mark.parametrize("had", ["lf", "crlf"])
+def test_t33_the_settings_are_compared_before_a_model_is_loaded(
+    tiny_config: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    had: str,
+) -> None:
+    """Check the comparison on a made-up run, where no model file is needed."""
+    loaded: list[Path] = []
+
+    def no_weights(config: dict, folder: Path) -> tuple[torch.nn.Module, None]:
+        loaded.append(folder)
+        return torch.nn.Identity(), None
+
+    monkeypatch.setattr(train, "checkpoint_model", no_weights)
+    monkeypatch.setattr(train, "predict", lambda *args: [[0.1] * len(LABELS)])
+    out = tmp_path / "run"
+    (out / "checkpoint").mkdir(parents=True)
+    (out / "checkpoint" / "model.safetensors").write_bytes(b"")
+    unix = tiny_config.read_bytes().replace(b"\r\n", b"\n")
+    crlf = unix.replace(b"\n", b"\r\n")
+    trained, given = tmp_path / "trained.toml", tmp_path / "given.toml"
+    trained.write_bytes(unix if had == "lf" else crlf)
+    _score_file(out, trained)
+    for same in (unix, crlf):
+        given.write_bytes(same)
+        assert train.main(_sample_argv(given, out)) == 0
+    assert loaded == [out / "checkpoint"] * 2
+    capsys.readouterr()
+    given.write_bytes(unix + b"# one line more\n")
+    assert train.main(_sample_argv(given, out)) == 2
+    assert len(loaded) == 2  # refused before anything was loaded
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == (
+        "refused: the bytes of the settings file, given.toml, differ from those "
+        "this run was trained with\n"
+    )
+
+
+def test_t33_a_run_without_a_score_file_is_refused(
+    tiny_config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Check exit 2 if nothing says which settings the run had."""
+    out = tmp_path / "run"
+    (out / "checkpoint").mkdir(parents=True)
+    (out / "checkpoint" / "model.safetensors").write_bytes(b"")
+    assert train.main(_sample_argv(tiny_config, out)) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("refused: no score file: ")
+
+
+@pytest.mark.parametrize(
+    "text", ["{}", "[]", "not json"], ids=["no_hash", "no_object", "no_json"]
+)
+def test_t33_a_score_file_without_the_hash_is_refused(
+    tiny_config: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], text: str
+) -> None:
+    """Check exit 2 and a message on the score file, not on the settings file."""
+    out = tmp_path / "run"
+    (out / "checkpoint").mkdir(parents=True)
+    (out / "checkpoint" / "model.safetensors").write_bytes(b"")
+    (out / "score.json").write_text(text, encoding="ascii")
+    assert train.main(_sample_argv(tiny_config, out)) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("refused: no config_sha256 in the score file: ")
+
+
+# T-34: a call on one element follows the thread count.
+
+
+class _ModelAskedError(Exception):
+    """End a run as soon as it asks for its model."""
+
+
+@pytest.mark.parametrize("sample", [False, True], ids=["training", "show_sample"])
+def test_t34_a_call_on_one_element_comes_before_the_model(
+    tiny_config: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    sample: bool,
+) -> None:
+    """Check torch.exp on one element after the thread count, before any model."""
+    calls: list[tuple[str, int]] = []
+    set_threads, exp = torch.set_num_threads, torch.exp
+
+    def seen_threads(number: int) -> None:
+        calls.append(("threads", number))
+        set_threads(number)
+
+    def seen_exp(values: torch.Tensor) -> torch.Tensor:
+        calls.append(("exp", values.numel()))
+        return exp(values)
+
+    def no_model(*args: object) -> None:
+        raise _ModelAskedError
+
+    monkeypatch.setattr(torch, "set_num_threads", seen_threads)
+    monkeypatch.setattr(torch, "exp", seen_exp)
+    monkeypatch.setattr(train, "checkpoint_model", no_model)
+    out = tmp_path / "run"
+    if sample:
+        (out / "checkpoint").mkdir(parents=True)
+        (out / "checkpoint" / "model.safetensors").write_bytes(b"")
+        _score_file(out, tiny_config)
+    with pytest.raises(_ModelAskedError):
+        if sample:
+            train.show_sample(tiny_config, out)
+        else:
+            train.run(tiny_config, out, model_factory=no_model)
+    assert calls == [("threads", 1), ("exp", 1)]

@@ -152,6 +152,19 @@ def test_bad_pairs_or_ids_write_no_file(run, capsys, step, case):
     assert not out.exists()
 
 
+# Fails on: an empty path, as from an unset variable, taken as no list.
+@pytest.mark.parametrize("step", ["make", "join"])
+def test_an_empty_ids_path_is_refused(tmp_path, capsys, step):
+    """Check that an empty --ids stops both steps before they take every pair."""
+    out = tmp_path / "out.jsonl"
+    argv = [step, "--pairs", "pairs.jsonl", "--ids", "", "--out", str(out)]
+    with pytest.raises(SystemExit) as stopped:
+        sheet.main(argv)
+    assert stopped.value.code == 2
+    assert "--ids: the path is empty" in capsys.readouterr().err
+    assert not out.exists()
+
+
 # Fails on: a second run that writes over the first.
 @pytest.mark.parametrize("step", ["make", "join"])
 def test_an_existing_file_is_left_as_it_was(run, tmp_path, step):

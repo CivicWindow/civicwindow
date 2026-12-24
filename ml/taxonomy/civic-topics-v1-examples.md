@@ -16,6 +16,7 @@ Three example records for each of the thirteen topics of [civic topic taxonomy v
 - The date is the day the record was introduced.
 - Each link opens the record in the Legistar web API.
 - A record may carry more than one topic label. Here each record is listed under one topic.
+- **All 39 examples are records of local governments.** No state bill was looked at for this list of topics. The definitions of `taxes` and `local_services` speak of a local government, so a state bill on income tax, for instance, fits no topic by their words. How such a bill is labelled is not settled.
 
 ## Examples
 

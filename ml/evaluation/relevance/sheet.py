@@ -153,7 +153,9 @@ def main(argv: list[str] | None = None) -> int:
     join = steps.add_parser("join", help="write the judgment file from the answers")
     for step in (make, join):
         step.add_argument("--pairs", required=True)
-        step.add_argument("--ids", help="a file with one pair_id a line")
+        step.add_argument(
+            "--ids", type=judgments.given_path, help="a file with one pair_id a line"
+        )
         step.add_argument("--out", required=True)
     make.add_argument("--seed", type=int, required=True)
     join.add_argument("--answers", required=True)

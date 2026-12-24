@@ -68,7 +68,7 @@ Pinning by commit id is one of the practices GitHub's guidance lists, next to le
 
 No workflow uses a secret: there is no `secrets.` reference, and no workflow runs with `pull_request_target`. A job has only the default token, with read access to repository contents. No workflow echoes a pull request's title, body or branch name into a shell command. Any secret is created at publication by the project owner; no workflow needs one yet ([security decisions](../../docs/security/README.md)).
 
-The secret scan runs the Gitleaks command-line program and not the packaged action, because the action needs a licence key for an organization account. The workflow downloads Gitleaks v8.30.1 and compares the archive's SHA-256 with the digest of the release before it runs the program. Its configuration is [`.gitleaks.toml`](../../.gitleaks.toml): the program's default rules, and no allowlist. A finding is shown redacted.
+The secret scan runs the Gitleaks command-line program and not the packaged action, because the action needs a licence key for an organization account. The workflow downloads Gitleaks v8.30.1 and compares the archive's SHA-256 with the digest of the release before it runs the program. Its configuration is [`.gitleaks.toml`](../../.gitleaks.toml): the program's default rules, and no allowlist, except the five known findings listed in [`.gitleaksignore`](../../.gitleaksignore). A finding is shown redacted.
 
 ## Commands to run locally
 

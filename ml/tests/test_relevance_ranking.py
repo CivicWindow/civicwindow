@@ -223,14 +223,18 @@ def test_the_owner_review_has_its_own_interval_with_e_and_n():
     assert "owner review: 1 errors in 2, 95% Wilson" in printed
 
 
-# Fails on: the owner's batch drawn without regard to the labels.
-def test_the_batch_holds_five_pairs_of_a_rare_label():
-    """Check six irrelevant pairs of forty, in a batch of ten."""
+# Fails on: a batch that the command works out from the first judge's labels.
+def test_the_labels_do_not_steer_the_batch_that_is_checked():
+    """Check that a review of the plain seeded draw fits whatever the labels are."""
     many = [pair(n) for n in range(40)]
-    labels = ["relevant"] * 34 + ["irrelevant"] * 6
+    drawn = judgments.draw_ids(many, 10, 3)
+    rare = [p["pair_id"] for p in many if p["pair_id"] not in drawn][:6]
+    labels = ["irrelevant" if p["pair_id"] in rare else "relevant" for p in many]
     primary, second = relabel(many, labels, "a"), relabel(many, labels, "b")
-    batch, _ = ranking.owner_groups(primary, second, 10, 3)
-    assert len({p["pair_id"] for p in primary[34:]} & set(batch)) == 5
+    shown = [p for p in primary if p["pair_id"] in drawn]
+    review = [dict(p, judge_id="owner") for p in shown]
+    report = rank.run(primary, review, second, embed, seed=1, batch=(10, 3))
+    assert report["owner_review"]["reviewed"] == 10
 
 
 # Fails on: no counts by the first judge's label, or counts by the owner's label.
@@ -255,68 +259,57 @@ DRAWN = judgments.draw_ids(TEN, 4, 3)
 OTHERS = [p["pair_id"] for p in TEN if p["pair_id"] not in DRAWN]
 
 
-def reviewed(second_labels, owner_labels):
-    """Return the second judge's file and the owner's; what isn't given is relevant.
-
-    The owner's file has the batch and every pair in ``second_labels``.
-    """
-    labels = [second_labels.get(p["pair_id"], "relevant") for p in TEN]
-    shown = [p for p in TEN if p["pair_id"] in {*DRAWN, *second_labels}]
-    owner = [owner_labels.get(p["pair_id"], "relevant") for p in shown]
-    return relabel(TEN, labels, "b"), relabel(shown, owner, "owner")
+def owners(ids):
+    """Return the owner's file for the pairs of TEN that ``ids`` names."""
+    shown = [p for p in TEN if p["pair_id"] in ids]
+    return relabel(shown, ["relevant"] * len(shown), "owner")
 
 
-# Fails on: a disagreement in the error rate, or one that keeps the judge's label.
-def test_a_disagreement_gets_the_owners_label_but_no_place_in_the_error_rate():
-    """Check two disagreements outside the batch, which the owner settles otherwise."""
-    one, two = OTHERS[:2]
-    second, review = reviewed(
-        {one: "near_match", two: "near_match"}, {one: "near_match", two: "irrelevant"}
-    )
-    report = rank.run(TEN, review, second, embed, seed=1, batch=(4, 3))
-    owner = report["owner_review"]
-    assert (owner["errors"], owner["reviewed"]) == (0, 4)
-    assert report["near_match_pairs"] == 1
-    assert report["owner_disagreements"] == {
-        "reviewed": 2,
-        "as_primary": 0,
-        "as_second": 1,
-        "as_neither": 1,
-    }
-    line = "owner as primary 0, as second 1, as neither 1"
-    assert line in "\n".join(rank.summary_lines(report))
+def differing(*ids):
+    """Return a second judge's file that calls the pairs in ``ids`` irrelevant."""
+    labels = ["irrelevant" if p["pair_id"] in ids else "relevant" for p in TEN]
+    return relabel(TEN, labels, "b")
 
 
-# Fails on: a disagreement taken out of the batch, which makes the error rate too low.
-def test_a_disagreement_that_the_batch_drew_counts_in_both_groups():
-    """Check one disagreement inside the batch."""
-    changed = {DRAWN[0]: "irrelevant"}
-    second, review = reviewed(changed, changed)
-    report = rank.run(TEN, review, second, embed, seed=1, batch=(4, 3))
-    owner = report["owner_review"]
-    assert (owner["errors"], owner["reviewed"]) == (1, 4)
-    assert report["owner_disagreements"]["as_second"] == 1
+# Fails on: a pair that the judges differ on asked of the owner, or counted apart.
+def test_a_pair_the_judges_differ_on_adds_nothing_to_the_review():
+    """Check a review of the batch alone, with two differing pairs outside it."""
+    second = differing(*OTHERS[:2])
+    report = rank.run(TEN, owners(DRAWN), second, embed, seed=1, batch=(4, 3))
+    assert report["owner_review"]["reviewed"] == 4
+    assert len(report["flags"]) == 2
+    assert "owner_disagreements" not in report
+    assert "disagreements reviewed" not in "\n".join(rank.summary_lines(report))
 
 
-def another(review):
-    """Add a pair to the review that is in neither group."""
-    extra = [p for p in TEN if p["pair_id"] == OTHERS[1]]
-    return review + relabel(extra, ["relevant"], "owner")
-
-
-# Fails on: a review that lacks a pair of the two groups, or has another one.
+# Fails on: a review that lacks a pair of the batch, or has another one.
 @pytest.mark.parametrize(
-    ("change", "message"),
+    ("ids", "message"),
     [
-        (lambda rows: rows[1:], "lacks 1 pairs of the two groups and has 0 others"),
-        (another, "lacks 0 pairs of the two groups and has 1 others"),
+        (DRAWN[1:], "lacks 1 pairs of the batch and has 0 others"),
+        ([*DRAWN, OTHERS[0]], "lacks 0 pairs of the batch and has 1 others"),
     ],
+    ids=["one-too-few", "one-too-many"],
 )
-def test_the_review_must_hold_both_groups_and_nothing_else(change, message):
+def test_the_review_must_hold_the_batch_and_nothing_else(ids, message):
     """Check a pair too few and a pair too many."""
-    second, review = reviewed({OTHERS[0]: "irrelevant"}, {})
     with pytest.raises(ValueError, match=message):
-        rank.run(TEN, change(review), second, embed, seed=1, batch=(4, 3))
+        rank.run(TEN, owners(ids), [], embed, seed=1, batch=(4, 3))
+
+
+# Fails on: a second judge's file that changes a label, a rank or the owner's figures.
+def test_a_second_file_adds_the_agreement_figures_and_nothing_else():
+    """Check one run with and without a second judge who differs on every pair."""
+    second = differing(*[p["pair_id"] for p in TEN])
+    alone = rank.run(TEN, owners(DRAWN), [], embed, seed=1, batch=(4, 3))
+    both = rank.run(TEN, owners(DRAWN), second, embed, seed=1, batch=(4, 3))
+    assert both["agreement"]["percent_agreement"] == 0.0
+    assert len(both["flags"]) == 10
+    assert both["judges"] == {**alone["judges"], "second": ["b"]}
+    added = ("agreement", "flags", "judges")
+    assert {k: v for k, v in both.items() if k not in added} == {
+        k: v for k, v in alone.items() if k not in added
+    }
 
 
 # Fails on: a flag missed, flags in the second file's order, or a label changed.
@@ -353,12 +346,17 @@ def test_another_judge_gets_the_same_checks_and_results(judge_id):
         rank.run(primary, [], outside, embed, seed=1)
 
 
-# Fails on: a run with no second judge accepted.
-def test_a_run_without_the_second_judge_is_refused():
-    """Check that a run with no second file is refused."""
+# Fails on: a run that needs a second judge, or that makes up figures without one.
+def test_a_run_without_a_second_judge_has_no_agreement_figures():
+    """Check the report and the printed lines of a run with no second file."""
     primary = [pair(n) for n in range(5)]
-    with pytest.raises(ValueError, match="second judge"):
-        rank.run(primary, [], [], embed, seed=1)
+    report = rank.run(primary, [], [], embed, seed=1)
+    assert report["agreement"] is None
+    assert report["flags"] is None
+    assert report["judges"] == {"primary": ["a"]}
+    printed = "\n".join(rank.summary_lines(report))
+    assert "headline: strict p@3=" in printed
+    assert not any(word in printed for word in ("agreement", "kappa", "flags"))
 
 
 # Fails on: the judges of each file not recorded in the report.
@@ -533,6 +531,19 @@ def test_main_reads_and_prints_the_proposed_run_parameters(
     assert "owner review: none" in printed
 
 
+# Fails on: a command that needs --second.
+def test_main_without_a_second_file_writes_the_report(tmp_path, monkeypatch, capsys):
+    """Check the command with the first judge's file alone."""
+    argv, out, _ = command(tmp_path, monkeypatch, None)
+    start = argv.index("--second")
+    del argv[start : start + 2]
+    assert rank.main(argv) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["agreement"] is None
+    assert list(report["input_sha256"]) == ["judgments"]
+    assert "agreement" not in capsys.readouterr().out
+
+
 # Fails on: a review whose random batch is not named, so that every pair would count.
 def test_main_needs_the_batch_with_a_review(tmp_path, monkeypatch, capsys):
     """Check that --review alone stops the command before the model loads."""
@@ -558,14 +569,42 @@ def test_main_writes_the_batch_into_the_report(tmp_path, monkeypatch):
     assert report["owner_review"]["reviewed"] == 5
 
 
-# Fails on: a report written although the second judge left out a pair.
+# Fails on: a report written, or the model loaded, although the second judge left out
+# a pair.
 def test_main_refuses_a_partial_second_file(tmp_path, monkeypatch, capsys):
-    """Check that main exits 1 with no report when the second file is partial."""
+    """Check that a partial second file exits 1 before any model load."""
     line = json.dumps(dict(pair(0), judge_id="synthetic-judge-s")) + "\n"
-    argv, out, _ = command(tmp_path, monkeypatch, None, second_pairs=line)
+    argv, out, loads = command(tmp_path, monkeypatch, None, second_pairs=line)
     assert rank.main(argv) == 1
+    assert loads == []
     assert not out.exists()
     assert "4 of 5 pairs are not in the second file" in capsys.readouterr().err
+
+
+# Fails on: an empty path, as from an unset variable, taken as no second judge.
+def test_main_refuses_an_empty_second_path(tmp_path, monkeypatch, capsys):
+    """Check that an empty --second stops the command before the model loads."""
+    argv, out, loads = command(tmp_path, monkeypatch, None)
+    argv[argv.index("--second") + 1] = ""
+    with pytest.raises(SystemExit) as stopped:
+        rank.main(argv)
+    assert stopped.value.code == 2
+    assert loads == []
+    assert not out.exists()
+    assert "--second: the path is empty" in capsys.readouterr().err
+
+
+# Fails on: an empty path, as from an unset variable, taken as no review.
+def test_main_refuses_an_empty_review_path(tmp_path, monkeypatch, capsys):
+    """Check that an empty --review stops the command before the model loads."""
+    argv, out, loads = command(tmp_path, monkeypatch, None)
+    argv += ["--review", "", "--batch-size", "5", "--batch-seed", "3"]
+    with pytest.raises(SystemExit) as stopped:
+        rank.main(argv)
+    assert stopped.value.code == 2
+    assert loads == []
+    assert not out.exists()
+    assert "--review: the path is empty" in capsys.readouterr().err
 
 
 # Fails on: the model loaded before an empty second file is found.
