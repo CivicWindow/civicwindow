@@ -578,7 +578,9 @@ def near_count(made: Round) -> tuple[int, str]:
     assert made.run() == 0
     path = made.folder / "out" / "provenance.json"
     prov = json.loads(path.read_text(encoding="utf-8"))
-    return prov["eval_rows_near_in_train"], made.summary()
+    # Not training's name: there a count above 0 is a fault, and here it is not.
+    assert "eval_rows_near_in_train" not in prov
+    return prov["held_out_rows_near_in_train"], made.summary()
 
 
 def test_no_near_repeat_is_counted_as_none(tmp_path, seen) -> None:

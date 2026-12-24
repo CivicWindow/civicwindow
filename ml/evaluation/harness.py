@@ -443,7 +443,7 @@ def run_round(
         topics=topics,
         threshold=rnd["threshold"],
         inputs=input_shas,
-        eval_rows_near_in_train=data["near_in_train"],
+        held_out_rows_near_in_train=data["near_in_train"],
         checkpoints={str(e["seed"]): e["weights_sha256"] for e in entries},
         result_seed=rnd["result_seed"],
         locks={
