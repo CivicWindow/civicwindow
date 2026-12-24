@@ -142,8 +142,9 @@ A refused input throws `IllegalArgumentException` naming the reason; a dimension
 | The search queries are valid SQLite; the pair filter, the typed errors, the index requirement, ranking, refusals and refresh states | `tests/test_search_model.py` (query text and delete order read from the Kotlin) | run: 32 passed, 0 skipped, 0 failed; skips with its reason where FTS4 is missing |
 | A query of two or more words returns only the records that hold every word | `tests/test_search_model.py`, `test_every_word_must_match` | run: passed; skips with its reason where FTS4 is missing |
 | The Kotlin query code over one pair: ranking, limit, typed errors, refusals and refresh states, the database substituted | `VectorSearchTest.kt` | passed on a computer: 11 tests, 0 failed, 0 skipped |
-| Map, entities and delete lines agree; version 1 | `check_local_storage_spec.py`, unchanged | not run on these drafts |
-| Compile, Room's triggers, the cascade, the delete order, a word among 1,000 records in under 1 s on a device | `RecordSearchTest.kt` | **NOT RUNNABLE** |
+| Map, entities and delete lines agree; version 1 | `check_local_storage_spec.py`, unchanged | run: passed, on the module's own files, by `tests/test_check_local_storage_spec.py`, `test_landed_module_files_agree` |
+| Compile, with the device tests | the `android-build` job, on every pull request into `dev` | the job builds both; this file records no run of the device tests |
+| Room's triggers, the cascade, the delete order, a word among 1,000 records in under 1 s on a device | `RecordSearchTest.kt` | **NOT RUNNABLE** |
 | The contracts types implemented word for word | none | not part of L332; a later Data ticket, which waits on L121's contracts commit |
 
 **The model shows that the requirement can hold in SQLite, not that Room does it.** It has its own tables and triggers and its own copy of the word rule, the blob check and the ranking. The row's "Done when" is **not claimed**.
