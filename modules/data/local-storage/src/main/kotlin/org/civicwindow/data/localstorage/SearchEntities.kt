@@ -8,7 +8,7 @@ import androidx.room.FtsOptions
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-// DRAFT (L332 Phase A). Written, never compiled. Room annotations are unverified [GK].
+// DRAFT (L332 Phase A). Room annotations are unverified [GK].
 //
 // This file holds only the two search entities: the offline check
 // (check_local_storage_spec.py) reads each entity's columns as text up to the next entity, so the
