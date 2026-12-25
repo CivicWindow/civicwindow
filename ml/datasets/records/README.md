@@ -1,6 +1,6 @@
 # Manifest of the stored records
 
-`manifest.csv` lists 1,040 of the stored public records, one row for each: 440 matters from the Legistar web API and 600 bills from Open States. It holds no title and no other text of a record. The records themselves stay on a local disk and are not published. `manifest_header.json` says what each column means. The two files are added in a change of their own, after this one.
+`manifest.csv` lists 1,040 of the stored public records, one row for each: 440 matters from the Legistar web API and 600 bills from Open States. It holds no title and no other text of a record. The records themselves stay on a local disk and are not published. `manifest_header.json` says what each column means.
 
 `terms.csv` has one row for each source and client or state: what its terms say, where that was read and when, and one of three words, `permits`, `forbids` or `not found`. For Open States, `when` gives the day the terms took effect: the day the pages were saved is not recorded. This is not a legal review.
 
@@ -20,3 +20,17 @@
 - `python corpus/record_manifest.py check --folder datasets/records` stops on a missing field, a field that isn't on the list, a column that stands twice, a source or client without a row in the terms table, a row that says `forbids`, a repeated id, and fewer than 1,000 rows. It names the first 20 places and the number of the others.
 
 `check` needs only the files of this folder. The first two commands need the stored records.
+
+## Record of the dataset
+
+The sections are those that the [documentation standard](../../../governance/DOCUMENTATION_STANDARD.md) names for a dataset.
+
+| Section | This dataset |
+|---|---|
+| Motivation | Labelling and training need real public records, and each one needs a known source, retrieval time and hash (issue #29). The AI/ML role made it for this project |
+| Composition | 1,040 rows: 40 matters from each of eleven local governments in the Legistar web API, and 100 bills from each of six state sessions in Open States. A row has the columns that `manifest_header.json` explains, and none for a title, another text or a person's name. Two of the 440 matters have no title. The matters of `atlantaga` and `miamidade` are years older than the day they were retrieved. The rows are a selection and not all records of a source |
+| Collection Process | Legistar: for each government, the 40 matters that had been changed last, retrieved from its web API on 2026-12-11. Open States: the bulk files of the six sessions, downloaded on 2026-12-03 (Wisconsin) and 2026-12-17 (the others). The rule for the 100 bills stands above. The times are in the column `retrieved_at` |
+| Preprocessing/cleaning/labeling | The manifest has no labels. In the titles of the local files, each run of whitespace became one space. The SHA-256 of a row is taken over the record's line in the local file, so it shows a change in that file and not on the source's page |
+| Uses | It shows where each of its records came from and when it was retrieved. The SHA-256 of a row can be compared with the line in a local copy. The manifest has no text of a record, so it doesn't show what a record says. It grants no permission to reuse a record |
+| Distribution | The manifest and the terms table are public with this repository. The records themselves are on a local disk and are not published. `terms.csv` says what was found on the terms of each source |
+| Maintenance | `record_manifest.py make` runs the check and then writes the manifest and its header. It doesn't overwrite them. The header has the SHA-256 of the manifest, so a manifest whose rows were changed later doesn't fit its header any more, and `check` stops. A test runs `check` on the committed files. No command changes a single row. The version in the header is a fixed value in `record_manifest.py`, now 1 |

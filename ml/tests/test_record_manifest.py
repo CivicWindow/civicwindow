@@ -277,3 +277,9 @@ def test_the_terms_table_has_every_client_and_state():
     assert {row["terms"] for row in rows} == {"permits", "not found"}
     places = {row["client_or_state"]: row["place"] for row in rows}
     assert places["occompt"] == "Orange County, FL"
+
+
+# Fails on: a committed manifest that the check would stop.
+def test_the_committed_manifest_passes():
+    """Check the three files of ml/datasets/records."""
+    assert record_manifest.main(["check", "--folder", str(DATASET)]) == 0
