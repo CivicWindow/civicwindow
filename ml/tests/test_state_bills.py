@@ -169,6 +169,18 @@ def test_links_join_their_bills():
     assert others == ["id", "note"]
 
 
+# Fails on: a service address taken although the bill has a page.
+def test_a_service_address_is_the_last_choice():
+    """Check a bill with two services and a page, and one with the services only."""
+    bills = state_bills.read_bills(content(bill(1), bill(2)))[0]
+    first, second = "http://example.org/A.svc?wsdl", "http://example.org/M.svc?wsdl"
+    page = "https://example.org/bill/1"
+    rows = [link(1, url) for url in (second, page, first)]
+    rows += [link(2, url) for url in (second, first)]
+    links = state_bills.read_links(content(*rows, header=LINK_HEADER), bills)[0]
+    assert links == {"ocd-bill/made-up-1": page, "ocd-bill/made-up-2": first}
+
+
 # Fails on: a number or a value of a query that stays in the form.
 @pytest.mark.parametrize(
     ("url", "form"),

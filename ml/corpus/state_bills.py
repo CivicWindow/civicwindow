@@ -253,7 +253,8 @@ def read_bills(content):
 def read_links(content, bills):
     """Return ({id: link}, counts, other columns) from the bytes of the links CSV.
 
-    A bill with several links gets the first in text order.
+    A bill with several links gets the first in text order. An address that ends in
+    ?wsdl describes a web service and is taken only if the bill has no other.
     """
     rows, others = read_table(content, LINK_FIELDS, LINKS)
     counts = dict.fromkeys(LINK_COUNTS, 0)
@@ -268,7 +269,11 @@ def read_links(content, bills):
             found.setdefault(row["bill_id"], set()).add(row["url"])
     counts["bills_without_link"] = len(bills) - len(found)
     counts["bills_with_several_links"] = sum(len(urls) > 1 for urls in found.values())
-    return {bill_id: min(urls) for bill_id, urls in found.items()}, counts, others
+    links = {
+        bill_id: min(urls, key=lambda url: (url.endswith("?wsdl"), url))
+        for bill_id, urls in found.items()
+    }
+    return links, counts, others
 
 
 def load(folder, source):

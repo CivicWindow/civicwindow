@@ -12,12 +12,13 @@ an --out inside the repository is refused.
 
 ``make`` takes that file and the folder that build_corpus.py wrote. It writes
 manifest.csv and manifest_header.json into --out, where terms.csv must be already. The
-run report gives the time of the request for each client.
+run report gives the time of the request for each client. A link that does not have the
+form of LINK_FORMS is refused.
 
 ``check`` reads the three files. It stops on a missing field, a field that is not in
 COLUMNS, a column that stands twice, a source or client without a row in terms.csv, a
-terms row that says forbids, a repeated id, and fewer than 1,000 rows. ``make`` checks
-the same before it writes.
+terms row that says forbids, a repeated id, a link that two rows have, and fewer than
+1,000 rows. ``make`` checks the same before it writes.
 
 No command prints a title or a link.
 
@@ -71,6 +72,25 @@ RETRIEVED = {
     "Texas": SPAN,
     "Florida": SPAN,
 }
+# The whole form of a state's links in its bulk file. A link of another form is refused.
+LINK_FORMS = {
+    "Wisconsin": r"https://docs\.legis\.wisconsin\.gov/2023/proposals/reg/[a-z_/]+\d+",
+    "Washington": (
+        r"http://apps\.leg\.wa\.gov/billinfo/summary\.aspx\?bill=(\d+)&year=2023"
+    ),
+    "Georgia": r"https://www\.legis\.ga\.gov/legislation/\d+",
+    "North Carolina": r"https://www\.ncleg\.gov/BillLookUp/2023/[A-Z]+\d+",
+    "Texas": (
+        r"https://capitol\.texas\.gov/BillLookup/History\.aspx"
+        r"\?LegSess=88&Bill=([A-Z]+\d+)"
+    ),
+    "Florida": r"https://flsenate\.gov/Session/Bill/2023/\d+/ByCategory",
+}
+# The address that takes the place of the link; the other states keep theirs.
+PAGES = {
+    "Washington": r"https://app.leg.wa.gov/billsummary?BillNumber=\1&Year=2023",
+    "Texas": r"https://capitol.texas.gov/BillLookup/History.aspx?LegSess=88R&Bill=\1",
+}
 LICENSE = {
     "legistar": "No license and no terms of use were found. This is not a permission.",
     "openstates": "Public domain dedication, unless otherwise noted.",
@@ -83,8 +103,11 @@ NOTES = {
         "Legistar: the record's address in the web API, not a web page. One such "
         "address was checked for each of the clients madison, seattle, charlottenc "
         "and austintexas. Open States: of the bill's links in its bulk file, the "
-        "first in text order. For a bill without a link, the name of the bulk file, "
-        "its SHA-256 and the bill's id stand here."
+        "first in text order; for Georgia the addresses of web services are passed "
+        "over. For Texas and Washington the link is written in the form of the "
+        "present bill pages, and two such addresses were opened for each. For a "
+        "bill without a link, the name of the bulk file, its SHA-256 and the "
+        "bill's id stand here."
     ),
     "retrieved_at": (
         "UTC. Legistar: the time of the request that returned the client's records. "
@@ -140,11 +163,14 @@ def choose(bills):
 
 
 def bill_records(folder, source):
-    """Return the records of one session's chosen bills."""
+    """Return the records of the chosen bills, and how many share their link."""
     bills, links, summary = state_bills.load(folder, source)
     if summary["bills"]["repeated_id"]:
         raise ManifestError("an id is given twice")
-    return [
+    chosen = choose(bills)
+    having = Counter(links.values())
+    shared = sum(having[links.get(bill_id)] > 1 for bill_id in chosen)
+    records = [
         {
             "id": bill_id,
             "source": "openstates",
@@ -157,8 +183,9 @@ def bill_records(folder, source):
             "zip_sha256": source.sha256,
             "retrieved_at": RETRIEVED[source.state],
         }
-        for bill_id in choose(bills)
+        for bill_id in chosen
     ]
+    return records, shared
 
 
 def write_bills(folder, out):
@@ -169,11 +196,14 @@ def write_bills(folder, out):
     records, lines = [], []
     for source in state_bills.SOURCES:
         try:
-            chosen = bill_records(folder, source)
+            chosen, shared = bill_records(folder, source)
         except (ManifestError, state_bills.BillsError) as err:
             raise type(err)(f"{source.name}: {err}") from None
         without = sum(record["link"] is None for record in chosen)
-        lines.append(f"{source.state}: {len(chosen)} bills, {without} without a link")
+        lines.append(
+            f"{source.state}: {len(chosen)} bills, {without} without a link, "
+            f"{shared} with a link that another bill of the file has too"
+        )
         records += chosen
     data = "".join(build_corpus.dumps(record) + "\n" for record in records).encode()
     build_corpus.atomic_write.write_all(out.parent, {out.name: data})
@@ -213,6 +243,14 @@ def legistar_rows(folder, run_report):
     return rows
 
 
+def page(bill_id, state, link):
+    """Return the address for a bill's link, or refuse a link of another form."""
+    found = re.fullmatch(LINK_FORMS[state], link)
+    if found is None:
+        raise ManifestError(f"{bill_id}: its link has another form")
+    return found.expand(PAGES.get(state, r"\g<0>"))
+
+
 def bill_rows(path):
     """Return the rows of the file that ``bills`` wrote."""
     rows = []
@@ -222,6 +260,8 @@ def bill_rows(path):
             link = f"{record['zip']} {record['zip_sha256']} {record['id']}"
         elif any(shape.search(link) for shape in KEY_LIKE):
             raise ManifestError(f"{record['id']}: its link holds a key-like value")
+        else:
+            link = page(record["id"], record["state"], link)
         values = (record["id"], record["source"], record["state"], link)
         rows.append(make_row(line, *values, record["retrieved_at"]))
     return rows
@@ -302,7 +342,7 @@ def problems(manifest, terms, header):
             forbidden.add(key)
         if row["terms"] not in WORDS or row["terms"] == "forbids":
             found.append(f"{TERMS} row {number}: its word is {row['terms']!r}")
-    seen = set()
+    seen, links = set(), set()
     for number, row in enumerate(rows, start=1):
         where = f"{MANIFEST} row {number}"
         key = (row["source"], row["client_or_state"])
@@ -313,6 +353,9 @@ def problems(manifest, terms, header):
         if row["id"] in seen:
             found.append(f"{where}: a repeated id")
         seen.add(row["id"])
+        if row["link"] in links:
+            found.append(f"{where}: a link that another row has")
+        links.add(row["link"])
         for name, form in FORMS.items():
             if not form.fullmatch(row[name]):
                 found.append(f"{where}: {name} does not have the right form")
