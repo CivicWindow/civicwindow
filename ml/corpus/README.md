@@ -22,10 +22,10 @@
 
 ## State bills
 
-`state_bills.py` reads the bills of six state sessions, and their links, from stored Open States bulk files. The files, their sha256 and the sessions stand in `SOURCES`. The title is cleaned by the same rule as the corpus. Only the members with the bills and with the links are opened, because others hold people's names.
+`state_bills.py` reads the bills of six state sessions, and their links, from stored Open States bulk files. The files, their sha256 and the sessions stand in `SOURCES`. The title is cleaned by the same rule as the corpus. For the manifest, only the members with the bills and with the links are opened, because others hold people's names. `check` also reads the ids and the addresses in the two members with the versions of the bills and the links to their text.
 
 `python corpus/state_bills.py check --folder DIR`
 
-For each file, the command prints its name, its state and its session, the names of the columns that it doesn't use, and these counts, among others: missing titles, repeated ids, repeated bill numbers, titles with some signs of a wrong encoding, and bills without a link. It prints no title, id or link. The bulk files stay local and are never committed.
+For each file, the command prints its name, its state and its session, the names of the columns that it doesn't use, and these counts, among others: missing titles, repeated ids, repeated bill numbers, titles with some signs of a wrong encoding, and bills without a link. It also prints how many bills have a link to their text, and the forms of the source addresses: N stands for each run of digits, and the values of a query are left out. A form that only one bill has is counted and not named. The command prints no title and no id, and an address only in its form. The bulk files stay local and are never committed.
 
 The public manifest of the stored records is made by `record_manifest.py`; see `ml/datasets/records/README.md`.

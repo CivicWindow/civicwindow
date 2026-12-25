@@ -6,13 +6,19 @@ Command:
 DIR holds the six zips of SOURCES. Each zip has CSV files for one session. Two members
 are read, in memory: the one that ends in _bills.csv (for Texas in _88_bills.csv,
 because two of its members end in _bills.csv), and the one that ends in
-_bill_sources.csv, which gives the links. No other member is opened, because some hold
-people's names. The title follows the rule of build_corpus.py.
+_bill_sources.csv, which gives the links. For its counts the command also reads the
+ids and the addresses in the two members with the versions of the bills and the links
+to their text. No other member is opened, because some hold people's names. The title
+follows the rule of build_corpus.py.
 
 The command prints counts, and for each zip its name, its state, its session, the
-file's jurisdiction and session_identifier, and the names of its other columns. It
-never prints a title, an id or a link. A member that cannot be read stops the command;
-the message names the zip and, where there is one, the member, the line or a column.
+file's jurisdiction and session_identifier, the names of its other columns, and the
+forms of its source addresses: N stands for each run of digits, and the values of a
+query are left out. It never prints a title or an id, and an address only in its form.
+An address without a number that several bills share is its own form. A member that
+cannot be read stops the command; the message names the zip and, where there is one,
+the member, the line or a column. Only for the two members with the versions the
+message takes the place of the count.
 
 Exit codes: 0 done; 2 a refused input; 3 a zip is not the file that SOURCES names.
 """
@@ -34,8 +40,14 @@ from pathlib import Path
 
 BILLS = "_bills.csv"
 LINKS = "_bill_sources.csv"
+VERSIONS = "_bill_versions.csv"
+TEXTS = "_bill_version_links.csv"
 BILL_FIELDS = ("id", "identifier", "title", "session_identifier", "jurisdiction")
 LINK_FIELDS = ("bill_id", "url")
+VERSION_FIELDS = ("id", "bill_id")
+TEXT_FIELDS = ("version_id", "url")
+WEB = ("https://", "http://")
+FORMS_NAMED = 10
 BILL_COUNTS = (
     "rows",
     "bills",
@@ -188,7 +200,11 @@ def read_table(content, fields, suffix):
         header = list(reader.fieldnames or [])
         missing = [name for name in fields if name not in header]
         if missing or len(set(header)) != len(header):
-            raise BillsError(f"{suffix} lacks {missing} or names a column twice")
+            # In a file without a header, anything else could be a value.
+            names = [name for name in header if re.fullmatch("[a-z_]+", name)]
+            raise BillsError(
+                f"{suffix} lacks {missing} or names a column twice; it has {names}"
+            )
         for row in reader:
             if None in row or None in row.values():
                 raise BillsError(f"{suffix} line {reader.line_num}: a ragged row")
@@ -244,7 +260,7 @@ def read_links(content, bills):
         counts["rows"] += 1
         if row["bill_id"] not in bills:
             counts["unknown_bill"] += 1
-        elif not row["url"].startswith(("https://", "http://")):
+        elif not row["url"].startswith(WEB):
             counts["no_web_address"] += 1
         else:
             found.setdefault(row["bill_id"], set()).add(row["url"])
@@ -272,6 +288,66 @@ def load(folder, source):
     return bills, links, summary
 
 
+def address_form(url):
+    """Return an address with N for each run of digits, without its query's values."""
+    path, mark, query = url.partition("?")
+    return re.sub(r"[0-9]+", "N", path + mark + re.sub(r"=[^&#]*", "=", query))
+
+
+def address_forms(content, bills):
+    """Return the forms of the source addresses, the one with the most bills first.
+
+    Each has its number of bills and of different addresses. A form that only one bill
+    has is counted and not named, because it can be the bill's own address.
+    """
+    having, addresses = {}, {}
+    for _, row in read_table(content, LINK_FIELDS, LINKS)[0]:
+        if row["bill_id"] in bills and row["url"].startswith(WEB):
+            form = address_form(row["url"])
+            having.setdefault(form, set()).add(row["bill_id"])
+            addresses.setdefault(form, set()).add(row["url"])
+    order = sorted(having, key=lambda form: (-len(having[form]), form))
+    named = [form for form in order if len(having[form]) > 1][:FORMS_NAMED]
+    return {
+        "named": [
+            {
+                "form": form,
+                "bills": len(having[form]),
+                "addresses": len(addresses[form]),
+            }
+            for form in named
+        ],
+        "not_named": len(order) - len(named),
+    }
+
+
+def count_texts(data, bills):
+    """Return the number of bills with a link to their text, or why there is none."""
+    try:
+        content = read_member(data, VERSIONS)
+        versions, version_others = read_table(content, VERSION_FIELDS, VERSIONS)
+        content = read_member(data, TEXTS)
+        texts, text_others = read_table(content, TEXT_FIELDS, TEXTS)
+    except BillsError as err:
+        return {"not_counted": str(err)}
+    bill_of = {row["id"]: row["bill_id"] for _, row in versions}
+    linked = [row["version_id"] for _, row in texts if row["url"].startswith(WEB)]
+    found = {bill_of.get(version_id) for version_id in linked}
+    return {
+        "bills_with_text_link": len(bills.keys() & found),
+        "other_columns": {VERSIONS: version_others, TEXTS: text_others},
+    }
+
+
+def look_closer(folder, source, bills):
+    """Return what only ``check`` says: the address forms and the links to a text."""
+    data = read_zip(folder, source)
+    return {
+        "source_addresses": address_forms(read_member(data, LINKS), bills),
+        "text_links": count_texts(data, bills),
+    }
+
+
 def make_parser():
     """Return the command-line parser."""
     parser = argparse.ArgumentParser(
@@ -289,7 +365,8 @@ def main(argv=None):
     summaries = []
     for source in SOURCES:
         try:
-            summaries.append(load(args.folder, source)[2])
+            bills, _, summary = load(args.folder, source)
+            summaries.append({**summary, **look_closer(args.folder, source, bills)})
         except BillsError as err:
             print(f"state_bills: {source.name}: {err}", file=sys.stderr)
             return err.exit_code
