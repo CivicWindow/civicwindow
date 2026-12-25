@@ -1,6 +1,6 @@
 # Continuous integration workflows
 
-**Status:** Proposed. Four workflows and seven jobs are defined; none has run. The first run is the first run in CI after the repository is published, and every local command below is **not yet run**.
+**Status:** Proposed. Four workflows and seven jobs are defined. [Triggers](#triggers) says when they run. A job's result is on GitHub, with its run, and not in this file.
 
 Create workflows only after actual commands, build profiles, secrets policy and artifact retention are defined. A workflow that merely exits successfully is not validation.
 
@@ -31,11 +31,11 @@ A job's id and its `name:` are the same string, and each name appears once in th
 | `secret-scan` | [`secret-scan.yml`](secret-scan.yml) | yes | no secret is found in the history or the working tree |
 | `commit-format` | [`repo-checks.yml`](repo-checks.yml) | **no, advisory** | the format rules of CONTRIBUTING: the type list, the first-line length, the body wrapping |
 
-The six jobs marked "yes" are the checks this file requires. The pull requests ruleset lists two of them as required status checks, `commit-messages` and `secret-scan` (read 2026-12-02; [GitHub setup](../../docs/operations/GITHUB_SETUP.md), step 17). `commit-format` is listed apart: it reports, and it does not block a merge.
+The six jobs marked "yes" are the checks this file requires. The pull requests ruleset lists all six as required status checks ([GitHub setup](../../docs/operations/GITHUB_SETUP.md), step 17). `commit-format` is listed apart: it reports, and it does not block a merge.
 
 **Selecting the required checks.** The integrator selects the names in the pull requests ruleset, once each job has run once ([GitHub setup](../../docs/operations/GITHUB_SETUP.md), step 17). GitHub shows a check under its job name.
 
-**Before the first run can pass.** Three sets of files are made by a tool and checked in; they are not written by hand: the Gradle wrapper files (the `android-*` jobs call `./gradlew`), the Gradle lock and verification files if the build needs them, and `ml/uv.lock` (`uv sync --locked` fails without it). The commands that make them are in [`gradle/README.md`](../../gradle/README.md) and [`ml/README.md`](../../ml/README.md). Until they exist, the three `android-*` jobs and `python-checks` are expected to fail, so they cannot yet be selected as required checks.
+**Files made by a tool.** Three sets of files are made by a tool and checked in; they are not written by hand: the Gradle wrapper files (the `android-*` jobs call `./gradlew`), the Gradle lock and verification files if the build needs them, and `ml/uv.lock` (`uv sync --locked` fails without it). The verification file is `gradle/verification-metadata.xml`. No Gradle lock file is checked in. `ml/training/uv.lock` is made by a tool too. [`gradle/README.md`](../../gradle/README.md) says how to change the Gradle version, and [`ml/README.md`](../../ml/README.md) says which uv version made `ml/uv.lock` and how to check that it is current.
 
 ## Triggers
 
@@ -72,14 +72,14 @@ The secret scan runs the Gitleaks command-line program and not the packaged acti
 
 ## Commands to run locally
 
-Windows 10 and 11 with PowerShell 7 ([ADR-0002](../../docs/adr/0002-build-toolchain.md)). Every command is **not yet run**. Run the Gradle commands from the repository root.
+Windows 10 and 11 with PowerShell 7 ([ADR-0002](../../docs/adr/0002-build-toolchain.md)). Run the Gradle commands from the repository root.
 
 | Job | Command |
 |---|---|
 | `android-build` | `./gradlew assembleDebug assembleDebugAndroidTest` |
 | `android-unit-tests` | `./gradlew testDebugUnitTest :contracts:test :build-logic:test createDebugUnitTestCoverageReport` |
 | `android-static-analysis` | `./gradlew ktlintCheck lintDebug` |
-| `python-checks` | from the `ml` folder: `uv sync --locked`, then `uv run ruff check . ../scripts`, `uv run ruff format --check . ../scripts`, `uv run pytest --cov --cov-branch --cov-report=term-missing` and `uv run pytest ../scripts/validation/tests`; then, for a change to `ml/` or `python.yml`, from `ml/training`: `uv sync --locked` and `uv run --locked pytest -rs --no-fold-skipped --deselect tests/test_training_env.py::test_ac5_torch_and_the_model_config_load_offline` |
+| `python-checks` | from the `ml` folder: `uv sync --locked`, then `uv run ruff check . ../scripts`, `uv run ruff format --check . ../scripts`, `uv run ruff check ../connectors ../modules/data`, `uv run ruff format --check ../connectors ../modules/data`, `uv run pytest --cov --cov-branch --cov-report=term-missing`, `uv run pytest ../scripts/validation/tests` and `uv run --locked --extra connectors pytest ../connectors ../modules/data`; then, for a change to `ml/` or `python.yml`, from `ml/training`: `uv sync --locked` and `uv run --locked pytest -rs --no-fold-skipped --deselect tests/test_training_env.py::test_ac5_torch_and_the_model_config_load_offline` |
 | `commit-messages`, `commit-format` | [`scripts/validation/check_commit_messages.py`](../../scripts/validation/check_commit_messages.py), run as `python scripts/validation/check_commit_messages.py --rule closing-keyword <base> <head>` or `python scripts/validation/check_commit_messages.py --rule format <base> <head>`: the rule is `--rule closing-keyword` or `--rule format`, then the commit before the range (`<base>`) and the last commit of the range (`<head>`); the exit code is 0 when every commit passes, 1 when a commit fails, and 2 when the range cannot be read |
 | `secret-scan` | from the repository root, with the same Gitleaks release installed for your system: `gitleaks git --config .gitleaks.toml --redact --no-banner .` and `gitleaks dir --config .gitleaks.toml --redact --no-banner .` |
 
@@ -87,4 +87,4 @@ Windows 10 and 11 with PowerShell 7 ([ADR-0002](../../docs/adr/0002-build-toolch
 
 These names and forms are not confirmed by the documentation read for this file: the task `:build-logic:test`; the command `uv run pytest ../scripts/validation/tests`; the Gradle task names `testDebugUnitTest`, `createDebugUnitTestCoverageReport`, `ktlintCheck` and `lintDebug`; the input names of each action; the runner image; the Gitleaks download address, subcommands and flags; the keyword list of the closing-keyword rule; the commit range of each event; and the folder of the coverage report.
 
-Enforcement: GitHub runs these workflows on every pull request once the repository is published; review is the check until the first CI run.
+Enforcement: GitHub runs these workflows on every pull request into `dev` and `main`, and `python.yml` also on every pull request into `role/ai-ml` and `role/data-platform`.
