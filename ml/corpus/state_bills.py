@@ -14,11 +14,13 @@ follows the rule of build_corpus.py.
 The command prints counts, and for each zip its name, its state, its session, the
 file's jurisdiction and session_identifier, the names of its other columns, and the
 forms of its source addresses: N stands for each run of digits, and the values of a
-query are left out. It never prints a title or an id, and an address only in its form.
-An address without a number that several bills share is its own form. A member that
-cannot be read stops the command; the message names the zip and, where there is one,
-the member, the line or a column. Only for the two members with the versions the
-message takes the place of the count.
+query are left out. A form is named only if at least two bills and at least one in a
+hundred of the session's bills have it, ten at most; the others are counted. It prints
+no title field and no id field, and an address only in its form. A form keeps the
+letters of its address, so a named one can show words, and an address with no number
+and no query value is then shown whole. A member that cannot be read stops the command;
+the message names the zip and, where there is one, the member, the line or a column.
+Only for the two members with the versions the message takes the place of the count.
 
 Exit codes: 0 done; 2 a refused input; 3 a zip is not the file that SOURCES names.
 """
@@ -297,8 +299,10 @@ def address_form(url):
 def address_forms(content, bills):
     """Return the forms of the source addresses, the one with the most bills first.
 
-    Each has its number of bills and of different addresses. A form that only one bill
-    has is counted and not named, because it can be the bill's own address.
+    A form is named only if at least two bills and at least one in a hundred of the
+    session's bills have it, ten at most; the others are counted in not_named. A form
+    of few bills can be a bill's own address or hold words of theirs. Each named form
+    has its number of bills and of different addresses.
     """
     having, addresses = {}, {}
     for _, row in read_table(content, LINK_FIELDS, LINKS)[0]:
@@ -307,7 +311,11 @@ def address_forms(content, bills):
             having.setdefault(form, set()).add(row["bill_id"])
             addresses.setdefault(form, set()).add(row["url"])
     order = sorted(having, key=lambda form: (-len(having[form]), form))
-    named = [form for form in order if len(having[form]) > 1][:FORMS_NAMED]
+    named = [
+        form
+        for form in order
+        if len(having[form]) > 1 and 100 * len(having[form]) >= len(bills)
+    ][:FORMS_NAMED]
     return {
         "named": [
             {

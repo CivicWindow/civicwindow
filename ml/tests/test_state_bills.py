@@ -220,6 +220,19 @@ def test_ten_address_forms_are_named():
     assert (len(found["named"]), found["not_named"]) == (10, 2)
 
 
+# Fails on: a form named that fewer than one in a hundred of the session's bills have.
+def test_a_form_of_few_bills_is_not_named():
+    """Check two bills in 201, and in 200, that share an address with a made-up word."""
+    bills = state_bills.read_bills(content(*(bill(n) for n in range(201))))[0]
+    rows = [link(number, "https://example.org/madeupword") for number in (1, 2)]
+    data = content(*rows, header=LINK_HEADER)
+    found = state_bills.address_forms(data, bills)
+    assert found == {"named": [], "not_named": 1}
+    assert "madeupword" not in json.dumps(found)
+    del bills["ocd-bill/made-up-0"]
+    assert len(state_bills.address_forms(data, bills)["named"]) == 1
+
+
 # Fails on: a bill counted for each version, without a link, or from another file.
 def test_bills_with_a_text_link_are_counted():
     """Check a bill with two versions, one with no web address, and unknown ids."""

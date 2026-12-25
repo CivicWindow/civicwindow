@@ -26,6 +26,6 @@
 
 `python corpus/state_bills.py check --folder DIR`
 
-For each file, the command prints its name, its state and its session, the names of the columns that it doesn't use, and these counts, among others: missing titles, repeated ids, repeated bill numbers, titles with some signs of a wrong encoding, and bills without a link. It also prints how many bills have a link to their text, and the forms of the source addresses: N stands for each run of digits, and the values of a query are left out. A form that only one bill has is counted and not named. The command prints no title and no id, and an address only in its form. The bulk files stay local and are never committed.
+For each file, the command prints its name, its state and its session, the names of the columns that it doesn't use, and these counts, among others: missing titles, repeated ids, repeated bill numbers, titles with some signs of a wrong encoding, and bills without a link. It also prints how many bills have a link to their text, and the forms of the source addresses: N stands for each run of digits, and the values of a query are left out. A form is named only if at least two bills and at least one in a hundred of the session's bills have it, ten at most; the others are counted. The command prints no title field and no id field, and an address only in its form. A form keeps the letters of its address, so a named one can show words. The bulk files stay local and are never committed.
 
 The public manifest of the stored records is made by `record_manifest.py`; see `ml/datasets/records/README.md`.
