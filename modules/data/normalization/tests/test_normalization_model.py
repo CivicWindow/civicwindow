@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -222,7 +223,88 @@ def test_patterns_agree_with_the_schema():
 def test_kotlin_text_carries_the_same_patterns_and_classes():
     """Check the patterns and class names in Normalizer.kt as text."""
     text = KOTLIN_PATH.read_text(encoding="utf-8")
-    for pattern in model.PATTERNS.values():
+    for pattern in model.KOTLIN_PATTERNS.values():
         assert f'Regex("""{pattern}""")' in text
     for name in model.TRANSPORT_CLASSES:
         assert f'"{name}"' in text
+
+
+def test_kotlin_constants_are_in_the_source():
+    """Check each Kotlin constant, and its text, in the Kotlin source."""
+    text = KOTLIN_PATH.read_text(encoding="utf-8")
+    for name, value in model.KOTLIN_CONSTANTS.items():
+        assert f"private const val {name} =" in text
+        assert f'"""{value}"""' in text
+
+
+PROBES = [
+    "AB 1",
+    "7.a",
+    "AB",
+    "AB  1",
+    " AB",
+    "AB ",
+    "AB\u00a01",
+    "AB\x1f1",
+    "AB\t1",
+    "",
+    "A" + " A" * 10_000,
+]
+
+
+def test_kotlin_forms_accept_what_the_model_accepts():
+    """Check that each differing Kotlin form answers as the model's form does."""
+    differing = [
+        name
+        for name, value in model.KOTLIN_PATTERNS.items()
+        if value != model.PATTERNS[name]
+    ]
+    assert differing == ["item_identifier"]
+    for name in differing:
+        kotlin = re.compile(model.expand_kotlin(model.KOTLIN_PATTERNS[name]))
+        python = re.compile(model.PATTERNS[name])
+        for probe in PROBES:
+            same = bool(kotlin.fullmatch(probe)) == bool(python.fullmatch(probe))
+            assert same, (name, probe[:20])
+    long_probe = "A" + " A" * 10_000
+    kotlin_item = model.expand_kotlin(model.KOTLIN_PATTERNS["item_identifier"])
+    assert re.fullmatch(kotlin_item, long_probe) is not None
+
+
+def test_item_id_char_is_the_complement_of_python_whitespace():
+    r"""Check every code point: in the class exactly when Python's \s refuses it."""
+    char_class = re.compile(model.KOTLIN_CONSTANTS["ITEM_ID_CHAR"])
+    python_space = re.compile(r"\s")
+    differing = []
+    for code in range(0x110000):
+        c = chr(code)
+        in_class = char_class.fullmatch(c) is not None
+        is_space = python_space.fullmatch(c) is not None
+        if in_class == is_space:
+            differing.append(f"U+{code:04X}")
+    assert differing == []
+
+
+def test_item_identifier_with_one_inner_space_is_accepted():
+    """The identifier passes as written."""
+    value = record(item_identifier="AB 1")
+    assert model.rejection_reason(value, "Example City") is None
+    assert model.plan(result([value])).records[0]["item_identifier"] == "AB 1"
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        "AB  1",
+        " AB1",
+        "AB1 ",
+        "AB\t1",
+        "AB" + chr(0xA0) + "1",
+        "AB" + chr(0x1F) + "1",
+        "AB 1\n",
+    ],
+)
+def test_item_identifier_takes_only_single_inner_spaces(identifier):
+    """Every other space is refused."""
+    value = record(item_identifier=identifier)
+    assert model.rejection_reason(value, "Example City") == "bad_item_identifier"

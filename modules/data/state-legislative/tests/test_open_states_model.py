@@ -230,6 +230,30 @@ def test_api_and_bulk_give_the_same_ten_identifiers():
     assert pairs_api == pairs_bulk
 
 
+def test_a_single_inner_space_is_kept_by_api_and_bulk():
+    """An identifier with one inner space is kept as written by both paths."""
+    bill = dict(BILLS["bills"][0], identifier="AB 1")
+    from_api = connector(Pages([bill])).collect(1).records[0]
+    row = f"{bill['id']},AB 1,{bill['title']},x\r\n"
+    bulk = model.BulkFile((BULK_HEADER + row).encode("utf-8"), BULK["obtained_at"])
+    limited = Pages([bill], model.Reply(429))
+    from_bulk = connector(limited).collect(1, bulk).records[0]
+    assert from_api["item_identifier"] == "AB 1"
+    assert from_bulk["item_identifier"] == "AB 1"
+    path = repo_file(Path("modules/data/normalization/normalization_model.py"))
+    assert path is not None
+    spec = importlib.util.spec_from_file_location("normalization_copy", path)
+    assert spec is not None
+    assert spec.loader is not None
+    normalization = importlib.util.module_from_spec(spec)
+    sys.modules["normalization_copy"] = normalization
+    spec.loader.exec_module(normalization)
+    hash_api = normalization.content_hash(from_api)
+    assert hash_api == normalization.content_hash(from_bulk)
+    closed_up = dict(from_api, item_identifier="AB1")
+    assert normalization.content_hash(closed_up) != hash_api
+
+
 def test_mapping_fields_and_link():
     """The ticket's mapping: link built from id, no official page."""
     record = connector(Pages(BILLS["bills"])).collect(1).records[0]
@@ -253,7 +277,9 @@ def test_absent_title_is_left_out():
 @pytest.mark.parametrize(
     ("field", "value", "failure"),
     [
-        ("identifier", "AB 1", "identifier_whitespace"),
+        ("identifier", "AB  1", "identifier_whitespace"),
+        ("identifier", " AB1", "identifier_whitespace"),
+        ("identifier", "AB1 ", "identifier_whitespace"),
         # [GK]: a no-break space and U+001F are whitespace to `\S`.
         ("identifier", "AB" + chr(0xA0) + "1", "identifier_whitespace"),
         ("identifier", "AB" + chr(0x1F) + "1", "identifier_whitespace"),

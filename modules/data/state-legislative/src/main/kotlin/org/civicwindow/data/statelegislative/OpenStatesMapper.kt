@@ -5,7 +5,7 @@ import org.civicwindow.data.normalization.ConnectorRecord
 // Not compiled by any role build until BLD-1 and this module's build file are both merged.
 // No network import.
 //
-// Maps one bill to a civic record (L327 v0.1) as L330's ConnectorRecord. The rules are
+// Maps one bill to a civic record (L327 v0.2) as L330's ConnectorRecord. The rules are
 // open_states_model.py's map_bill. Nothing is stripped or repaired.
 
 const val API_HOST = "v3.openstates.org"
@@ -31,6 +31,14 @@ object OpenStatesMapper {
     internal val textLine = Regex("""(?U)^[^\s\x1C-\x1F][^\n]*$""")
     private val utcSecond = Regex("""^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$""")
 
+    // The complement of Python's `\s`, spelled out: the same text as ITEM_ID_CHAR in
+    // Normalizer.kt. This module keeps its own copy.
+    private const val ITEM_ID_CHAR =
+        """[^\t-\r\x1C-\x20\x85\xA0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"""
+
+    // An item identifier may hold single spaces between parts that have none.
+    private val itemId = Regex("""^$ITEM_ID_CHAR+( $ITEM_ID_CHAR+)*+$""")
+
     /** OI-5: the `id` shape is taken from the record address; another shape stops the run. */
     private val billId = Regex("""(?U)^ocd-bill/[^\s\x1C-\x1F]+$""")
 
@@ -41,7 +49,7 @@ object OpenStatesMapper {
     fun map(entry: OpenStatesEntry, bill: RawBill, retrievedAt: String): ConnectorRecord {
         val sourceId = bill.id ?: throw OpenStatesException(FailureClass.MISSING_FIELD)
         val identifier = bill.identifier ?: throw OpenStatesException(FailureClass.MISSING_FIELD)
-        if (!noSpace.matches(sourceId) || !noSpace.matches(identifier)) {
+        if (!noSpace.matches(sourceId) || !itemId.matches(identifier)) {
             throw OpenStatesException(FailureClass.IDENTIFIER_WHITESPACE)
         }
         if (!billId.matches(sourceId)) throw OpenStatesException(FailureClass.UNEXPECTED_SHAPE)
