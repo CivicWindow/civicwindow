@@ -77,7 +77,7 @@ jobs:
         run: uv run pytest ../scripts/validation/tests
 
       - name: Tests of the Data role
-        run: uv run pytest ../connectors ../modules/data
+        run: uv run --locked --extra connectors pytest ../connectors ../modules/data
 
       # ml/training is a uv project of its own, with its own lock file and the CPU build of torch.
       # A pull request runs its two steps only if it changes ml/ or this file. A push, a manual start

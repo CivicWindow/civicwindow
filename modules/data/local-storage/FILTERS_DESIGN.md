@@ -75,13 +75,13 @@ Whole-file drafts of three L329 files, each with a small addition (the L329 draf
 
 | row's criterion | state |
 |---|---|
-| The queries return only records in the chosen jurisdiction (R-1) | **NOT RUNNABLE.** The instrumented tests in `RecordFilterTest.kt` are written, never compiled, never run |
+| The queries return only records in the chosen jurisdiction (R-1) | **NOT SHOWN.** The instrumented tests in `RecordFilterTest.kt` are written, and the `android-build` job compiles them. They need a device, and this file records no run of them |
 | Within the chosen radius (R-2) | **OUT OF SCOPE, open** (UAI-007) |
 | For the chosen entity (R-3) | **OUT OF SCOPE**, after AI/ML's contract |
-| An empty result without error (R-4) | **NOT RUNNABLE.** The fixture model shows the expected empty set; the query's behavior is not shown |
+| An empty result without error (R-4) | **NOT SHOWN.** The fixture model shows the expected empty set; the query's behavior is not shown |
 | No network (R-5) | **PARTLY, as text only.** The check shows no network class is imported; nothing is run |
 
-The row's "Done when" is **not claimed**: this draft covers J only, and the rest needs E, R, a compiled module, a seat Gradle form and a device run.
+The row's "Done when" is **not claimed**: this draft covers J only, and the rest needs E, R and a device run.
 
 ## Fixtures
 
@@ -97,4 +97,4 @@ The row's "Done when" is **not claimed**: this draft covers J only, and the rest
 
 ## What to revisit as the system grows
 
-The E and R filters once their inputs exist; a case-insensitive or partial jurisdiction match if L246 or L342 asks; paging for large result sets; and the module manifest: the module's build file ([build.gradle.kts](build.gradle.kts)) sets the namespace, and whether a manifest file is also needed is settled by the first build.
+The E and R filters once their inputs exist; a case-insensitive or partial jurisdiction match if L246 or L342 asks; paging for large result sets; and a manifest file for the module, if it ever needs one: today its build file ([build.gradle.kts](build.gradle.kts)) sets the namespace, and the module has no manifest file.

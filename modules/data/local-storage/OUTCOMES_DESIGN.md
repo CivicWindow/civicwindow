@@ -10,7 +10,7 @@ Store, for every source, the time and outcome of each retrieval and the last suc
 
 ## Schema
 
-Version 1 is **edited in place** until the first release, with no migration and **no `fallbackToDestructiveMigration`** (the PM's ruling, `PM_RULINGS_data_schema_L361_roster.md` row 1). A database file made by the earlier version 1 text would not open [P; not run]; none exists, since nothing has been built. Test devices are reinstalled.
+Version 1 is **edited in place** until the first release, with no migration and **no `fallbackToDestructiveMigration`** (the PM's ruling, `PM_RULINGS_data_schema_L361_roster.md` row 1). A database file made by the earlier version 1 text would not open [P; not run]; no release has shipped one, and test devices are reinstalled.
 
 - New table `fetch_event` (SDD line 815): `id`, `source_key`, `finished_at` (`YYYY-MM-DDThh:mm:ssZ`), `outcome`, `failure_class` (optional), `record_count`, `rejected_count`.
 - New column `source_artifact.fetch_event_id`: optional, indexed, no declared foreign key [P]. It keeps SDD line 828's link: fetch events yield artifacts.
@@ -63,7 +63,7 @@ A record read back and stored again must first drop its identifier (`copy(fetchE
 
 | criterion | how | reach |
 |---|---|---|
-| Each outcome, the suspect state and stale are distinct; refused combinations | `retrieval_outcome_model.py` and its tests; `RetrievalLogTest.kt` | model only. **The Kotlin test is not runnable** |
+| Each outcome, the suspect state and stale are distinct; refused combinations | `retrieval_outcome_model.py` and its tests; `RetrievalLogTest.kt` | model only. The Kotlin test needs a device, and this file records no run of it |
 | Last success per source; a failure, a missing model and a suspect empty answer don't move it; earlier records unchanged | the same | model only |
 | A record's source is reachable from both read paths | the same; `RecordFilterTest.kt` | model only; the Kotlin is text |
 | Version 1; both checkers pass; `deleteAll` names `fetch_event` | `check_local_storage_spec.py`, `check_filter_spec.py` and their tests | Phase B |

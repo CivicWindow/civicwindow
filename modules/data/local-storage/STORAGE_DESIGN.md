@@ -1,6 +1,6 @@
 # local-storage: storage design (L329, Phase A draft)
 
-**Status:** draft. The Kotlin sources are written and not yet compiled, and nothing here has been run. The module's build file, and its settings and version catalog entries, land with the build follow-up (BLD-1) and are not yet in dev; until then the Kotlin is merged but uncompiled by any role build. **Owner:** Data Integration/Platform lead.
+**Status:** draft. The module's build file, and its settings and version catalog entries, landed with the build follow-up. The instrumented tests in `src/androidTest` have not been run on a device. **Owner:** Data Integration/Platform lead.
 
 **Reading the sources.** "SDD line n" is `docs/design/SOFTWARE_DESIGN_DOCUMENT.md`. "L327 v0.1" is the civic record schema `schemas/civic_record/civic_record.schema.json`. **[P]** marks a proposal made for this draft: the SDD says the identifiers, keys, column types and relations are not settled (SDD lines 796 and 802), so each one is for the Android/Product and AI/ML leads to review.
 
@@ -20,9 +20,9 @@ Records and a user's choices must live on the device, and the user must be able 
 | A fifth table, `fetch_event`: the outcome of each retrieval per source ([OUTCOMES_DESIGN.md](OUTCOMES_DESIGN.md)) | row L333 |
 | Two search tables, `agenda_item_fts` (full-text index) and `record_embedding` (vectors), for offline search ([SEARCH_DESIGN.md](SEARCH_DESIGN.md)) | row L332; SDD line 804 |
 | Room schema version 1 with an exported schema, no migration code | ruling OI-5 |
-| The module's build file, and its settings and catalog entries, land with the build follow-up (BLD-1), not yet in dev; until then the module is unregistered and its Kotlin uncompiled by any role build | rulings OI-2 and OI-3; BLD-1 |
+| The module's build file, and its settings and catalog entries, landed with the build follow-up (BLD-1) | rulings OI-2 and OI-3; BLD-1 |
 
-Constraints: Room 2.8.5 is the baseline and Room 3.0 is not proposed (ADR-0001 lines 52 and 56). Room is not yet in the version catalog (ADR-0009 line 67); its catalog entry lands with the build follow-up (BLD-1).
+Constraints: Room 2.8.5 is the baseline and Room 3.0 is not proposed (ADR-0001 lines 52 and 56). Room's version catalog entry came with the build follow-up.
 
 ## Inputs and outputs
 
@@ -75,7 +75,7 @@ Column types are [P]: text for strings and for the time and hash fields (the L32
 
 ## Versioning
 
-Room schema **version 1**, `exportSchema = true`, **no migration code** (ruling OI-5): version 1 has nothing to migrate from. The schema JSON is produced by a build; the folder it is written to (Room's `room.schemaLocation`) is named by the module's build file, which lands with the build follow-up (BLD-1), and the JSON is committed as the build wrote it. Until the first release (packaging is L131), version 1 is edited in place, with no `fallbackToDestructiveMigration`; test devices are reinstalled. A later table or column raises the version and needs a migration after the first release; that is a new ticket (the PM's ruling, `PM_RULINGS_data_schema_L361_roster.md` row 1).
+Room schema **version 1**, `exportSchema = true`, **no migration code** (ruling OI-5): version 1 has nothing to migrate from. The schema JSON is produced by a build; the folder it is written to (Room's `room.schemaLocation`) is named by the module's build file, and the JSON is committed as the build wrote it. Until the first release (packaging is L131), version 1 is edited in place, with no `fallbackToDestructiveMigration`; test devices are reinstalled. A later table or column raises the version and needs a migration after the first release; that is a new ticket (the PM's ruling, `PM_RULINGS_data_schema_L361_roster.md` row 1).
 
 ## Failure behavior
 
@@ -90,7 +90,7 @@ Room schema **version 1**, `exportSchema = true`, **no migration code** (ruling 
 
 ## Dependencies
 
-AndroidX Room 2.8.5, the baseline, not yet in the catalog. Room's runtime, its annotation processor (through KSP) and, for the instrumented tests, Room's testing artifact are declared by the module's build file, which lands with the build follow-up (BLD-1) and is not yet in dev. The other test libraries (AndroidX test, JUnit 4) are to come from the testing convention plugin that the module's base plugin applies. Coroutines are expected to come with Room's runtime; the first build checks it. The project dependency on `:contracts`, for the search tables ([SEARCH_DESIGN.md](SEARCH_DESIGN.md)), is declared in that build file too. No version is written in this module.
+AndroidX Room 2.8.5, the baseline. Room's runtime, its annotation processor (through KSP) and, for the instrumented tests, Room's testing artifact are declared by the module's build file. The other test libraries (AndroidX test, JUnit 4) are to come from the testing convention plugin that the module's base plugin applies. The build file declares no coroutines library, and the module compiles without one. No version is written in this module.
 
 ## Checks and evidence
 
@@ -105,13 +105,13 @@ AndroidX Room 2.8.5, the baseline, not yet in the catalog. Room's runtime, its a
 
 ## What is tested and what isn't
 
-**Not run by any seat** (they need Room on a device, or a build with a Gradle form that no seat has): the compile; Room's annotation processing; the instrumented tests in `src/androidTest` (written, never compiled, never run); the schema JSON. Against the row's "Done when":
+**Not run by any seat** (they need Room on a device): the instrumented tests in `src/androidTest` (compiled, never run). The build compiles the module, runs Room's annotation processing and writes the schema JSON. Against the row's "Done when":
 
 | row's criterion | state |
 |---|---|
 | Records, a jurisdiction selection and an interest can be stored and read back (R-1) | **NOT RUNNABLE** |
 | Delete-all leaves every table empty (R-2) | **NOT RUNNABLE** (the offline check shows only that `deleteAll` names every table) |
-| Tests create the database, store and read each item (R-3) | **NOT RUNNABLE** (the tests are written, never compiled, never run) |
+| Tests create the database, store and read each item (R-3) | **NOT RUNNABLE** (the tests are written and compiled, never run) |
 | A migration test opens a version 1 file (R-4) | **NOT RUNNABLE** (no migration code, no version 1 file) |
 | The schema JSON is committed (R-5) | **NOT PRODUCIBLE** (a build writes it) |
 

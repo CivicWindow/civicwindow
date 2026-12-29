@@ -35,7 +35,7 @@ The [development environment guide](../docs/operations/DEV_ENVIRONMENT.md#first-
 
 - The wrapper refuses a distribution whose sha256 differs from `distributionSha256Sum`, and validates the distribution address.
 - Gradle fails the build on a plugin or library alias that the catalog does not declare.
-- A version is changed in `libs.versions.toml` only; the Gradle version is changed only by running the command above twice, with the new version and its published sha256.
+- A version is changed in `libs.versions.toml` only; the Gradle version is changed only by running the command above again with the new version and its published sha256. That takes two runs of the command, as said above.
 
 Standards: Gradle documentation on the [Gradle Wrapper](https://docs.gradle.org/current/userguide/gradle_wrapper.html), [version catalogs](https://docs.gradle.org/current/userguide/version_catalogs.html), [dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html) and [dependency locking](https://docs.gradle.org/current/userguide/dependency_locking.html); the sha256 is the one Gradle publishes on its [release checksums](https://gradle.org/release-checksums/) page.
 

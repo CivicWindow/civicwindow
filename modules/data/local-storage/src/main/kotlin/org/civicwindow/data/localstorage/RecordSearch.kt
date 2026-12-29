@@ -4,7 +4,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sqrt
 
-// DRAFT (L332 Phase A). Written, never compiled. No network import.
+// DRAFT (L332 Phase A). No network import.
 //
 // Offline search over stored records: words through the full-text index, and cosine similarity
 // over one pair's embeddings (model_sha256 and companions_sha256), computed here in Kotlin. Each
@@ -15,8 +15,8 @@ import kotlin.math.sqrt
 // lastSuccessAt and suspectEmptySince, both String?. Only RetrievalLogRefreshLookup uses them.
 //
 // Not here (OI-0): the class that implements contracts' VectorIndex and StoredVector. Their text
-// is not available; no signature from them is assumed. How StoredVector names a record is
-// unknown (OI-6).
+// is not used here, and no signature from them is assumed. How the record that a StoredVector
+// names maps to this database's rows is open (OI-6).
 
 /**
  * A vector's length disagrees with its pair [P]. [expected] and [actual] count values, except

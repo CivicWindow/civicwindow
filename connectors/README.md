@@ -88,7 +88,7 @@ A live run makes network requests. It is started by a person, after the script h
 | `docs/data/L324_run/compare_<stampA>_<stampB>.json` | The comparison of two runs | yes |
 | `<folder>/<stamp>/pages/`, `pdf/`, `text/` | The saved pages, the raw PDFs and the extracted text | no: outside the repository |
 
-The offline tests use made-up pages and documents and make no network call. `tests/test_validate_agenda_source.py` needs no extra. `tests/test_validate_agenda_extraction.py` needs `pypdf` and is skipped without it, as it is in continuous integration.
+The offline tests use made-up pages and documents and make no network call. `tests/test_validate_agenda_source.py` needs no extra. `tests/test_validate_agenda_extraction.py` needs `pypdf`, from the `connectors` extra: without it five of its six tests fail with `pypdf_missing`. Continuous integration installs the extra.
 
     uv --directory <clone>/ml run --locked pytest -p no:cacheprovider <clone>/connectors/tests/test_validate_agenda_source.py
     uv --directory <clone>/ml run --locked --extra connectors pytest -p no:cacheprovider <clone>/connectors/tests/test_validate_agenda_extraction.py
