@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import zipfile
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -79,6 +80,8 @@ def stored(tmp_path, monkeypatch):
     source = state_bills.Source("state.zip", digest, "Example", "2023")
     monkeypatch.setattr(state_bills, "SOURCES", (source,))
     monkeypatch.setitem(record_manifest.RETRIEVED, "Example", "2026-12-03")
+    form = r"https://example\.org/\d+"
+    monkeypatch.setitem(record_manifest.LINK_FORMS, "Example", form)
     monkeypatch.setattr(record_manifest, "MIN_ROWS", 102)
     pattern = "https://example.invalid/{client}/{matter_id}"
     monkeypatch.setattr(source_link, "SOURCE_LINK_PATTERN", pattern)
@@ -110,6 +113,21 @@ def test_the_bills_are_chosen_by_the_rule():
     assert (len(set(chosen)), chosen[-1]) == (100, "b247")
     with pytest.raises(record_manifest.ManifestError, match="99 bills with a title"):
         record_manifest.choose(few)
+
+
+# Fails on: a shared link that is not counted, or a missing one counted as shared.
+def test_the_chosen_bills_with_a_shared_link_are_counted(monkeypatch):
+    """Check a link of an unchosen bill, one of two chosen bills, and two missing."""
+    bills = {f"b{n:03d}": {"identifier": "", "title": "x"} for n in range(100)}
+    bills["c"] = {"identifier": "", "title": None}
+    links = {bill_id: f"https://example.org/{bill_id}" for bill_id in bills}
+    links["c"] = links["b000"]
+    links["b002"] = links["b001"]
+    del links["b003"], links["b004"]
+    summary = {"bills": {"repeated_id": 0}}
+    monkeypatch.setattr(state_bills, "load", lambda *_: (bills, links, summary))
+    records, shared = record_manifest.bill_records("folder", state_bills.SOURCES[0])
+    assert (len(records), shared) == (100, 3)
 
 
 # Fails on: a wrong link, time or hash, a lost record, or a title that gets out.
@@ -147,7 +165,7 @@ def test_the_manifest_has_every_record_and_no_title(stored, capsys):
     assert facts["rows_by_source"] == {"legistar": 2, "openstates": 100}
     assert facts["rows_without_link"] == 1
     screen = capsys.readouterr()
-    assert "Example: 100 bills, 1 without a link" in screen.out
+    assert "100 bills, 1 without a link, 0 with a link that another" in screen.out
     assert "legistar: 2 rows, terms: not found" in screen.out
     for text in (data.decode(), header, screen.out, screen.err):
         assert MARK not in text
@@ -189,8 +207,9 @@ def test_a_repeated_bill_is_refused(stored, monkeypatch, capsys):
         ("report.json", b"03:04:05", b"03:04:06", "the run report is not the one"),
         ("corpus/corpus.jsonl", b"seattle-2", b"seattle-3", "do not fit"),
         ("local/bills.jsonl", b"example.org/2", b"example.org/?token=2", "key-like"),
+        ("local/bills.jsonl", b"example.org/2", b"example.net/2", "another form"),
     ],
-    ids=["run-report", "corpus", "link"],
+    ids=["run-report", "corpus", "link", "form"],
 )
 def test_make_refuses_a_changed_input(stored, capsys, name, old, new, message):
     """Check that nothing is written."""
@@ -212,8 +231,55 @@ def test_make_writes_nothing_if_the_check_stops(stored, monkeypatch, capsys):
     assert [path.name for path in (stored / "public").iterdir()] == ["terms.csv"]
 
 
+TEXAS = "https://capitol.texas.gov/BillLookup/History.aspx"
+WASHINGTON = "http://apps.leg.wa.gov/billinfo/summary.aspx"
+FLORIDA = "https://flsenate.gov/Session/Bill/2023"
+
+
+# Fails on: a link in a form that does not lead to the bill, or one changed for nothing.
+@pytest.mark.parametrize(
+    ("state", "link", "expected"),
+    [
+        ("Texas", f"{TEXAS}?LegSess=88&Bill=HB0", f"{TEXAS}?LegSess=88R&Bill=HB0"),
+        (
+            "Washington",
+            f"{WASHINGTON}?bill=0&year=2023",
+            "https://app.leg.wa.gov/billsummary?BillNumber=0&Year=2023",
+        ),
+        (
+            "Wisconsin",
+            "https://docs.legis.wisconsin.gov/2023/proposals/reg/sen/bill/sb0",
+            None,
+        ),
+        ("Georgia", "https://www.legis.ga.gov/legislation/0", None),
+        ("North Carolina", "https://www.ncleg.gov/BillLookUp/2023/H0", None),
+        ("Florida", f"{FLORIDA}/0/ByCategory", None),
+    ],
+)
+def test_a_link_gets_the_form_of_its_state(state, link, expected):
+    """Check two links that are written anew and four that stay."""
+    assert record_manifest.page("bill/1", state, link) == (expected or link)
+
+
+# Fails on: a link of an unknown form that goes through, or that the message shows.
+@pytest.mark.parametrize(
+    ("state", "link"),
+    [
+        ("Texas", f"{TEXAS}?LegSess=881&Bill=HB0"),
+        ("Washington", f"{WASHINGTON}?bill=0&year=2025"),
+        ("Florida", f"{FLORIDA}/0/ByCategory/more"),
+        ("Georgia", "http://webservices.legis.ga.gov/Service.svc?wsdl"),
+    ],
+)
+def test_a_link_of_another_form_is_refused(state, link):
+    """Check another session, another year, a longer path and the service."""
+    with pytest.raises(record_manifest.ManifestError) as refused:
+        record_manifest.page("bill/1", state, link)
+    assert str(refused.value) == "bill/1: its link has another form"
+
+
 ONE = ("a", "openstates", "Example", "https://example.org/1", "2026-12-03", "0" * 64)
-TWO = ("b", *ONE[1:])
+TWO = ("b", *ONE[1:3], "https://example.org/2", *ONE[4:])
 
 
 # Fails on: a stop of the check that doesn't come.
@@ -233,6 +299,7 @@ TWO = ("b", *ONE[1:])
         ([COLUMNS, ONE, (*TWO[:3], "x", *ONE[4:])], "permits", "row 2: link does"),
         ([COLUMNS, ONE, (*TWO[:4], "x", ONE[5])], "permits", "row 2: retrieved_at"),
         ([COLUMNS, ONE, (*TWO[:5], "x")], "permits", "row 2: sha256 does"),
+        ([COLUMNS, ONE, ("b", *ONE[1:])], "permits", "row 2: a link that another"),
     ],
 )
 def test_the_check_stops(monkeypatch, rows, word, message):
@@ -271,7 +338,27 @@ def test_the_terms_table_has_every_client_and_state():
     keys = [(row["source"], row["client_or_state"]) for row in rows]
     wanted = [("legistar", client) for client in source_link.KNOWN_CLIENTS]
     wanted += [("openstates", source.state) for source in state_bills.SOURCES]
+    # The reader in ml/sources knows this client, but no record of it is stored.
+    wanted.append(("legistar", "nyc"))
     assert sorted(keys) == sorted(wanted)
     assert {row["terms"] for row in rows} == {"permits", "not found"}
     places = {row["client_or_state"]: row["place"] for row in rows}
     assert places["occompt"] == "Orange County, FL"
+
+
+# Fails on: a committed manifest that the check would stop.
+def test_the_committed_manifest_passes():
+    """Check the three files of ml/datasets/records."""
+    assert record_manifest.main(["check", "--folder", str(DATASET)]) == 0
+
+
+# Fails on: a count in the committed header that the rows do not bear out.
+def test_the_committed_header_counts_the_rows():
+    """Check the three counts; the check itself does not look at them."""
+    data = (DATASET / "manifest.csv").read_bytes()
+    rows, _ = record_manifest.read_table(data, COLUMNS, "manifest.csv")
+    facts = json.loads((DATASET / "manifest_header.json").read_bytes())
+    without = [row for row in rows if not row["link"].startswith("http")]
+    assert facts["rows"] == len(rows)
+    assert facts["rows_by_source"] == dict(Counter(row["source"] for row in rows))
+    assert facts["rows_without_link"] == len(without)
