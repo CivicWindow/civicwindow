@@ -22,6 +22,8 @@ HEADER = (
     "organization_classification",
 )
 LINK_HEADER = ("id", "bill_id", "note", "url")
+VERSION_HEADER = ("id", "note", "bill_id")
+TEXT_HEADER = ("id", "media_type", "url", "version_id")
 
 
 def bill(number, title="A made-up title", **changes):
@@ -51,6 +53,25 @@ def content(*rows, header=HEADER):
     writer.writeheader()
     writer.writerows(rows)
     return out.getvalue().encode("utf-8")
+
+
+def version(name, number):
+    """Return one made-up row of the versions CSV."""
+    return {"id": name, "note": "Madeupword", "bill_id": f"ocd-bill/made-up-{number}"}
+
+
+def text(name, url):
+    """Return one made-up row of the CSV with the links to a text."""
+    return {"id": "x", "media_type": "", "url": url, "version_id": name}
+
+
+def zipped(members):
+    """Return the bytes of a zip with these members."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    return out.getvalue()
 
 
 # Fails on: another title rule than the corpus has, or a column kept that isn't used.
@@ -148,6 +169,128 @@ def test_links_join_their_bills():
     assert others == ["id", "note"]
 
 
+# Fails on: a service address taken although the bill has a page.
+def test_a_service_address_is_the_last_choice():
+    """Check a bill with two services and a page, and one with the services only."""
+    bills = state_bills.read_bills(content(bill(1), bill(2)))[0]
+    first, second = "http://example.org/A.svc?wsdl", "http://example.org/M.svc?wsdl"
+    page = "https://example.org/bill/1"
+    rows = [link(1, url) for url in (second, page, first)]
+    rows += [link(2, url) for url in (second, first)]
+    links = state_bills.read_links(content(*rows, header=LINK_HEADER), bills)[0]
+    assert links == {"ocd-bill/made-up-1": page, "ocd-bill/made-up-2": first}
+
+
+# Fails on: a number or a value of a query that stays in the form.
+@pytest.mark.parametrize(
+    ("url", "form"),
+    [
+        ("https://example.org/2023/bill/sb12", "https://example.org/N/bill/sbN"),
+        ("http://example.org/b?Sess=8R&Bill=HB1", "http://example.org/b?Sess=&Bill="),
+        ("http://example.org/Service.svc?wsdl", "http://example.org/Service.svc?wsdl"),
+        ("https://example.org/#/bill/12", "https://example.org/#/bill/N"),
+    ],
+)
+def test_an_address_form_has_no_number(url, form):
+    """Check a path, a query with values, one without, and a fragment."""
+    assert state_bills.address_form(url) == form
+
+
+# Fails on: a wrong count of a form, or an address of one bill that is named.
+def test_the_address_forms_are_counted():
+    """Check a shared address, a page for each bill, and rows that do not count."""
+    bills = state_bills.read_bills(content(bill(1), bill(2), bill(3)))[0]
+    service = "http://example.org/Service.svc?wsdl"
+    rows = [link(number, service) for number in (1, 2, 3)]
+    rows += [
+        link(1, "https://example.org/bill/11"),
+        link(2, "https://example.org/bill/12"),
+        link(3, "https://example.org/madeupword"),
+        link(3, "not an address"),
+        link(4, "https://example.org/bill/14"),
+    ]
+    found = state_bills.address_forms(content(*rows, header=LINK_HEADER), bills)
+    assert found == {
+        "named": [
+            {"form": service, "bills": 3, "addresses": 1},
+            {"form": "https://example.org/bill/N", "bills": 2, "addresses": 2},
+        ],
+        "not_named": 1,
+    }
+
+
+# Fails on: an eleventh form that is named, or one that is lost.
+def test_ten_address_forms_are_named():
+    """Check twelve forms that two bills have."""
+    bills = state_bills.read_bills(content(bill(1), bill(2)))[0]
+    rows = [
+        link(number, f"https://example.org/{letter}/{number}")
+        for letter in "abcdefghijkl"
+        for number in (1, 2)
+    ]
+    found = state_bills.address_forms(content(*rows, header=LINK_HEADER), bills)
+    assert (len(found["named"]), found["not_named"]) == (10, 2)
+
+
+# Fails on: a form named that fewer than one in a hundred of the session's bills have.
+def test_a_form_of_few_bills_is_not_named():
+    """Check two bills in 201, and in 200, that share an address with a made-up word."""
+    bills = state_bills.read_bills(content(*(bill(n) for n in range(201))))[0]
+    rows = [link(number, "https://example.org/madeupword") for number in (1, 2)]
+    data = content(*rows, header=LINK_HEADER)
+    found = state_bills.address_forms(data, bills)
+    assert found == {"named": [], "not_named": 1}
+    assert "madeupword" not in json.dumps(found)
+    del bills["ocd-bill/made-up-0"]
+    assert len(state_bills.address_forms(data, bills)["named"]) == 1
+
+
+# Fails on: a bill counted for each version, without a link, or from another file.
+def test_bills_with_a_text_link_are_counted():
+    """Check a bill with two versions, one with no web address, and unknown ids."""
+    bills = state_bills.read_bills(content(bill(1), bill(2), bill(3)))[0]
+    versions = [version("v1", 1), version("v2", 1), version("v3", 2), version("v4", 4)]
+    texts = [
+        text("v1", "https://example.org/1"),
+        text("v2", "https://example.org/2"),
+        text("v3", "not an address"),
+        text("v4", "https://example.org/4"),
+        text("v5", "https://example.org/5"),
+    ]
+    data = zipped(
+        {
+            "a_bill_versions.csv": content(*versions, header=VERSION_HEADER),
+            "a_bill_version_links.csv": content(*texts, header=TEXT_HEADER),
+        }
+    )
+    assert state_bills.count_texts(data, bills) == {
+        "bills_with_text_link": 1,
+        "other_columns": {
+            "_bill_versions.csv": ["note"],
+            "_bill_version_links.csv": ["id", "media_type"],
+        },
+    }
+
+
+# Fails on: a missing member or column that stops the other counts, or a value named.
+@pytest.mark.parametrize(
+    ("members", "message"),
+    [
+        ({"a_bills.csv": b""}, "0 members end in _bill_versions.csv"),
+        (
+            {"a_bill_versions.csv": content(header=("id", "bill", "Madeupword"))},
+            "lacks ['bill_id'] or names a column twice; it has ['id', 'bill']",
+        ),
+    ],
+    ids=["member", "column"],
+)
+def test_text_links_that_cannot_be_counted_say_why(members, message):
+    """Check that the reason takes the place of the count."""
+    found = state_bills.count_texts(zipped(members), {})
+    assert list(found) == ["not_counted"]
+    assert message in found["not_counted"]
+
+
 # Fails on: a damaged or mixed file read as if it were whole, or a title in the message.
 @pytest.mark.parametrize(
     ("data", "message"),
@@ -187,6 +330,11 @@ def folder(tmp_path, monkeypatch):
                 elif name.endswith("_related_bills.csv"):
                     # No bills table: a command that reads it as one stops.
                     data = content(header=("id", "bill_id", "relation_type"))
+                elif name.endswith("_bill_versions.csv"):
+                    data = content(version("v1", 1), header=VERSION_HEADER)
+                elif name.endswith("_bill_version_links.csv"):
+                    row = text("v1", "https://example.org/text")
+                    data = content(row, header=TEXT_HEADER)
                 else:
                     data = content(bill(1, "Madeupword road"))
                 archive.writestr(name, data)
@@ -205,14 +353,48 @@ def folder(tmp_path, monkeypatch):
 # Fails on: a title, an id or a link on the screen, or a member with names opened.
 def test_the_command_prints_counts_only(folder, capsys):
     """Check the printed JSON."""
-    path = folder("a_bills.csv", "a_bill_sources.csv")
+    path = folder(
+        "a_bills.csv",
+        "a_bill_sources.csv",
+        "a_bill_versions.csv",
+        "a_bill_version_links.csv",
+    )
     assert state_bills.main(["check", "--folder", path]) == 0
     printed = capsys.readouterr().out
     (found,) = json.loads(printed)
     assert found["bills"]["bills"] == 1
     assert found["links"]["bills_without_link"] == 0
-    for text in ("Madeupword", "ocd-bill", "example.org"):
-        assert text not in printed
+    assert found["source_addresses"] == {"named": [], "not_named": 1}
+    assert found["text_links"]["bills_with_text_link"] == 1
+    for word in ("Madeupword", "ocd-bill", "example.org"):
+        assert word not in printed
+
+
+# Fails on: a version member opened for the manifest, or a fifth member for the check.
+def test_only_the_check_opens_the_versions(folder, monkeypatch):
+    """Record the endings of the members that are read."""
+    read, opened = state_bills.read_member, []
+
+    def recorded(data, suffix):
+        opened.append(suffix)
+        return read(data, suffix)
+
+    path = folder(
+        "a_bills.csv",
+        "a_bill_sources.csv",
+        "a_bill_versions.csv",
+        "a_bill_version_links.csv",
+    )
+    monkeypatch.setattr(state_bills, "read_member", recorded)
+    state_bills.load(path, state_bills.SOURCES[0])
+    assert opened == ["_bills.csv", "_bill_sources.csv"]
+    assert state_bills.main(["check", "--folder", path]) == 0
+    assert set(opened[2:]) == {
+        "_bills.csv",
+        "_bill_sources.csv",
+        "_bill_versions.csv",
+        "_bill_version_links.csv",
+    }
 
 
 # Fails on: a zip without one of the two members, or with two of a kind.
