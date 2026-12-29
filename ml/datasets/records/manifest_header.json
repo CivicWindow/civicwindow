@@ -1,0 +1,23 @@
+{
+  "name": "Stored public records, without their text",
+  "version": "1",
+  "license": {
+    "legistar": "No license and no terms of use were found. This is not a permission.",
+    "openstates": "Public domain dedication, unless otherwise noted."
+  },
+  "rows": 1040,
+  "rows_by_source": {
+    "legistar": 440,
+    "openstates": 600
+  },
+  "rows_without_link": 0,
+  "columns": {
+    "id": "Legistar: the client and the MatterId. Open States: the bill's own id.",
+    "source": "legistar or openstates.",
+    "client_or_state": "The client in the Legistar web API, or the state of the bill.",
+    "link": "Legistar: the record's address in the web API, not a web page. One such address was checked for each of the clients madison, seattle, charlottenc and austintexas. Open States: of the bill's links in its bulk file, the first in text order; for Georgia the addresses of web services are passed over. For Texas and Washington the link is written in the form of the present bill pages, and two such addresses were opened for each. For a bill without a link, the name of the bulk file, its SHA-256 and the bill's id stand here.",
+    "retrieved_at": "UTC. Legistar: the time of the request that returned the client's records. Open States: the span in which the bulk files were downloaded. For Wisconsin only the day is given, because no time of day is recorded.",
+    "sha256": "Over the bytes of the record's line in the local file it was read from, without the line end. The local files hold the text and are not published."
+  },
+  "manifest_sha256": "4a2f6ceda06b570959f6cded1bc45df7d4bb22570c312f63d395c34fd0092f48"
+}
