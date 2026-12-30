@@ -63,7 +63,7 @@ Each address is checked before sending. It must be `https`, with host `v3.openst
 
 | record field | from | rule |
 |---|---|---|
-| `municipality` | the entry's `state_name` | **WAITS P-1** (the state, L326) |
+| `municipality` | the entry's `state_name` | "Wisconsin" in the settled entry, `WISCONSIN_2023_2024` (ADR 0010) |
 | `source_id` | bill `id` | `^\S+$`; must start `ocd-bill/` (**OI-5**: the shape is taken from the record address `/bills/ocd-bill/{uuid}`) |
 | `source_link` | `https://v3.openstates.org/bills/` + `id` | built, never fetched, no key part |
 | `retrieved_at` | API: the clock after each reply. Bulk: `obtained_at`, when the file was obtained, never when parsed | UTC to the second |
@@ -79,8 +79,8 @@ Each address is checked before sending. It must be `https`, with host `v3.openst
 ## 5. Bulk
 
 - The bulk file is a CSV per session.
-- **WAITS input 48:** its headers are unknown until L325 reads them, so `BULK_COLUMNS` (Python) and `BulkColumns.EMPTY` (Kotlin) are empty. The bulk path fails `bulk_unmapped` until then.
-- The tests pass a synthetic column map with synthetic header names.
+- **Headers:** `id`, `identifier` and `title`, in the member whose name ends `_bills.csv` (`docs/data/OPENSTATES_SOURCE_NOTES.md`, lines 82, 84 and 85). `BULK_COLUMNS` (Python) and `BulkColumns.OPEN_STATES_CSV` (Kotlin) hold them and are the default. A file without one of them fails `bulk_unmapped`.
+- Most tests pass a synthetic column map with synthetic header names; the default-column tests pass none.
 - The first *wanted* rows are taken in file order.
 - **Malformed rows [P]:** read as the model's `csv.DictReader` reads them, in both the model and the Kotlin. The ticket has no rule for them, so the model's reading is taken:
   - an empty line is skipped;
@@ -126,25 +126,25 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
 - **Hand-written CSV reader in Kotlin.**
   - For: no CSV library in the catalog.
   - Against: it covers RFC 4180 quoting only, and follows Python's non-strict reader by hand (§5).
-  - Revisit when the real file's headers are read (input 48).
+  - The real Wisconsin header line reads with it. Revisit if a bulk file needs more than RFC 4180.
 - **No retry.**
   - For: simple, and it matches "no retry of 429".
   - Against: one network fault ends the run.
-  - Revisit after HA-20's run shows how often faults happen.
+  - Revisit when more runs show how often faults happen.
 
 ## 9. Open inputs and waits
 
 | id | what | owner | here |
 |---|---|---|---|
-| P-1 | the state and session | L326 | `OpenStatesEntry` values; none set |
-| input 48 | bulk CSV headers | L325 | `BULK_COLUMNS` empty |
+| P-1 | the state and session | L326 | settled by ADR 0010: `WISCONSIN_2023_2024` |
+| input 48 | bulk CSV headers | L325 | settled: `BULK_COLUMNS`, `BulkColumns.OPEN_STATES_CSV` |
 | OI-1 | key source on a device | Android | `KeyProvider` binding |
 | OI-2 | bulk download | owner (HA-20) | `BulkSource` binding |
 | OI-3 | whitespace in identifiers | L325 | settled by ADR 0011: single inner spaces are accepted; any other whitespace is an `identifier_whitespace` stop |
 | OI-4 | `CollectedBatch` fields | L331 at dev start | `OpenStatesSourceConnector.kt`; OpenStatesSourceConnector is held out of L331's commit until L334's branch exists |
 | OI-5 | the `id` shape | L325 | `ocd-bill/` check |
 | OP-1 | a title the schema refuses | ruling [P] | `title_shape` stop |
-| HA-20 | ≥ 50 real bills; ten-identifier comparison on real data | owner | AC 2 (real), AC 4 |
+| HA-20 | ≥ 50 real bills; ten-identifier comparison on real data | owner | met by the run of 2026-12-23 |
 | HA-21 | secret scan before any push | owner | AC 3 |
 
 ## 10. Tests
@@ -164,7 +164,7 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
 
   Beyond that list, it adds:
   - stop at the wanted count;
-  - the bulk wait (input 48);
+  - the default column map, with the real headers and with other headers;
   - nothing repaired (OI-3, OI-5, OP-1): an identifier such as "AB 1" is accepted as written, and one with a repeated, leading or trailing space, a no-break space or U+001F is refused ([GK]);
   - line breaks other than `\n` (`\r`, U+2028, U+0085) kept in a title ([GK]);
   - duplicate ids;

@@ -32,7 +32,7 @@ class OpenStatesClient(
     private val keyProvider: KeyProvider,
     private val transport: HttpTransport,
     private val clock: UtcClock,
-    private val columns: BulkColumns? = BulkColumns.EMPTY
+    private val columns: BulkColumns? = BulkColumns.OPEN_STATES_CSV
 ) {
     init {
         val texts = listOf(entry.stateName, entry.jurisdiction, entry.session)
