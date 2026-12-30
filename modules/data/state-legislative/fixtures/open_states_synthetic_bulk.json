@@ -1,6 +1,6 @@
 {
   "synthetic": true,
-  "note": "SYNTHETIC. A made-up bulk CSV with made-up headers. The real headers are unknown until L325 reads them (input 48, WAITS); the column map here is a test stand-in, not the real mapping. obtained_at stands for when the file was obtained, not parsed.",
+  "note": "SYNTHETIC. A made-up bulk CSV with made-up headers. The real headers are in docs/data/OPENSTATES_SOURCE_NOTES.md, lines 82-85; the column map here is a test stand-in. With the module's own map this file tests the refusal bulk_unmapped. obtained_at stands for when the file was obtained, not parsed.",
   "obtained_at": "2026-12-01T09:00:00Z",
   "columns": {
     "id": "synthetic_bill_id",

@@ -55,7 +55,7 @@ A passing substitute test proves only the isolated case it exercised. Core compl
 
 **Category B growth:** Additional jurisdictions/connectors; structured entity, action and deadline extraction; document change and version history; advanced PDF/OCR; advanced geographic and entity filtering. **Category C enhancement:** Optional compact on-device reasoning; multilingual classification/discovery; community-contributed connectors; richer evidence comparison. These are pitch §Slide 8 and deck slide 9 items 11–19. They remain outside the Category A completion claim unless a later approved plan selects them.
 
-The pitch's ten-city list is a research pool, not confirmed support. The release objective of four to six municipalities plus one state legislative source is conditional on validated access and capacity. Category A still requires a working multi-jurisdiction implementation. A source requiring unplanned OCR does not count as a completed structured-text core connector. The exact supported set and course calendar must be fixed during feasibility planning; a required reduction of the course-approved Category A scope needs instructor resolution rather than a silent move to Month 3.
+The pitch's ten-city list is a research pool, not confirmed support. The release scope is the set that [ADR-0010](../adr/0010-supported-jurisdiction-set.md) lists: the Legistar feeds, Houston's PDF agenda archive and the state legislative sources. It replaces the pitch's original objective and is conditional on validated access and capacity. Category A still requires a working multi-jurisdiction implementation. A source requiring unplanned OCR does not count as a completed structured-text core connector. The set is final when ADR-0010 is Accepted. The exact course calendar must be fixed during feasibility planning; a required reduction of the course-approved Category A scope needs instructor resolution rather than a silent move to Month 3.
 
 ## Technology and model candidates from the pitch
 
@@ -64,7 +64,7 @@ The pitch's ten-city list is a research pool, not confirmed support. The release
 | Android interface | Kotlin and Jetpack Compose | Supported Android, Kotlin and Compose versions; accessibility and screen designs |
 | Local records and interests | Room / SQLite with local full-text indexing | Schema, migrations, retention, deletion and offline query behavior |
 | Background retrieval | WorkManager with network constraints and retries | Device behavior, permission states, refresh status and non-guaranteed timing |
-| Government sources | Validated municipal sources, Legistar-compatible endpoints where available, and one state legislative source | Terms, format, authentication, rate limits, repeatable access and jurisdiction choice |
+| Government sources | Validated municipal sources, Legistar-compatible endpoints where available, and the state legislative sources that [ADR-0010](../adr/0010-supported-jurisdiction-set.md) lists, in place of the pitch's single state source | Terms, format, authentication, rate limits, repeatable access and jurisdiction choice |
 | Mobile inference | LiteRT or ONNX Runtime Mobile | Model compatibility, package size, latency, memory and battery measurements |
 | Civic classification | ModernBERT Base candidate, fine-tuned for civic taxonomy | License, reviewed labels, held-out results, conversion and device feasibility |
 | Semantic relevance | EmbeddingGemma 2 text-only candidate | Retrieval quality, adaptation need, runtime support and device cost |
@@ -97,7 +97,7 @@ Pitch v1.3 named a person for the AI/ML Engineer role and left the other positio
 |---|---|---|
 | Core user path and local inference | Master pitch §§Slides 3, 6–8; deck slides 3, 6–8 | Proposed only; integrated source-to-device demonstration required |
 | Ten Category A features and Month 2 course milestone | Master pitch §Slide 8; deck slide 8; [feature list](../product/FEATURE_LIST.md) | Planned; course calendar, exact acceptance cases and completed feature evidence pending |
-| Four to six municipalities plus state release objective | Master pitch §Slide 8; deck slide 8 | Conditional objective; source access and actual supported set unverified |
+| Release scope: the jurisdiction set, in place of the pitch's original objective | [ADR-0010](../adr/0010-supported-jurisdiction-set.md); master pitch §Slide 8; deck slide 8 | Conditional scope, final when ADR-0010 is Accepted; ADR-0010 reports the validation state of each entry |
 | Multi-model classification and matching | Master pitch §Slide 7; deck slide 7 | Model choices, reviewed labels, evaluation, conversion and device measurements pending |
 | Background notifications and offline limits | Master pitch §§Slides 6–8; deck slides 6 and 8 | Runtime and permission cases pending; no exact alert-time promise |
 | Three repository lanes and possible three-to-five-person team | v0.6 §§2, 4; v0.7 §§3–4; master pitch §Slide 9; deck slide 10 | Leads assigned; the branches are created when the repository is published |
