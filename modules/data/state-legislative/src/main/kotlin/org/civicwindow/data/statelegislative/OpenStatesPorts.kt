@@ -1,6 +1,5 @@
 package org.civicwindow.data.statelegislative
 
-// Not compiled by any role build until BLD-1 and this module's build file are both merged.
 // No network import.
 //
 // What the connector is handed. It reads no file, environment variable or build setting itself.

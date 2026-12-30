@@ -9,10 +9,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Not compiled or run by any role build until BLD-1 and this module's build file are both
-// merged. JVM unit tests over a fake transport; the same cases as
-// tests/test_open_states_model.py, except its L327-checker and Kotlin-text tests,
-// which only Python can run. Every bill is made up; the key below is a
+// JVM unit tests over a fake transport; the same cases as tests/test_open_states_model.py,
+// except its L327-checker and Kotlin-text tests, which only Python can run. Every bill is
+// made up; the key below is a
 // placeholder, not key-shaped. runTest (kotlinx-coroutines-test, added by
 // civicwindow.testing) is used; no test waits on time.
 

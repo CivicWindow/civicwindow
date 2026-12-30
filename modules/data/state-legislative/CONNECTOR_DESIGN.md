@@ -2,7 +2,7 @@
 
 Method: `/engineering:system-design`; tests by `/engineering:testing-strategy`.
 
-**State:** the Kotlin is not compiled by any role build until BLD-1 and this module's build file are both merged. The Python tests have not been run yet. Lines marked **WAITS** depend on an open input; lines marked **[P]** are a proposal of this design.
+**State:** Lines marked **WAITS** depend on an open input; lines marked **[P]** are a proposal of this design.
 
 ## 1. What it does
 
@@ -40,8 +40,7 @@ KeyProvider -> ApiClient --(limited)--> BulkReader -> mapper -> L327 records -> 
 
 **Constraints:**
 
-- Kotlin JVM library (`civicwindow.kotlin-library`, as the build plan lists for this module).
-- Uncompiled until BLD-1 and this module's build file are both merged.
+- Android library (`civicwindow.android-library`), namespace `org.civicwindow.data.statelegislative`.
 - Nobody working on this module reads, receives or types the key.
 
 ## 3. Calls
@@ -112,7 +111,7 @@ OpenStatesSourceConnector is held out of L331's commit until L334's branch exist
 
 It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
 
-**Source:** L334's `RefreshPorts.kt:13` (`interface CollectedBatch`, no members) and `:19-34`. L334 is not on role/data-platform at `ffc24924`, so OI-4 stays open until L334 is merged. The build line for `:modules:data:refresh` is commented out until the refresh module is registered.
+**Source:** L334's `RefreshPorts.kt:13` (`interface CollectedBatch`, no members) and `:19-34`. L334 is not on role/data-platform at `ffc24924`, so OI-4 stays open until L334 is merged. The build file names the `:modules:data:refresh` project line in a comment, to be added once that module is a project.
 
 **[P]:** the adapter asks its `BulkSource` for the file before the API call, since the file is handed over as bytes and isn't fetched.
 
@@ -138,7 +137,6 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
 | id | what | owner | here |
 |---|---|---|---|
 | P-1 | the state and session | L326 | `OpenStatesEntry` values; none set |
-| BLD-1 | module registered; catalog entries | build setup | `build.gradle.kts`; all Kotlin uncompiled |
 | input 48 | bulk CSV headers | L325 | `BULK_COLUMNS` empty |
 | OI-1 | key source on a device | Android | `KeyProvider` binding |
 | OI-2 | bulk download | owner (HA-20) | `BulkSource` binding |
@@ -175,7 +173,7 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
   - the field limit is Python's default;
   - the address guard;
   - the Kotlin text carries the same names.
-- **`src/test/kotlin/.../OpenStatesClientTest.kt`**: the same cases in JUnit 4 with `runTest`, not yet compiled. Two are left out because only Python can run them: the L327 checker test and the Kotlin-text test.
-- **Regex parity [GK]:** the Kotlin patterns use `(?U)`, `[^\s\x1C-\x1F]` for Python's `\S` (Java's Unicode `\s` lacks U+001C to U+001F) and `[^\n]` for Python's `.`. Confirm at the first compile and test run.
+- **`src/test/kotlin/.../OpenStatesClientTest.kt`**: the same cases in JUnit 4 with `runTest`. Two are left out because only Python can run them: the L327 checker test and the Kotlin-text test.
+- **Regex parity [GK]:** the Kotlin patterns spell Python's `\S` out as a class of escapes (`ITEM_ID_CHAR` in `OpenStatesMapper.kt`), with no regex flag, and write Python's `.` as `[^\n]`. Confirm at the first compile and test run.
 
 **A green run would show only that the rules agree with synthetic data.** It wouldn't show anything about the real API, the real bulk file or the Kotlin.

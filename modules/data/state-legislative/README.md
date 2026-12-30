@@ -1,6 +1,6 @@
 # state-legislative
 
-**Owner:** Data Integration/Platform lead. **Status:** Draft connector (L331). It isn't compiled by any role build until BLD-1 and this module's `build.gradle.kts` are both merged. It isn't run against the live API by any seat.
+**Owner:** Data Integration/Platform lead. **Status:** Draft connector (L331). It isn't run against the live API by any seat.
 
 **Purpose:** Retrieves a validated state legislative source with explicit access and status handling.
 
@@ -12,5 +12,5 @@ Before accepting work, define the real inputs/outputs, approved contract version
 - **Key:** supplied by an injected `KeyProvider`. It's sent only in the `X-API-KEY` header, over HTTPS to `v3.openstates.org`. It's never logged, stored, put in an address or put in an error. With no key, the connector returns `no_key` and sends nothing. Never commit a key (docs/security/README.md:15).
 - **State:** WAITS L326's decision (P-1). No state is set in this module.
 - **Bulk headers:** WAITS L325 (input 48). Until then the bulk path returns `bulk_unmapped`.
-- **Tests:** `tests/test_open_states_model.py` (offline, synthetic fixtures in `fixtures/`, no network). The Kotlin tests are in `src/test/kotlin/` and run with BLD-1.
+- **Tests:** `tests/test_open_states_model.py` (offline, synthetic fixtures in `fixtures/`, no network). The Kotlin tests are in `src/test/kotlin/`.
 - **Not claimed:** at least 50 real bills, and the ten-identifier comparison on real data. Both need the owner's run (HA-20).
