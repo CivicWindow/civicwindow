@@ -1,8 +1,7 @@
 // Enforcement: the `android-build` job of CI compiles this test (assembleDebugAndroidTest), and
 // ktlint and Android Lint check it in `check` and in the `android-static-analysis` job; the test
 // itself is run by hand on a physical device, because an emulator-only run does not establish
-// device readiness. Each job first runs on the first pull request after the repository is
-// published; review is the check until then.
+// device readiness. Each job runs for `dev` and `main`.
 // Documentation: Jetpack Compose, "Test your Compose layout" (createComposeRule); AndroidX Test,
 // "AndroidJUnitRunner"; Kotlin coding conventions (backticked sentence names for tests only).
 package org.civicwindow.discovery

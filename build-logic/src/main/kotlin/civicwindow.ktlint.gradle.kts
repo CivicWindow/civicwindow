@@ -1,6 +1,5 @@
 // Enforcement: ktlintCheck runs in `check` and in the `android-static-analysis` job of CI, which
-// first runs on the first pull request after the repository is published; review is the check
-// until then.
+// runs for `dev` and `main`.
 // Documentation: ktlint, "Integrations" (the Gradle plugins),
 // https://ktlint.github.io/ktlint/latest/install/integrations/; the ktlint Gradle plugin
 // (org.jlleitschuh.gradle.ktlint), its README; the Android Kotlin style guide.
