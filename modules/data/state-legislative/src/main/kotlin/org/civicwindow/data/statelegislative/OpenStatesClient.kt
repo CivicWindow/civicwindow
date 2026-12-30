@@ -2,9 +2,9 @@ package org.civicwindow.data.statelegislative
 
 import java.net.URI
 import java.net.URLEncoder
+import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
-import java.nio.ByteBuffer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -14,8 +14,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import org.civicwindow.data.normalization.ConnectorRecord
 
-// Not compiled by any role build until BLD-1 (the module registered, and the
-// kotlinx-serialization-json catalog entry) and this module's build file are both merged.
 // No network call: the transport is injected. java.net.URI and URLEncoder only parse and encode
 // text; no socket or connection class is imported.
 //
@@ -26,7 +24,7 @@ import org.civicwindow.data.normalization.ConnectorRecord
 data class OpenStatesResult(
     val records: List<ConnectorRecord>,
     val failureClass: String?,
-    val path: CollectPath,
+    val path: CollectPath
 )
 
 class OpenStatesClient(
@@ -34,7 +32,7 @@ class OpenStatesClient(
     private val keyProvider: KeyProvider,
     private val transport: HttpTransport,
     private val clock: UtcClock,
-    private val columns: BulkColumns? = BulkColumns.EMPTY,
+    private val columns: BulkColumns? = BulkColumns.OPEN_STATES_CSV
 ) {
     init {
         val texts = listOf(entry.stateName, entry.jurisdiction, entry.session)
@@ -68,7 +66,7 @@ class OpenStatesClient(
                 OpenStatesResult(
                     BulkReader.read(entry, bulk, wanted, columns),
                     null,
-                    CollectPath.BULK,
+                    CollectPath.BULK
                 )
             } catch (bulkError: OpenStatesException) {
                 OpenStatesResult(emptyList(), bulkError.failureClass, CollectPath.BULK)
@@ -122,7 +120,7 @@ class OpenStatesClient(
             "jurisdiction" to entry.jurisdiction,
             "session" to entry.session,
             "page" to page.toString(),
-            "per_page" to perPage.toString(),
+            "per_page" to perPage.toString()
         ).joinToString("&") { (name, value) -> "$name=${encode(value)}" }
         return "$API_ROOT/bills?$query"
     }
@@ -131,7 +129,7 @@ class OpenStatesClient(
         private val json = Json
 
         private fun encode(value: String): String =
-            URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
+            URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
         /** HTTPS to the API host only, no port, no user part, no `apikey` query. */
         fun isAllowedAddress(url: String): Boolean {
@@ -155,7 +153,7 @@ class OpenStatesClient(
             } catch (error: CharacterCodingException) {
                 throw OpenStatesException(FailureClass.BAD_DATA)
             }
-            return text.removePrefix("﻿")
+            return text.removePrefix("\uFEFF")
         }
 
         private fun parseJson(body: ByteArray) = try {
@@ -188,7 +186,7 @@ object BulkReader {
         entry: OpenStatesEntry,
         bulk: BulkFile,
         wanted: Int,
-        columns: BulkColumns?,
+        columns: BulkColumns?
     ): List<ConnectorRecord> {
         if (columns == null) throw OpenStatesException(FailureClass.BULK_UNMAPPED)
         val rows = parseCsv(OpenStatesClient.decodeUtf8(bulk.data))
@@ -213,7 +211,7 @@ object BulkReader {
             val bill = RawBill(
                 row.getOrNull(idAt),
                 row.getOrNull(identifierAt),
-                row.getOrNull(titleAt),
+                row.getOrNull(titleAt)
             )
             val record = OpenStatesMapper.map(entry, bill, bulk.obtainedAt)
             if (!seen.add(record.sourceId!!)) throw OpenStatesException(FailureClass.DUPLICATE_IDS)
@@ -263,12 +261,27 @@ object BulkReader {
         while (i < text.length) {
             val c = text[i]
             when {
-                quoted && c == '"' && i + 1 < text.length && text[i + 1] == '"' -> { add('"'); i++ }
+                quoted && c == '"' && i + 1 < text.length && text[i + 1] == '"' -> {
+                    add('"')
+                    i++
+                }
+
                 quoted && c == '"' -> quoted = false
+
                 quoted -> add(c)
-                c == '"' && field.isEmpty() -> { quoted = true; lineStarted = true }
-                c == ',' -> { endField(); lineStarted = true }
+
+                c == '"' && field.isEmpty() -> {
+                    quoted = true
+                    lineStarted = true
+                }
+
+                c == ',' -> {
+                    endField()
+                    lineStarted = true
+                }
+
                 c == '\r' && i + 1 < text.length && text[i + 1] == '\n' -> {}
+
                 c == '\n' || c == '\r' -> {
                     if (lineStarted) {
                         endField()
@@ -279,7 +292,11 @@ object BulkReader {
                     row = mutableListOf()
                     lineStarted = false
                 }
-                else -> { add(c); lineStarted = true }
+
+                else -> {
+                    add(c)
+                    lineStarted = true
+                }
             }
             i++
         }

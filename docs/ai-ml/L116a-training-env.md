@@ -1,80 +1,59 @@
 # L116a: the training environment and its own lock
 
-This note covers how to lock, sync and run the ML training environment at `ml/training/`. It comes from T-024 (W3-15, L116(a)).
+This page covers how to lock, install and use the training environment in `ml/training/`. This note writes no host path.
 
-## Placeholders
-
-This note writes no host path. It uses two placeholders instead:
-
-- **`<repo>`:** the clone root as WSL sees it, in its `/mnt/<drive>/...` form.
-- **`<wsl-home>`:** the WSL user's home folder (`$HOME` inside Ubuntu-24.04).
-
-Replace each placeholder with its value, and the commands below then match the forms character for character.
+**Status:** In use, and kept by the AI/ML role. It belongs to L116 (issue #33).
 
 ## What it is
 
 - **Its own project:** `ml/training/` is a standalone uv project, named `civicwindow-ml-training` in `ml/training/pyproject.toml`.
-- **Its own lock and environment:** the lock is `ml/training/uv.lock`, and the environment is `<wsl-home>/.venvs/civicwindow-ml-training` (WSL, Ubuntu-24.04).
+- **Its own lock:** `ml/training/uv.lock`.
 - **Its libraries:** CPU torch, taken from the PyTorch CPU index, and transformers. pytest is in the `dev` group.
-- **Not a workspace member:** `ml/training/pyproject.toml` declares no `[tool.uv.workspace]`, and `ml/pyproject.toml` declares none that names it. The training project has no path or workspace source that reaches `ml/`.
-- **The data is synthetic only.** `ml/training/synthetic.py` builds the set from fixed word lists and reads no file. `ml/training/config_dryrun.toml` takes the output directory as an argument (`--out`), with no default inside the clone.
+- **Its data:** without `--data`, `train.py` uses made-up rows from `synthetic.py`, which reads no file. Rows with real titles aren't in the repository, and a run gets their path as an argument. The output directory is an argument too, with no default.
 
-## L110's files are not touched
+## Separate from `ml/`
 
-`ml/pyproject.toml` and `ml/uv.lock` belong to L110, the model conversion work. Nothing in this environment changes them. No lock, sync or run form here points at `ml/`.
+`ml/pyproject.toml` and `ml/uv.lock` belong to the project in `ml/`, which holds the model conversion (L110). Nothing on this page changes them. The commands for that project are in `ml/README.md`, and they use its own lock and environment. `test_lock_is_separate_from_l110` in `ml/training/tests/test_training_env.py` fails if the two projects share a lock or a project file, if either declares a uv workspace, or if a source of the training project reaches `ml/`.
 
-- **The permanent check:** `test_lock_is_separate_from_l110` in `ml/training/tests/test_training_env.py` fails if the two projects share a lock or pyproject file, or if either declares a uv workspace.
-- **During the W3-15 run:** the sha256 of both L110 files is recorded before and after each step (T-024 AC-10).
+## The three commands
 
-## The three forms
+Run them from `ml/training/`. Install once, then run. After a change of `pyproject.toml`, lock and install again. Comments in the code use the short names F-T2 and F-T3.
 
-Each form runs uv in WSL with `--directory` set to `ml/training` and `UV_PROJECT_ENVIRONMENT` set to the training environment. Each is written here exactly as T-024 (section "uv forms") gives it. A call must match its form character for character.
-
-**F-T1, lock (networked).** It creates or updates `ml/training/uv.lock`.
+**F-T1, lock (needs the network).** It creates or updates `uv.lock`.
 
 ```
-PowerShell(wsl.exe -d Ubuntu-24.04 -- env HF_HUB_OFFLINE=1 UV_PROJECT_ENVIRONMENT=<wsl-home>/.venvs/civicwindow-ml-training UV_PYTHON_DOWNLOADS=never <wsl-home>/.local/bin/uv --directory <repo>/ml/training lock)
+uv lock
 ```
 
-**F-T2, sync (networked).** It installs exactly what the lock pins. `--locked` makes it fail if the lock is out of date with `pyproject.toml`.
+**F-T2, install (needs the network).** It installs what the lock pins. `--locked` makes it fail if the lock is out of date with `pyproject.toml`.
 
 ```
-PowerShell(wsl.exe -d Ubuntu-24.04 -- env HF_HUB_OFFLINE=1 UV_PROJECT_ENVIRONMENT=<wsl-home>/.venvs/civicwindow-ml-training UV_PYTHON_DOWNLOADS=never <wsl-home>/.local/bin/uv --directory <repo>/ml/training sync --locked)
+uv sync --locked
 ```
 
-**F-T3, run (offline).** It runs a command in the training environment with no network. The `*` is the command.
+**F-T3, run (offline).** It runs a command in the training environment. `--offline` keeps uv off the network, and `HF_HUB_OFFLINE=1` does the same for the Hugging Face libraries.
 
 ```
-PowerShell(wsl.exe -d Ubuntu-24.04 -- env HF_HUB_OFFLINE=1 UV_PROJECT_ENVIRONMENT=<wsl-home>/.venvs/civicwindow-ml-training UV_PYTHON_DOWNLOADS=never <wsl-home>/.local/bin/uv --directory <repo>/ml/training run --locked --offline *)
+HF_HUB_OFFLINE=1 uv run --locked --offline <command>
 ```
 
-For the tests, the `*` is `pytest -p no:cacheprovider tests/test_training_env.py`.
+For the tests, the command is `pytest -p no:cacheprovider`.
 
-## Order of use
-
-1. **Lock:** run F-T1. It writes `ml/training/uv.lock`.
-2. **Sync:** run F-T2. A second F-T2 run must also exit 0 and leave the lock's sha256 unchanged, which shows the lock is current (T-024 AC-1).
-3. **Test:** run F-T3 with the pytest command above.
-
-## Never use these on `ml/training`
-
-- **The L110 forms:** the lock, sync and run forms for `ml/` are never used on `ml/training`. They fix `--directory` to `ml` and the environment to L110's `civicwindow-ml`, so using them here would change L110's lock or environment.
-- **No uv option in a `*`:** no uv option, such as `--project` or `--directory`, goes into a form's `*`.
-- **A refused form is not routed around.** The refusal is pasted word for word and the run stops.
+- uv puts the environment into `ml/training/.venv`, which git ignores. To keep it elsewhere, set `UV_PROJECT_ENVIRONMENT` to another directory for all three commands.
+- The commands are written for a Linux shell. On Ubuntu, CI installs from the lock and runs the tests; it does not run `uv lock` and does not pass `--offline`. The three commands have also been used in Ubuntu 24.04 under WSL.
 
 ## What the tests check
 
-`ml/training/tests/test_training_env.py` runs with every socket connect and name lookup blocked.
+`ml/training/tests/test_training_env.py` runs with the network blocked. The number is the one in the names of the tests, such as `test_ac2_...`.
 
-| Check | T-024 AC |
+| Number | Check |
 |---|---|
-| The same seed and size give byte-identical output, and a different seed gives different output. The config pins the seed. | AC-2 |
-| The generator and the config loader open no path outside `ml/training/` and the test's tmp folder. An audit hook records each open, and a known-bad case proves the check trips. | AC-3 |
-| The network block raises on a connect. | AC-4 |
-| CPU torch imports. The model class named in the config loads its config only, offline, with no weights. Paths resolve from `ml/`. | AC-5 |
-| The training lock and pyproject are separate from L110's, and neither file has a workspace table. No source joins `ml/`. Known-bad pairs fail. | AC-9 |
+| 2 | The same seed and size give byte-identical output, and a different seed gives different output. The settings pin the seed. |
+| 3 | The generator and the settings loader open no path outside `ml/training/` and the test's own folder. An audit hook records each open, and a case that must fail shows that the check works. |
+| 4 | The network block raises on a connect. |
+| 5 | CPU torch imports. The model class named in the settings loads its configuration offline, with no weights. The model's path in the settings is relative to `ml/`. |
+| 9 | The lock and the project file are separate from those of `ml/`. Pairs that aren't separate fail. |
 
-## Not covered here
+## In CI
 
-- **CI:** whether CI runs `ml/training/tests` in the training environment is for W3-31, the PR, to state (T-024 N-3).
-- **The dry run:** W3-15b's training dry run and its output path are in W3-15b's ticket.
+The job `python-checks` installs this project from its lock and runs its tests. It always does so on a push to `dev` or `main` and on a manual start. On a pull request it does so if `ml/` or the workflow file changes, or if it can't tell. It leaves out check 5, which needs the local model files. Other tests that need these files skip there, and the log lists them.

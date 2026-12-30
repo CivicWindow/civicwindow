@@ -10,7 +10,7 @@ Data/Platform owns source registration, approved fixtures and connector checks h
 
 ## Legistar source validation
 
-`validate_legistar.py` checks whether the Legistar Web API gives repeatable retrieval without a token for two municipalities. It probes 11 candidates in a fixed order, saves the source pages, retrieves at least 50 matters twice for each of the first two that answer, checks one stored link per city and shows that a timeout is handled. It uses only the standard library. New York City (`nyc`) is not a candidate: its probe answered 403 with no token. It is the first candidate for a later phase that works with cities needing a token (owner, 2026-12-11). The owner-verified `occompt` (Winter Park, FL) takes its place and `seminolecountyfl` (Seminole County, FL) is added (owner, 2026-12-11).
+`validate_legistar.py` checks whether the Legistar Web API gives repeatable retrieval without a token for two municipalities. It probes 11 candidates in a fixed order, saves the source pages, retrieves at least 50 matters twice for each of the first two that answer, checks one stored link per city and shows that a timeout is handled. It uses only the standard library. New York City (`nyc`) is not a candidate: its probe answered 403 with no token. It is the first candidate for a later phase that works with cities needing a token (owner, 2026-12-11). The owner-verified `occompt` (Orange County, FL (Comptroller)) takes its place and `seminolecountyfl` (Seminole County, FL) is added (owner, 2026-12-11).
 
 The addresses, field names, query parameters, response shape and link form in it began as assumptions, and the code comments still mark them "unverified". `docs/data/LEGISTAR_SOURCE_TERMS.md` records what the live run showed. The script fails with a named failure when a response doesn't match them. The offline tests use made-up responses with the same assumed shape, so they show nothing about the real service.
 
@@ -53,7 +53,7 @@ Exit code 0 means the schema is usable and every record file passes. Its offline
 
 ## Legistar connector model
 
-`legistar_connector_model.py` is a Python model of the rules the Legistar connector keeps: how a matter maps to a civic record, how a list is paged, which failures are retried and which are not, and the name of each failure. It is a model of the stated rules, not the connector: the connector is Kotlin in `modules/data/legistar`. It reads replies handed to it, so it makes no network call, and it uses only the standard library. The registry entry format is in `registry/legistar_registry_format.md`, with one synthetic example. The approved municipalities are the one list in `registry/legistar_approved_municipalities.json`, which is empty until ticket L326 fills it. The synthetic reply shapes are `fixtures/legistar_connector_*.json`. No file here is a real record or approves a municipality, and a pass of the tests shows nothing about the real service. Run the tests with uv from the clone (`<clone>` is the folder of your clone):
+`legistar_connector_model.py` is a Python model of the rules the Legistar connector keeps: how a matter maps to a civic record, how a list is paged, which failures are retried and which are not, and the name of each failure. It is a model of the stated rules, not the connector: the connector is Kotlin in `modules/data/legistar`. It reads replies handed to it, so it makes no network call, and it uses only the standard library. The registry entry format is in `registry/legistar_registry_format.md`, with one synthetic example. The approved municipalities are the one list in `registry/legistar_approved_municipalities.json`, which holds the supported Legistar rows of ADR 0010 and is not final until ADR 0010 is Accepted. The synthetic reply shapes are `fixtures/legistar_connector_*.json`. No file here is a real record, and no file but that list names a municipality for the connector, and a pass of the tests shows nothing about the real service. Run the tests with uv from the clone (`<clone>` is the folder of your clone):
 
     uv --directory <clone>/ml run --locked pytest -p no:cacheprovider <clone>/connectors/tests/test_legistar_connector_model.py
 
@@ -88,7 +88,7 @@ A live run makes network requests. It is started by a person, after the script h
 | `docs/data/L324_run/compare_<stampA>_<stampB>.json` | The comparison of two runs | yes |
 | `<folder>/<stamp>/pages/`, `pdf/`, `text/` | The saved pages, the raw PDFs and the extracted text | no: outside the repository |
 
-The offline tests use made-up pages and documents and make no network call. `tests/test_validate_agenda_source.py` needs no extra. `tests/test_validate_agenda_extraction.py` needs `pypdf` and is skipped without it, as it is in continuous integration.
+The offline tests use made-up pages and documents and make no network call. `tests/test_validate_agenda_source.py` needs no extra. `tests/test_validate_agenda_extraction.py` needs `pypdf`, from the `connectors` extra: without it five of its six tests fail with `pypdf_missing`. Continuous integration installs the extra.
 
     uv --directory <clone>/ml run --locked pytest -p no:cacheprovider <clone>/connectors/tests/test_validate_agenda_source.py
     uv --directory <clone>/ml run --locked --extra connectors pytest -p no:cacheprovider <clone>/connectors/tests/test_validate_agenda_extraction.py

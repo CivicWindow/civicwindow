@@ -19,7 +19,7 @@ fun hashPreimage(
     sourceLink: String,
     itemIdentifier: String?,
     title: String?,
-    text: String?,
+    text: String?
 ): ByteArray {
     val fields = listOf(
         "municipality" to municipality,
@@ -27,7 +27,7 @@ fun hashPreimage(
         "source_link" to sourceLink,
         "item_identifier" to itemIdentifier,
         "title" to title,
-        "text" to text,
+        "text" to text
     )
     val preimage = StringBuilder()
     for ((name, value) in fields) {
@@ -46,7 +46,7 @@ fun contentHashOf(
     sourceLink: String,
     itemIdentifier: String?,
     title: String?,
-    text: String?,
+    text: String?
 ): String {
     val preimage = hashPreimage(municipality, sourceId, sourceLink, itemIdentifier, title, text)
     return MessageDigest.getInstance("SHA-256")

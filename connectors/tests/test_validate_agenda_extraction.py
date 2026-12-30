@@ -1,9 +1,8 @@
 """Offline tests for text extraction in the agenda source script (ticket L324, A2).
 
-These tests import or call pypdf, which L141 (#164) puts in the ``connectors``
-extra at version 7.2.0 (PM_RULINGS_AI_T-014_pypdf_r2.md). Each one is skipped
-when pypdf is not installed: it runs when pypdf is on dev and input 43 is
-installed. Every PDF is made up in this file, so a pass shows the behavior over
+These tests import or call pypdf, which the connectors extra of ml/pyproject.toml
+holds at version 7.2.0. Without it five of the six fail with pypdf_missing; none
+is skipped. Every PDF is made up in this file, so a pass shows the behavior over
 tiny synthetic PDFs only. Any real network connection fails the test.
 """
 
@@ -16,7 +15,6 @@ import pytest
 
 CONNECTORS = Path(__file__).resolve().parent.parent
 SCRIPT = CONNECTORS / "validate_agenda_source.py"
-SKIP_REASON = "runs when pypdf is on dev and input 43 is installed"
 
 
 def load_script():
@@ -78,7 +76,6 @@ def make_pdf(text):
 
 def test_a_synthetic_text_pdf_is_extracted():
     """A PDF with text gives that text and the class 'text'."""
-    pytest.importorskip("pypdf", reason=SKIP_REASON)
     data = make_pdf("SYNTHETIC agenda words")
     assert "SYNTHETIC agenda words" in script.extract_text(data)
     kind, text = script.classify_document(data, script.extract_text)
@@ -88,7 +85,6 @@ def test_a_synthetic_text_pdf_is_extracted():
 
 def test_a_synthetic_scanned_pdf_is_listed_as_needing_ocr():
     """A PDF with no text at all is 'needs_ocr' and has no text."""
-    pytest.importorskip("pypdf", reason=SKIP_REASON)
     data = make_pdf("")
     kind, text = script.classify_document(data, script.extract_text)
     assert (kind, text) == ("needs_ocr", "")
@@ -96,7 +92,6 @@ def test_a_synthetic_scanned_pdf_is_listed_as_needing_ocr():
 
 def test_a_corrupt_pdf_is_counted_as_extraction_failed():
     """Bytes that start like a PDF but cannot be read are 'extraction_failed'."""
-    pytest.importorskip("pypdf", reason=SKIP_REASON)
     data = b"%PDF-1.4 SYNTHETIC corrupt bytes with no objects"
     kind, text = script.classify_document(data, script.extract_text)
     assert (kind, text) == ("extraction_failed", "")
@@ -104,7 +99,6 @@ def test_a_corrupt_pdf_is_counted_as_extraction_failed():
 
 def test_a_file_that_is_not_a_pdf_is_extraction_failed():
     """A body that does not start with the PDF marker is refused as unreadable."""
-    pytest.importorskip("pypdf", reason=SKIP_REASON)
     data = b"<html>SYNTHETIC page</html>"
     assert script.classify_document(data, script.extract_text) == (
         "extraction_failed",
@@ -114,7 +108,6 @@ def test_a_file_that_is_not_a_pdf_is_extraction_failed():
 
 def test_a_pdf_with_too_many_pages_is_extraction_failed(monkeypatch):
     """A PDF over the page limit is refused, not read."""
-    pytest.importorskip("pypdf", reason=SKIP_REASON)
     monkeypatch.setattr(script, "MAX_PAGES", 0)
     data = make_pdf("SYNTHETIC agenda words")
     assert script.classify_document(data, script.extract_text) == (
@@ -125,7 +118,6 @@ def test_a_pdf_with_too_many_pages_is_extraction_failed(monkeypatch):
 
 def test_a_pdf_that_takes_too_long_is_extraction_failed(monkeypatch):
     """A PDF whose reading passes the time limit is refused."""
-    pytest.importorskip("pypdf", reason=SKIP_REASON)
     monkeypatch.setattr(script, "MAX_EXTRACT_SECONDS", -1.0)
     data = make_pdf("SYNTHETIC agenda words")
     assert script.classify_document(data, script.extract_text) == (

@@ -48,6 +48,18 @@ def test_each_invalid_example_fails_for_its_reason(name, expected):
         judgments.load(EXAMPLES / f"{name}.jsonl")
 
 
+# Fails on: an empty path, as from an unset variable, read as no such file to check.
+@pytest.mark.parametrize("option", ["--second", "--review"])
+def test_the_checker_refuses_an_empty_path(option, capsys):
+    """Check that an empty path stops the checker before it can print OK."""
+    with pytest.raises(SystemExit) as stopped:
+        judgments.main([str(EXAMPLES / "valid.jsonl"), option, ""])
+    assert stopped.value.code == 2
+    printed = capsys.readouterr()
+    assert f"{option}: the path is empty" in printed.err
+    assert "OK" not in printed.out
+
+
 # Fails on: an empty file taken as clean.
 def test_an_empty_file_is_refused():
     """Check that a file with no pair is refused."""
@@ -72,22 +84,32 @@ def test_a_second_file_must_be_another_judge_on_the_same_text():
     assert "something else" in judgments.overlap_errors(primary, changed)[0]
 
 
-# Fails on: an unseeded sample, one that depends on file order, or a share rounded down.
+# Fails on: an unseeded draw, a changed draw for a seed, file order, or rounding down.
 def test_the_sample_is_seeded_and_rounded_up():
     """Check that the sample depends on the seed only and rounds up."""
     primary = judgments.load(EXAMPLES / "valid.jsonl")
     first = judgments.sample_ids(primary, 0.25, 1)
-    assert len(first) == 3
+    assert first == ["p001", "p002", "p004"]
     assert judgments.sample_ids(list(reversed(primary)), 0.25, 1) == first
     others = {tuple(judgments.sample_ids(primary, 0.25, seed)) for seed in range(2, 8)}
     assert others != {tuple(first)}
+
+
+# Fails on: a draw of no pair, or of more pairs than there are, taken as a batch.
+@pytest.mark.parametrize("size", [0, 99])
+def test_a_draw_that_is_not_possible_is_refused(size):
+    """Check a size of 0 and one above the number of pairs."""
+    primary = judgments.load(EXAMPLES / "valid.jsonl")
+    with pytest.raises(ValueError, match=f"cannot draw {size} of"):
+        judgments.draw_ids(primary, size, 1)
 
 
 # Fails on: a second-file pair outside the primary batch taken as overlap.
 def test_a_second_pair_not_in_the_primary_batch_is_refused():
     """Check that a second-file pair id missing from the primary file is refused."""
     primary = judgments.load(EXAMPLES / "valid.jsonl")
-    outside = [dict(primary[0], pair_id="p999", judge_id="synthetic-judge-b")]
+    second = judgments.load(EXAMPLES / "valid_second.jsonl")
+    outside = [*second, dict(second[0], pair_id="p999")]
     assert judgments.second_errors(primary, outside) == [
         "p999: not in the primary file"
     ]
@@ -97,9 +119,23 @@ def test_a_second_pair_not_in_the_primary_batch_is_refused():
 def test_a_second_file_on_another_prompt_is_refused():
     """Check that a second file naming another prompt hash is refused."""
     primary = judgments.load(EXAMPLES / "valid.jsonl")
-    other = [dict(primary[0], judge_id="synthetic-judge-b", prompt_sha256="1" * 64)]
+    second = judgments.load(EXAMPLES / "valid_second.jsonl")
+    other = [dict(second[0], prompt_sha256="1" * 64), *second[1:]]
     assert judgments.second_errors(primary, other) == [
         "p001: another prompt than the primary"
+    ]
+
+
+# Fails on: a second judge who labelled a part of the batch only.
+def test_a_second_file_must_cover_every_pair():
+    """Check that a second file that leaves out pairs is refused with the count."""
+    primary = judgments.load(EXAMPLES / "valid.jsonl")
+    second = judgments.load(EXAMPLES / "valid_second.jsonl")
+    assert judgments.second_errors(primary, second[1:]) == [
+        "1 of 10 pairs are not in the second file, the first is p001"
+    ]
+    assert judgments.second_errors(primary, second[:2]) == [
+        "8 of 10 pairs are not in the second file, the first is p003"
     ]
 
 

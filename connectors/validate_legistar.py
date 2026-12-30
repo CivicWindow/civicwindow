@@ -72,7 +72,7 @@ CANDIDATES = (
     ("charlottenc", "Charlotte"),
     ("wake", "Raleigh (Wake County)"),
     ("austintexas", "Austin"),
-    ("occompt", "Winter Park, FL (occompt)"),
+    ("occompt", "Orange County, FL (Comptroller)"),
     ("harriscountytx", "Harris County, TX"),
     ("houstonisd", "Houston ISD"),
     ("miamidade", "Miami-Dade County"),

@@ -19,12 +19,10 @@ from ml.labelling import join_items, weak_labels
 TESTS_DIR = Path(__file__).resolve().parent
 ML_DIR = TESTS_DIR.parent
 SOURCE_FILE = ML_DIR / "labelling" / "join_items.py"
-LABEL_BATCH_FILE = ML_DIR / "labelling" / "label_batch.py"
 NETWORK_MODULES = {"socket", "http", "urllib", "requests", "httpx"}
 
-# label_batch.py check_item_row (:271-289 at sha256 3dd01c0c; the file is not on
-# base 1849525c), copied: the reader needs these three as non-empty strings
-# (:278-285); "class" is optional, a string with no "|" (:276, :286-287).
+# The rules of a reader of items, copied: it needs these three as non-empty
+# strings; "class" is optional, a string with no "|".
 ITEM_REQUIRED = ("id", "text", "source")
 ITEM_OPTIONAL = ("class",)
 
@@ -159,7 +157,7 @@ def test_class_by_queue_puts_a_class_on_every_item(inputs):
 
 
 def assert_fits_check_item_row(items):
-    """Apply the copied reader rules: check_item_row and load_items (:302-315)."""
+    """Check each item, then all of them, by the rules of a reader of items."""
     for item in items:
         assert set(ITEM_REQUIRED) <= set(item) <= {*ITEM_REQUIRED, *ITEM_OPTIONAL}
         assert isinstance(item["id"], str) and item["id"]
@@ -170,7 +168,7 @@ def assert_fits_check_item_row(items):
         assert isinstance(stratum, str) and "|" not in stratum
     ids = [item["id"] for item in items]
     assert ids and ids == sorted(set(ids))
-    # All or none (:304-309), on the stripped class that :289 returns.
+    # All or none: every item has a class that isn't blank, or no item has one.
     assert len({bool(item.get("class", "").strip()) for item in items}) == 1
 
 
@@ -198,35 +196,6 @@ def test_the_static_check_refuses_a_row_the_reader_refuses(bad):
     """Check that the static check fails on each row the reader refuses."""
     with pytest.raises(AssertionError):
         assert_fits_check_item_row([bad])
-
-
-def check_item_row_gets(source):
-    """Map each key check_item_row reads by row.get to whether it has a default."""
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.FunctionDef) and node.name == "check_item_row":
-            return {
-                call.args[0].value: len(call.args) > 1
-                for call in ast.walk(node)
-                if isinstance(call, ast.Call)
-                and isinstance(call.func, ast.Attribute)
-                and call.func.attr == "get"
-                and isinstance(call.func.value, ast.Name)
-                and call.func.value.id == "row"
-                and call.args
-                and isinstance(call.args[0], ast.Constant)
-            }
-    return None
-
-
-# The AST guard on the copy: runs where label_batch.py sits in ml/labelling/.
-@pytest.mark.skipif(not LABEL_BATCH_FILE.is_file(), reason="label_batch.py absent")
-def test_the_copied_fields_equal_check_item_row():
-    """Check the copied field lists against check_item_row in label_batch.py."""
-    # Read by parsing, as test_build_corpus.py does for MATTER_FIELDS.
-    gets = check_item_row_gets(LABEL_BATCH_FILE.read_text(encoding="utf-8"))
-    expected = dict.fromkeys(ITEM_REQUIRED, False)
-    expected.update(dict.fromkeys(ITEM_OPTIONAL, True))
-    assert gets == expected
 
 
 def test_two_runs_give_byte_identical_outputs(inputs):

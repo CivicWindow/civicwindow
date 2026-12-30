@@ -4,13 +4,13 @@
 
 ```text
 CivicWindow/                         Current single source root
-├── .github/                         Issue, review and CI controls (the CI workflows exist; none has run yet)
+├── .github/                         Issue, review and CI controls (the CI workflows run on every pull request into dev and main)
 ├── governance/                      Shared policies for every role
 ├── schemas/                         Shared versioned data definitions (pending)
 ├── contracts/                       Shared code interfaces (pending)
 ├── docs/                            Shared product, design, technical, operations
-├── role-configs/                    Role build files, one per role (no build has run yet; the first CI run checks them)
-├── app/                             Android host, minimal first screen (no build has run yet; the first CI run checks it)
+├── role-configs/                    Role build files, one per role
+├── app/                             Android host, minimal first screen
 ├── modules/
 │   ├── ai/                          Classifier, matcher, inference runtime
 │   ├── android/                     Seven product feature areas
@@ -19,19 +19,19 @@ CivicWindow/                         Current single source root
 ├── connectors/                      Source registry, fixtures and checks
 ├── tests/                           Cross-role and workflow checks
 ├── scripts/                         Planned PowerShell controls
-├── build-logic/                     Build conventions (no build has run yet; the first CI run checks them)
+├── build-logic/                     Build conventions
 ├── gradle/                          Pinned build inputs (wrapper files checked in; no Gradle dependency lock file yet)
 └── dist/                            Local generated output; excluded from Git
 ```
 
-The 14 feature areas are already represented as directories. Every feature has `src/main` and `src/test`; Android areas also have `src/androidTest`. The Android app has the same three source/test tiers. `contracts/src/main/kotlin/org/civicwindow/contracts` and `contracts/src/test` reserve the common interface locations. These locations contain directory markers only until approved code and tests exist; the exception is the first minimal source in `app/` and `modules/android/discovery/`, where no build has run yet and the first CI run after publication checks it.
+The 14 feature areas are already represented as directories. Every feature has `src/main` and `src/test`; Android areas also have `src/androidTest`. The Android app has the same three source/test tiers. `contracts/src/main/kotlin/org/civicwindow/contracts` and `contracts/src/test` reserve the common interface locations. These locations contain directory markers only until approved code and tests exist; the exception is the first minimal source in `app/` and `modules/android/discovery/`.
 
 | Layer | Present now | Still required to make it operational |
 |---|---|---|
 | Shared rules and project overview | Initial meaningful Markdown documents | Ratification and owner review |
 | Schemas and Kotlin contracts | Directory indexes | Agreed fields, interface behavior, versions and validation |
-| Role environments | Ownership and process documentation; the `.properties` role files in `role-configs/` (project lists, no build has run yet) | The rest of each role profile (owned source, tools, check commands), accepted inputs, clean-checkout proof; the first CI run after publication checks the toolchain |
-| Feature areas | 14 definitions and source directories; a minimal first module (`discovery`) with a build file | Code, module manifests, tests and accepted dependencies; the first CI run after publication checks the first module |
+| Role environments | Ownership and process documentation; the `.properties` role files in `role-configs/` (project lists) | The rest of each role profile (owned source, tools, check commands), accepted inputs, clean-checkout proof |
+| Feature areas | 14 definitions and source directories; a minimal first module (`discovery`) with a build file | Code, module manifests, tests and accepted dependencies |
 | Git collaboration | The published repository with its branch rules and review controls; GitHub issues and the organization Project as the tracker; the CI workflows in `.github/workflows/` | Role views: the recorded sparse checkout paths of each role (see the [worktree guide](../operations/WORKTREE_GUIDE.md)) |
 | Release and distribution | Process documentation, local `dist/` | Real candidate manifest, builds, checks, hashes and retained artifacts |
 | Faculty cloud folder | Mapping described in planning | Chosen service, approved snapshots, sharing and submitted link |

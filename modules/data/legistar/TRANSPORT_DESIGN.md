@@ -1,6 +1,6 @@
 # Legistar transport and reply parser (ticket L362, Phase A)
 
-**Status:** Draft, written by LEAD_EXEC_1 under `DISPATCH_L362_PHASEA.md` and ticket T-020r2 (sha256 `cedaba1acca766c6cf0689be0eb5e6d1791b59e4d2e555934d04eaa36424a10f`). Nothing was compiled or run. Library and platform behavior marked **unverified** comes from general knowledge and is settled by the first build and run.
+**Status:** Draft, written by LEAD_EXEC_1 under `DISPATCH_L362_PHASEA.md` and ticket T-020r2 (sha256 `cedaba1acca766c6cf0689be0eb5e6d1791b59e4d2e555934d04eaa36424a10f`). The code compiles, and its unit tests ran in job `android-unit-tests` of workflow run 51423178435. They use a fake connection and made-up replies, so library and platform behavior marked **unverified** still comes from general knowledge, unless its line names a test.
 
 ## 1. Requirements and constraints
 
@@ -33,14 +33,15 @@ LegistarConnector (L328 part 2) --get(url, timeout, limit)--> UrlConnectionTrans
 | Cut reply | fewer bytes than the declared length, below the cap: `INCOMPLETE_RESPONSE`; also when the platform throws `EOFException` or `ProtocolException` then |
 | Other statuses | no body read |
 | Failures | socket timeout: `TIMEOUT`; TLS, name, connection, other I/O and runtime errors: `NETWORK_ERROR` |
-| Certificates | the platform's checks; no custom trust manager or host name verifier |
+| Certificates | the platform's checks; no custom trust manager or host name verifier. The platform's socket factory is wrapped only to give one socket |
 
 **Limits.**
 
 - One blocking step can overrun the deadline by at most its own timeout. Whether the name lookup is bounded is unverified.
 - Whether a read timeout set after connecting takes effect is unverified. If not, the read timeout is the one set before connecting, and the bound above still holds.
 - A process-wide `java.net.Authenticator` or `CookieHandler`, if some other code installs one, could add a credential or a cookie. This class installs none and cannot switch them off for one connection.
-- Whether the platform's connection repeats a failed GET by itself is unverified.
+- Java's own connection sends a GET a second time when the server closes the connection without an answer. The transport prevents it: each request gets a socket factory that gives one socket, and the second GET needs another. A test with a local TLS server shows it on Java 17: two requests without this, one with it.
+- **Unverified on Android,** whose connection is a different implementation: whether it sends a GET twice, whether it takes every socket from this factory, and whether it ever needs a second one for a single request. If it does need one, that request is expected to end as `NETWORK_ERROR`, which the connector counts as a failed try.
 
 ## 4. Parser
 
@@ -66,11 +67,11 @@ Order: strict UTF-8 decode with one leading byte order mark allowed; refuse nest
 2. **Tree first, then decode.** A missing `MatterId` is not confused with a wrong type or bad JSON. The cost is that the whole body is held as text and as a tree: with the cap of the connector (L328 part 2) of 20,000,000 bytes, several times that in memory. Not measured.
 3. **Our own depth and literal checks** beside the library's parse, so those two refusals do not depend on its behavior.
 4. **The stream is not closed after a capped read;** `disconnect()` ends the exchange without draining it (unverified). The cost is no connection reuse for that request.
-5. **`open` and `nanoTime` are constructor arguments,** so tests open no socket and wait for nothing.
+5. **`open` and `nanoTime` are constructor arguments,** so all tests but the two with a local server open no socket, and none waits for the clock.
 
 ## 6. Tests
 
-Unit tests over a fake connection and a fake time source; parser tests over synthetic bodies. The connector-over-parser test is L328 part 2's. **Not covered:** any real connection, TLS, the platform's timeout, redirect and cut-reply behavior, and memory use on a large body.
+Unit tests over a fake connection and a fake time source; parser tests over synthetic bodies. The connector-over-parser test is L328 part 2's. Two tests use a local TLS server: one request for each call, and the refusal of a wrong certificate or name. **Not covered:** a connection to a real source, any connection on Android, the platform's timeout, redirect and cut-reply behavior, and memory use on a large body.
 
 ## 7. What to revisit
 

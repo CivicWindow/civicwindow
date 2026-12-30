@@ -337,6 +337,19 @@ def test_a_non_empty_out_folder_is_refused(synthetic_copy):
     assert [p.name for p in out.iterdir()] == ["keep.txt"]
 
 
+# Fails on: the file with the titles written into the repository.
+def test_an_out_inside_the_repository_is_refused(synthetic_copy, monkeypatch, capsys):
+    """Check a relative path, with the test's own folder in place of the repository."""
+    root, copy, sums = synthetic_copy
+    assert (build_corpus.REPO_ROOT / "ml" / "corpus").is_dir()
+    monkeypatch.setattr(build_corpus, "REPO_ROOT", root.resolve())
+    monkeypatch.chdir(root)
+    assert build_corpus.main(build_args(copy, sums, "out")) == 2
+    line = "corpus.jsonl holds titles; --out is inside the repository"
+    assert capsys.readouterr().err == f"build_corpus: {line}\n"
+    assert not (root / "out").exists()
+
+
 # Fails before the change: the UnicodeDecodeError is not caught.
 def test_a_sums_file_that_is_not_utf8_exits_3_with_one_line(synthetic_copy, capsys):
     """Check the exit code and the one line, and that nothing is written."""

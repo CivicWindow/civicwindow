@@ -2,7 +2,7 @@
 
 **Status:** draft. The Kotlin sources are written and have never been compiled; nothing here has been run. The module is not registered in the build (BL-PRJ-009). **Owner:** Data Integration/Platform lead. It builds on `local-storage` as L333 leaves it (`OUTCOMES_DESIGN.md`).
 
-**Reading the sources.** "L327 v0.1" is `schemas/civic_record/civic_record.schema.json`. **[P]** marks a proposal made for this draft.
+**Reading the sources.** "L327 v0.2" is `schemas/civic_record/civic_record.schema.json`. **[P]** marks a proposal made for this draft.
 
 ## Purpose
 

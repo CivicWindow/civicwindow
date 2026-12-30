@@ -198,20 +198,151 @@ WISCONSIN = StateRow(
     SESSION_COLUMN,
     COMPARED_FIELDS,
 )
+# The unpacked size of every member of each further state's pinned bulk file.
+# The files do not all hold the same members.
+WASHINGTON_MEMBER_SIZES = (
+    119,
+    541210,
+    8508588,
+    463971,
+    4486191,
+    394745,
+    575141,
+    1340690,
+    1988300,
+    586275,
+    27395348,
+    701961,
+    484691,
+    66708,
+)
+GEORGIA_MEMBER_SIZES = (
+    117,
+    796890,
+    1918032,
+    4755039,
+    2078141,
+    4293990,
+    1240841,
+    1160889,
+    557363,
+    39174300,
+    640972,
+    356771,
+    84751,
+)
+NORTH_CAROLINA_MEMBER_SIZES = (
+    114,
+    811958,
+    3644394,
+    256529,
+    3650076,
+    540445,
+    855860,
+    177325,
+    10192375,
+    360301,
+    123142,
+    77559,
+)
+TEXAS_MEMBER_SIZES = (
+    112,
+    4036994,
+    28980463,
+    3954243,
+    441425,
+    5189981,
+    1991879,
+    2387194,
+    2626358,
+    7095078,
+    63584,
+)
+FLORIDA_MEMBER_SIZES = (
+    114,
+    281504,
+    935066,
+    6149329,
+    260308,
+    1095137,
+    850771,
+    346060,
+    1000546,
+    777829,
+    807476,
+    16009754,
+    897009,
+    568079,
+    32441,
+)
+# Two Texas member names end in MEMBER_SUFFIX, so its row's ending is longer and
+# only the bills member has it.
+TEXAS_MEMBER_SUFFIX = "_88_bills.csv"
 # The sessions of the five further states are chosen from the owner's saved
-# session listing (docs/data/OPENSTATES_SOURCE_NOTES.md). Their pins, member
-# sizes and columns are not assumed to be Wisconsin's.
+# session listing (docs/data/OPENSTATES_SOURCE_NOTES.md). Their pins and member
+# sizes are their own; the columns they are read by are present in each header.
 STATES = {
     "wisconsin": WISCONSIN,
     "washington": StateRow(
-        "Washington", "2023-2024 Regular Session", "L365_run/washington"
+        "Washington",
+        "2023-2024 Regular Session",
+        "L365_run/washington",
+        47536140,
+        "7957bb5d614246d7f5236a75aff605faa7abec7d1eb4713e9f9183199e158f3b",
+        WASHINGTON_MEMBER_SIZES,
+        MEMBER_SUFFIX,
+        IDENTIFIER_COLUMN,
+        SESSION_COLUMN,
+        COMPARED_FIELDS,
     ),
-    "georgia": StateRow("Georgia", "2023-2024 Regular Session", "L365_run/georgia"),
+    "georgia": StateRow(
+        "Georgia",
+        "2023-2024 Regular Session",
+        "L365_run/georgia",
+        57060028,
+        "da2dc819ae05a0af7b1f7b97445b6e205fa574b7339d6773ce542cec95e45b8a",
+        GEORGIA_MEMBER_SIZES,
+        MEMBER_SUFFIX,
+        IDENTIFIER_COLUMN,
+        SESSION_COLUMN,
+        COMPARED_FIELDS,
+    ),
     "north_carolina": StateRow(
-        "North Carolina", "2023-2024 Session", "L365_run/north_carolina"
+        "North Carolina",
+        "2023-2024 Session",
+        "L365_run/north_carolina",
+        20691722,
+        "22a26e28ad410e6075f1be3c5a59f57f26245e12ef3ded076922427c8c028002",
+        NORTH_CAROLINA_MEMBER_SIZES,
+        MEMBER_SUFFIX,
+        IDENTIFIER_COLUMN,
+        SESSION_COLUMN,
+        COMPARED_FIELDS,
     ),
-    "texas": StateRow("Texas", "88th Legislature (2023)", "L365_run/texas"),
-    "florida": StateRow("Florida", "2023 Regular Session", "L365_run/florida"),
+    "texas": StateRow(
+        "Texas",
+        "88th Legislature (2023)",
+        "L365_run/texas",
+        56768783,
+        "9712b355665973d9415e2da190029f0cfd2792154ef2d7dac5902aecdd704698",
+        TEXAS_MEMBER_SIZES,
+        TEXAS_MEMBER_SUFFIX,
+        IDENTIFIER_COLUMN,
+        SESSION_COLUMN,
+        COMPARED_FIELDS,
+    ),
+    "florida": StateRow(
+        "Florida",
+        "2023 Regular Session",
+        "L365_run/florida",
+        30013509,
+        "29e7079937a2c4919e66652bbe9d1d3521c989d822152b779861b3d286dea2a8",
+        FLORIDA_MEMBER_SIZES,
+        MEMBER_SUFFIX,
+        IDENTIFIER_COLUMN,
+        SESSION_COLUMN,
+        COMPARED_FIELDS,
+    ),
 }
 
 

@@ -1,10 +1,11 @@
-# Enforcement: ml/training/tests/test_train.py tests this file (T-2, T-3, T-11) under
-# form F-T3; Ruff checks it in the python-checks job of CI.
+# Enforcement: ml/training/tests/test_train.py tests this file (T-2, T-3, T-11, T-31
+# and T-32) under form F-T3; Ruff checks it in the python-checks job of CI.
 """Rows, targets and the eval split for the scored fine-tune.
 
 Pure Python, no torch. ``multi_hot`` turns a row's label ids into the float targets
 of a multi-label model. ``split`` holds out a seeded eval set that keeps every
-label. ``load_rows`` reads a ``--data`` JSONL file and checks each row (T-11).
+label and never parts rows whose texts repeat or nearly repeat; ``split_counts``
+checks that. ``load_rows`` reads a ``--data`` JSONL file and checks each row (T-11).
 """
 
 from __future__ import annotations
@@ -12,7 +13,10 @@ from __future__ import annotations
 import importlib.util
 import json
 import random
-from collections.abc import Sequence
+import re
+import sys
+from collections import Counter
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -37,6 +41,34 @@ synthetic = _load_synthetic()
 LABEL_IDS: tuple[str, ...] = tuple(synthetic.LABEL_IDS)
 
 
+def _load_held_out_split() -> ModuleType:
+    """Import ml/labelling/held_out_split.py once, by its path, under one name.
+
+    What the held-out split calls equal has to be equal here too.
+    """
+    name = "ml.labelling.held_out_split"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = TRAINING_DIR.parent / "labelling" / "held_out_split.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load ml/labelling/held_out_split.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+simplify: Callable[[str], str] = _load_held_out_split().simplify
+# A number, also as 1st or 2nd: simplify leaves "0", "0st", "0nd", "0rd" or "0th".
+NUMBER = re.compile("0(st|nd|rd|th)?")
+# A month, in full or in short: in a text it stands for a date.
+MONTH = re.compile(
+    "jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?"
+    "|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?"
+)
+
+
 def multi_hot(labels: Sequence[str]) -> list[float]:
     """Return a 0.0/1.0 vector over ``LABEL_IDS`` with 1.0 at each of ``labels``.
 
@@ -54,16 +86,89 @@ def multi_hot(labels: Sequence[str]) -> list[float]:
     return [1.0 if label in wanted else 0.0 for label in LABEL_IDS]
 
 
+def near_key(text: str) -> str:
+    """Return the simplified text without its numbers and months.
+
+    Texts that differ only in numbers (also as 1st or 2nd) or in the names of months
+    have one key. A text of nothing else keeps its months and a 0 for each number,
+    and one of signs only stays as it is.
+    """
+    simple = " ".join("0" if NUMBER.fullmatch(w) else w for w in simplify(text).split())
+    words = [w for w in simple.split() if w != "0" and not MONTH.fullmatch(w)]
+    return " ".join(words) or simple or text
+
+
+def near(one: str, two: str) -> bool:
+    """Return True if two keys are equal or one letter apart."""
+    if len(one) > len(two):
+        one, two = two, one
+    if len(two) - len(one) > 1:
+        return False
+    at = 0
+    while at < len(one) and one[at] == two[at]:
+        at += 1
+    rest = at if len(one) < len(two) else at + 1
+    return one[rest:] == two[at + 1 :]
+
+
+def text_groups(rows: Sequence[dict[str, Any]]) -> list[list[int]]:
+    """Return for each row the positions of the rows whose texts repeat with it.
+
+    Rows belong together if their keys are ``near``, also by way of a third row.
+    Every pair is compared, so this is for some thousand rows at most.
+    """
+    keys = [near_key(row["text"]) for row in rows]
+    groups = [[index] for index in range(len(rows))]
+    for two in range(len(rows)):
+        for one in range(two):
+            if groups[one] is not groups[two] and near(keys[one], keys[two]):
+                moved = groups[two]
+                groups[one].extend(moved)
+                for index in moved:
+                    groups[index] = groups[one]
+    return groups
+
+
+def split_counts(
+    train: Sequence[dict[str, Any]], eval_rows: Sequence[dict[str, Any]]
+) -> dict[str, int]:
+    """Return counts on a split, with no id and no text.
+
+    The two counts that end in ``_in_train`` are 0 when no repeated text is parted.
+    """
+    rows = [*train, *eval_rows]
+    seen = Counter(row["text"] for row in rows)
+    groups = text_groups(rows)
+    texts = {row["text"] for row in train}
+    keys = [near_key(row["text"]) for row in train]
+    found = [near_key(row["text"]) for row in eval_rows]
+    near_rows = sum(any(near(key, other) for other in keys) for key in found)
+    return {
+        "train": len(train),
+        "eval": len(eval_rows),
+        "rows_with_an_exact_repeat": sum(seen[row["text"]] > 1 for row in rows),
+        "rows_with_a_near_repeat": sum(len(group) > 1 for group in groups),
+        "largest_group": max(len(group) for group in groups),
+        "eval_texts": len({min(group) for group in groups[len(train) :]}),
+        "eval_rows_exact_in_train": sum(row["text"] in texts for row in eval_rows),
+        "eval_rows_near_in_train": near_rows,
+    }
+
+
 def split(
     rows: Sequence[dict[str, Any]], seed: int, eval_size: int
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Return ``(train, eval)``: seeded, disjoint, all rows, every label in eval.
 
-    ``random.Random(seed)`` shuffles the row positions. Walking ``LABEL_IDS`` in
-    order, the first shuffled row that carries a label not yet in eval joins eval;
-    then the next shuffled rows fill eval up to ``eval_size``. Both lists keep the
-    input order. Raises ValueError when ``eval_size`` is smaller than the number of
-    labels present or leaves no row for training.
+    Rows whose texts repeat or nearly repeat (``text_groups``) stay together: they
+    join eval as one group or not at all. ``random.Random(seed)`` shuffles the row
+    positions. Walking ``LABEL_IDS`` in order, each label not yet in eval takes the
+    first shuffled row that carries it and whose group fits, with a place kept for
+    each label still missing; then the next shuffled rows bring their groups, if they
+    fit, until eval has ``eval_size`` rows. With no repeated text that is a draw row
+    by row. Both lists keep the input order. Raises ValueError when ``eval_size`` is
+    smaller than the number of labels present, leaves no row for training, or can't
+    be met with whole groups.
     """
     if isinstance(eval_size, bool) or not isinstance(eval_size, int):
         raise TypeError("eval_size must be an int")
@@ -74,22 +179,28 @@ def split(
         raise ValueError("eval_size leaves no row for training")
     order = list(range(len(rows)))
     random.Random(seed).shuffle(order)
-    held: list[int] = []
-    covered: set[str] = set()
+    groups = text_groups(rows)
+    held: set[int] = set()
+    missing = set(present)
     for label in present:
-        if label in covered:
+        if label not in missing:
             continue
-        pick = next(i for i in order if i not in held and label in rows[i]["labels"])
-        held.append(pick)
-        covered.update(rows[pick]["labels"])
+        for index in order:
+            brings = {name for i in groups[index] for name in rows[i]["labels"]}
+            needed = len(held) + len(groups[index]) + len(missing - brings)
+            if label in rows[index]["labels"] and needed <= eval_size:
+                break
+        else:
+            raise ValueError(f"eval_size {eval_size} has no room for each label")
+        held.update(groups[index])
+        missing -= brings
     for index in order:
-        if len(held) >= eval_size:
-            break
-        if index not in held:
-            held.append(index)
-    held_set = set(held)
-    train = [row for i, row in enumerate(rows) if i not in held_set]
-    eval_rows = [row for i, row in enumerate(rows) if i in held_set]
+        if index not in held and len(held) + len(groups[index]) <= eval_size:
+            held.update(groups[index])
+    if len(held) < eval_size:
+        raise ValueError(f"only {len(held)} of {eval_size} eval rows fit")
+    train = [row for i, row in enumerate(rows) if i not in held]
+    eval_rows = [row for i, row in enumerate(rows) if i in held]
     return train, eval_rows
 
 

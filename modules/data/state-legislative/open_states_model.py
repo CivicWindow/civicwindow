@@ -2,21 +2,20 @@
 
 This is a model of the ticket's stated rules, not the Kotlin connector. It
 asks the API for bills, falls back to the bulk file when the API answers HTTP
-429, and maps each bill to a civic record (L327, v0.1). It works over a
+429, and maps each bill to a civic record (L327, v0.2). It works over a
 transport and a key provider handed to it, so a test can run it on synthetic
 replies. It makes no network call, reads no environment setting, key or file,
 and uses only the standard library. Nothing happens on import.
 
-Waits (marked ``WAITS`` below):
+Settled values and checks:
 
-* P-1 (L326 decides the state): the entry's ``state_name``, ``jurisdiction``
-  and ``session`` values. The model takes them from the caller; none is set
-  here.
-* Input 48 (L325 reads the bulk CSV headers): ``BULK_COLUMNS`` is empty, so
-  the bulk path fails ``bulk_unmapped`` until it is filled. Tests pass a
-  synthetic map.
-* OI-3 (whitespace in identifiers) and OI-5 (the shape of ``id``): checked,
-  never repaired; a failure stops the run.
+* The state (ADR 0010): ``WISCONSIN_2023_2024`` holds the entry's values. The
+  model still takes its entry from the caller.
+* The bulk CSV headers (docs/data/OPENSTATES_SOURCE_NOTES.md, lines 82, 84
+  and 85): ``BULK_COLUMNS`` holds them. A file without one of them fails
+  ``bulk_unmapped``. Most tests pass a synthetic map.
+* Identifier whitespace (an item identifier may hold single inner spaces)
+  and the shape of ``id``: checked, never repaired; a failure stops the run.
 """
 
 import csv
@@ -56,19 +55,30 @@ BAD_ENTRY = "bad_entry"
 LIMITED_STATUS = 429
 # 401 and 403 are key faults and never fall back.
 
-# WAITS input 48: the CSV header of each field. Empty until L325 reads them.
-BULK_COLUMNS = {}
+# The CSV header of each field (OPENSTATES_SOURCE_NOTES.md, lines 82, 84, 85).
+BULK_COLUMNS = {"id": "id", "identifier": "identifier", "title": "title"}
 BULK_FIELDS = ("id", "identifier", "title")
 # ``csv.field_size_limit()``'s default. The model doesn't set it (it
 # is process-wide); the Kotlin's ``BulkReader.FIELD_LIMIT`` holds the same value.
 BULK_FIELD_LIMIT = 131072
 
-# The L327 v0.1 patterns this model writes (schema "pattern" values).
+# The L327 v0.2 patterns this model writes (schema "pattern" values).
 NO_SPACE = re.compile(r"^\S+\Z")
+# An item identifier may hold single spaces between parts that have none.
+ITEM_ID = re.compile(r"^\S+( \S+)*\Z")
 TEXT_LINE = re.compile(r"^\S.*\Z")
 UTC_SECOND = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
 
 ENTRY_KEYS = ("state_name", "jurisdiction", "session", "page_size")
+
+# Wisconsin, 2023-2024 Regular Session (ADR 0010). The session value is the
+# API's identifier in both L325 runs (run_report.json, line 10).
+WISCONSIN_2023_2024 = {
+    "state_name": "Wisconsin",
+    "jurisdiction": "Wisconsin",
+    "session": "2023",
+    "page_size": 10,
+}
 
 
 class ConnectorError(Exception):
@@ -131,7 +141,7 @@ class BulkFile:
 
 
 def check_entry(entry):
-    """Raise ConnectorError unless the entry is complete (WAITS P-1 for values)."""
+    """Raise ConnectorError unless the entry is complete."""
     if not isinstance(entry, dict) or set(entry) != set(ENTRY_KEYS):
         raise ConnectorError(BAD_ENTRY)
     for key in ("state_name", "jurisdiction", "session"):
@@ -199,11 +209,11 @@ def read_text(bill, name, required):
 
 
 def map_bill(entry, bill, retrieved_at):
-    """Map one bill to a civic record (L327 v0.1).
+    """Map one bill to a civic record (L327 v0.2).
 
-    Nothing is stripped or repaired: an identifier with whitespace stops the
-    run (OI-3), an ``id`` of another shape stops it (OI-5), and a title the
-    schema refuses stops it (open point, CONNECTOR_DESIGN.md OP-1).
+    Nothing is stripped or repaired: an identifier with whitespace other than
+    single inner spaces stops the run, an ``id`` of another shape stops it (OI-5),
+    and a title the schema refuses stops it (open point, CONNECTOR_DESIGN.md OP-1).
     ``openstates_url`` is not written to ``official_page_link``.
     """
     if not isinstance(bill, dict):
@@ -211,7 +221,7 @@ def map_bill(entry, bill, retrieved_at):
     source_id = read_text(bill, "id", required=True)
     identifier = read_text(bill, "identifier", required=True)
     title = read_text(bill, "title", required=False)
-    if NO_SPACE.match(source_id) is None or NO_SPACE.match(identifier) is None:
+    if NO_SPACE.match(source_id) is None or ITEM_ID.match(identifier) is None:
         raise ConnectorError(IDENTIFIER_WHITESPACE)
     if BILL_ID_PATTERN.match(source_id) is None:
         raise ConnectorError(UNEXPECTED_SHAPE)

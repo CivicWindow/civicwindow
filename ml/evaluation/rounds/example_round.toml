@@ -1,0 +1,55 @@
+# An example only: the harness refuses a round with example = true.
+# Paths are relative to this file. Nothing that decides a figure has a default. A round
+# that runs must give each key that is commented out here, except validation_records,
+# which is optional, and the owner and settled keys, which only a held-out read needs.
+example = true
+round_id = "example"
+code_commit = "<commit>"
+evaluate_test = false
+# threshold = <between 0 and 1, fixed before the held-out records are read>
+topics = [
+    "housing",
+    "zoning",
+    "transportation",
+    "utilities",
+    "taxes",
+    "schools",
+    "public_space",
+    "development",
+    "local_services",
+    "government_elections",
+    "courts_justice",
+    "health",
+    "business_work",
+]
+precision = "fp32"            # fp32 or fp16
+# max_length = <as in training_config>
+# batch_size = <as in training_config>
+training_config = "<folder>/config_labels_1.toml"   # settings of the training run
+labels = "<folder>/labels_300.jsonl"
+labels_sha256 = "<sha256>"
+labels_header = "<folder>/labels_300_header.json"   # must name topic list version 1
+labels_header_sha256 = "<sha256>"
+split = "<folder>/split_300.csv"
+split_sha256 = "<sha256>"
+corpus = "<folder>/corpus.jsonl"
+corpus_sha256 = "<sha256>"
+# validation_records = "<folder>/validation.csv"   # client,id; training side only
+bootstrap_resamples = 10000   # proposed
+bootstrap_seed = 20260202
+# result_seed = <the seed of the checkpoint whose score is the result>
+
+# For a held-out read, set evaluate_test = true and give the owner's file, the one
+# that the lead-labels command writes, and the settled file that it was given:
+# owner_file = "<folder>/lead_labels_100.jsonl"
+# owner_file_sha256 = "<sha256>"
+# settled_file = "<folder>/settled_owner.csv"
+# settled_file_sha256 = "<sha256>"
+
+# One table, or five: one for each training seed.
+[[checkpoints]]
+seed = 1
+folder = "<checkpoint folder>"
+weights_sha256 = "<sha256 of model.safetensors>"
+score_file = "<folder>/score.json"   # of the training run that wrote the checkpoint
+score_file_sha256 = "<sha256>"

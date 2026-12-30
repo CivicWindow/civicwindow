@@ -3,7 +3,8 @@
 """Pure-Python multi-label scores for the scored fine-tune.
 
 No scikit-learn, so the lock stays as it was pinned. ``score`` gives per-topic
-precision, recall and F1, micro F1 and macro F1 on a held-out split. ``compare``
+precision, recall and F1, micro F1 and macro F1 for one set of rows.
+``threshold_table`` gives the figures that a threshold is chosen from. ``compare``
 checks two metrics blocks against the repeat tolerance.
 """
 
@@ -72,6 +73,42 @@ def score(
         "macro_f1": sum(t["f1"] for t in per_topic.values()) / width,
         "eval_rows": len(y_true),
     }
+
+
+def threshold_table(
+    y_true: Sequence[Sequence[float]],
+    y_prob: Sequence[Sequence[float]],
+    thresholds: Sequence[float],
+    labels: Sequence[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Return the figures that a threshold is chosen from, one entry for each.
+
+    An entry has the metrics of ``score`` at its threshold. A result is one row with
+    one topic. Over all results an entry also has ``micro_precision``,
+    ``micro_recall`` and ``share_below``, the share with a probability below the
+    threshold. ``rows_without_topic`` counts the rows with every topic below it.
+    """
+    table: list[dict[str, Any]] = []
+    for threshold in thresholds:
+        metrics = score(y_true, y_prob, threshold, labels)
+        results = [
+            (int(truth), prob >= threshold)
+            for row_t, row_p in zip(y_true, y_prob, strict=True)
+            for truth, prob in zip(row_t, row_p, strict=True)
+        ]
+        shown = sum(above for _, above in results)
+        hits = sum(truth for truth, above in results if above)
+        table.append(
+            {
+                "threshold": threshold,
+                "metrics": metrics,
+                "micro_precision": _ratio(hits, shown),
+                "micro_recall": _ratio(hits, sum(truth for truth, _ in results)),
+                "share_below": _ratio(len(results) - shown, len(results)),
+                "rows_without_topic": sum(max(row) < threshold for row in y_prob),
+            }
+        )
+    return table
 
 
 def _flatten(block: Mapping[str, Any], prefix: str = "") -> dict[str, float]:

@@ -24,7 +24,9 @@ import org.junit.Test
 // step against an in-memory stand-in. The stand-in copies the insert-if-absent rule, so these tests
 // say nothing about the Room query or transaction. Every record is made up.
 
-private class FakeStorage : LocalStorage, RetrievalLog {
+private class FakeStorage :
+    LocalStorage,
+    RetrievalLog {
     val events = mutableListOf<FetchEvent>()
     val records = mutableListOf<StoredRecord>()
     var failOnSourceId: String? = null
@@ -68,7 +70,7 @@ private class FakeStorage : LocalStorage, RetrievalLog {
     override suspend fun sourceStatus(
         sourceKey: String,
         now: String,
-        staleAfterSeconds: Long,
+        staleAfterSeconds: Long
     ): SourceStatus =
         computeSourceStatus(sourceKey, listOutcomes(sourceKey), now, staleAfterSeconds)
 
@@ -100,19 +102,19 @@ class NormalizerTest {
         sourceId = sourceId,
         sourceLink = "https://example.invalid/api/matters/$sourceId",
         retrievedAt = "2026-12-01T10:00:00Z",
-        title = title,
+        title = title
     )
 
     private fun result(
         records: List<ConnectorRecord>,
         failureClass: String? = null,
-        hour: Int = 10,
+        hour: Int = 10
     ) = ConnectorResult(
         sourceKey = "examplesource",
         jurisdictionName = "Example City",
         finishedAt = "2026-12-01T%02d:00:00Z".format(hour),
         records = records,
-        failureClass = failureClass,
+        failureClass = failureClass
     )
 
     @Test
@@ -132,7 +134,7 @@ class NormalizerTest {
             "https://example.invalid/api/matters/556",
             null,
             "Café señal",
-            "5 € per ride",
+            "5 € per ride"
         )
         val expected = "municipality=12:Example City\nsource_id=3:556\n" +
             "source_link=39:https://example.invalid/api/matters/556\n" +
@@ -147,6 +149,10 @@ class NormalizerTest {
         assertEquals("d9a880066dfd01c18278ca42afa24e93f61f277a279290ac5075466df1344f0f", absent)
         val empty = contentHashOf("Example City", "556", link, null, "", null)
         assertEquals("db17af6f74718a4cef411156e4ef565e1f20beb4582ea068fc959d1526237cc6", empty)
+        // Vector v5 of normalization_hash_vectors.json.
+        val spaced = contentHashOf("Example City", "556", link, "AB 1", null, null)
+        assertEquals("1d8b0ae2aa3a6ea72e14c9c17612c881c7de1b6320dcc1283e2c5252f229d872", spaced)
+        assertNotEquals(spaced, contentHashOf("Example City", "556", link, "AB1", null, null))
     }
 
     @Test
@@ -155,7 +161,7 @@ class NormalizerTest {
         val other = record().copy(
             retrievedAt = "2026-12-02T10:00:00Z",
             bodyName = "A body",
-            meetingDate = "2026-12-02",
+            meetingDate = "2026-12-02"
         )
         val withExcluded = planNormalization(result(listOf(other))).records.single()
         assertEquals(plain.contentHash, withExcluded.contentHash)
@@ -165,7 +171,7 @@ class NormalizerTest {
     fun identicalInputsGiveOneRecordAndKeepTheFirstEvent() = runBlocking {
         val first = normalizer.normalize(result(listOf(record())))
         val second = normalizer.normalize(
-            result(listOf(record().copy(retrievedAt = "2026-12-02T10:00:00Z")), hour = 11),
+            result(listOf(record().copy(retrievedAt = "2026-12-02T10:00:00Z")), hour = 11)
         )
         assertEquals(1, first.plan.event.recordCount)
         assertEquals(1, second.plan.event.recordCount)
@@ -212,11 +218,45 @@ class NormalizerTest {
             record().copy(sourceLink = "http://example.invalid/a") to "bad_source_link",
             record().copy(retrievedAt = null) to "missing_retrieved_at",
             record().copy(retrievedAt = "2026-12-01") to "bad_retrieved_at",
-            record().copy(municipality = "Other City") to WRONG_JURISDICTION,
+            record().copy(municipality = "Other City") to WRONG_JURISDICTION
         )
         for ((refused, reason) in cases) {
             assertEquals(reason, rejectionReason(refused, "Example City"))
         }
+    }
+
+    @Test
+    fun itemIdentifierAllowsOnlySingleInnerSpaces() {
+        for (identifier in listOf("AB 1", "7.a", "AB")) {
+            val accepted = record().copy(itemIdentifier = identifier)
+            assertNull(identifier, rejectionReason(accepted, "Example City"))
+        }
+        // The 28 code points that Python's `\s` takes as whitespace, other than U+0020,
+        // written as escapes and never as raw characters.
+        val spaces = listOf(
+            "\u0009", "\u000A", "\u000B", "\u000C", "\u000D",
+            "\u001C", "\u001D", "\u001E", "\u001F",
+            "\u0085", "\u00A0", "\u1680",
+            "\u2000", "\u2001", "\u2002", "\u2003", "\u2004", "\u2005",
+            "\u2006", "\u2007", "\u2008", "\u2009", "\u200A",
+            "\u2028", "\u2029", "\u202F", "\u205F", "\u3000"
+        )
+        assertEquals(28, spaces.size)
+        val refused = listOf("AB  1", " AB1", "AB1 ", "AB 1\n") + spaces.map { "AB" + it + "1" }
+        for (identifier in refused) {
+            val changed = record().copy(itemIdentifier = identifier)
+            val reason = rejectionReason(changed, "Example City")
+            assertEquals(identifier.map { it.code }.toString(), "bad_item_identifier", reason)
+        }
+    }
+
+    @Test
+    fun itemIdentifierLongSingleSpacedIsAccepted() {
+        // 20,001 characters in 10,001 parts. A pattern that recurses once per part could
+        // overflow the stack here; nothing in Normalizer.kt limits the length first.
+        val long = "A" + " A".repeat(10_000)
+        val accepted = record().copy(itemIdentifier = long)
+        assertNull(rejectionReason(accepted, "Example City"))
     }
 
     @Test
@@ -237,7 +277,7 @@ class NormalizerTest {
             "order_violation",
             "not_https",
             "bad_entry",
-            "something_new",
+            "something_new"
         )
         for (failure in classes) {
             val done = normalizer.normalize(result(listOf(record()), failure))
@@ -256,7 +296,7 @@ class NormalizerTest {
             "network_error",
             "incomplete_response",
             "response_too_large",
-            "http_503",
+            "http_503"
         )
         for (failure in classes) {
             val done = normalizer.normalize(result(listOf(record(), record("5 6")), failure))
@@ -317,11 +357,11 @@ class NormalizerTest {
         val full = record().copy(
             officialPageLink = "https://example.invalid/page",
             bodyName = "A body",
-            meetingDate = "2026-12-01",
+            meetingDate = "2026-12-01"
         )
         assertEquals(
             setOf("official_page_link", "body_name", "meeting_date"),
-            planNormalization(result(listOf(full))).fieldsNotStored,
+            planNormalization(result(listOf(full))).fieldsNotStored
         )
     }
 }

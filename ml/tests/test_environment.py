@@ -1,6 +1,5 @@
 # Enforcement: pytest runs this file and Ruff checks it, both in the python-checks
-# job of CI; the job first runs on the first pull request after the repository is
-# published, and review is the check until then.
+# job of CI.
 """Checks that the Python environment is the one the project pins: Python 3.12.
 
 Each test fails under the behavior it names: running on another interpreter, or

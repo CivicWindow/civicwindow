@@ -1,4 +1,4 @@
-"""Tests for ml/corpus/source_link.py: synthetic ids, no real host, no network."""
+"""Tests for ml/corpus/source_link.py: synthetic ids, no network."""
 
 from __future__ import annotations
 
@@ -109,14 +109,17 @@ def test_accepted_values_pass_through_unchanged():
     assert build("seattle", 7, upper) == f"https://example.invalid/seattle/7/{upper}"
 
 
-def test_the_pattern_constant_is_pending_or_an_http_link():
-    """Check either state of the constant, so setting it changes only the constant."""
-    if source_link.SOURCE_LINK_PATTERN is None:
-        with pytest.raises(source_link.PatternPendingError):
-            source_link.source_link("madison", 1001, GUID)
-    else:
-        link = source_link.source_link("madison", 1001, GUID)
-        assert link.startswith(("https://", "http://"))
+def test_the_pattern_gives_the_records_api_address():
+    """Check the constant builds the address that the connector requests."""
+    link = source_link.source_link("madison", 1001, GUID)
+    assert link == "https://webapi.legistar.com/v1/madison/matters/1001"
+
+
+def test_no_link_is_built_without_a_pattern(monkeypatch):
+    """Check a constant of None is refused, and not replaced by a guess."""
+    monkeypatch.setattr(source_link, "SOURCE_LINK_PATTERN", None)
+    with pytest.raises(source_link.PatternPendingError):
+        source_link.source_link("madison", 1001, GUID)
 
 
 @pytest.mark.parametrize(

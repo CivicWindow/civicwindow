@@ -16,9 +16,8 @@ import org.junit.Test
 // a device. Every record is made up. The pair hashes and vectors are made-up labels, not a chosen
 // model, companion set or dimension.
 //
-// Not covered here: a fetch event id written to the database and read back by a search. That needs
-// L333's storeRetrieval with a real event; add it at Phase B. The refresh-state test uses a fake
-// SearchDao with chosen event ids instead.
+// The refresh state is tested twice: with chosen event ids over a fake SearchDao, and with
+// retrievals that storeRetrieval wrote, read back through RetrievalLogRefreshLookup.
 
 class RecordSearchTest {
     private lateinit var database: LocalDatabase
@@ -29,7 +28,7 @@ class RecordSearchTest {
     fun createDatabase() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).build()
-        storage = RoomLocalStorage(database.dao(), database.filterDao())
+        storage = RoomLocalStorage(database.dao(), database.filterDao(), database.fetchEventDao())
         search = RoomRecordSearch(database.searchDao()) { RefreshState.SourceUnknown }
     }
 
@@ -44,7 +43,7 @@ class RecordSearchTest {
         sourceLink = "https://example.invalid/$id",
         retrievedAt = "2026-01-02T00:00:00Z",
         title = title,
-        text = text,
+        text = text
     )
 
     private suspend fun found(query: String): List<String> =
@@ -63,10 +62,12 @@ class RecordSearchTest {
         database.openHelper.writableDatabase.execSQL(statement)
     }
 
-    private fun embeddingCount(): Long =
-        database.openHelper.writableDatabase
-            .query("SELECT COUNT(*) FROM record_embedding")
-            .use { it.moveToFirst(); it.getLong(0) }
+    private fun embeddingCount(): Long = database.openHelper.writableDatabase
+        .query("SELECT COUNT(*) FROM record_embedding")
+        .use {
+            it.moveToFirst()
+            it.getLong(0)
+        }
 
     private fun checkIndex() {
         sql("INSERT INTO agenda_item_fts(agenda_item_fts) VALUES('integrity-check')")
@@ -216,7 +217,7 @@ class RecordSearchTest {
         // A 4-byte blob under dimension 2, written around storeEmbedding.
         sql(
             "INSERT INTO record_embedding (agenda_item_id, model_sha256, companions_sha256, " +
-                "dimension, vector) VALUES ($other, '$MODEL_A', '$COMPANIONS_A', 2, X'0000803F')",
+                "dimension, vector) VALUES ($other, '$MODEL_A', '$COMPANIONS_A', 2, X'0000803F')"
         )
         val inBlob = assertThrows(VectorDimensionMismatch::class.java) {
             runBlocking { search.searchSimilar(MODEL_A, COMPANIONS_A, floatArrayOf(1f, 0f), 10) }
@@ -252,8 +253,8 @@ class RecordSearchTest {
             3L to RefreshState.Source(
                 "gamma-example",
                 "2026-01-05T00:00:00Z",
-                "2026-01-06T00:00:00Z",
-            ),
+                "2026-01-06T00:00:00Z"
+            )
         )
         val eventIds = listOf(1L, 2L, 3L, null, 99L)
         val fake = FixedSearchDao(eventIds)
@@ -266,6 +267,42 @@ class RecordSearchTest {
         for (results in listOf(words, vectors)) {
             assertEquals(eventIds, results.map { it.record.fetchEventId })
             assertEquals(expected, results.map { it.refresh })
+        }
+    }
+
+    @Test
+    fun theLastSuccessfulRefreshComesFromTheStoredRetrievals() = runBlocking {
+        val log = storage as RetrievalLog
+        val lookup = RetrievalLogRefreshLookup(log, { "2026-01-05T00:00:00Z" }, 86_400)
+        val real = RoomRecordSearch(database.searchDao(), lookup)
+
+        suspend fun retrieve(source: String, time: String, id: String) {
+            val event = FetchEvent(source, time, RetrievalOutcome.SUCCESS, recordCount = 1)
+            storage.storeRetrieval(event, listOf(record(id, title = "harbor $id")))
+        }
+        retrieve("alpha-example", "2026-01-01T00:00:00Z", "a")
+        retrieve("beta-example", "2026-01-02T00:00:00Z", "b")
+        retrieve("alpha-example", "2026-01-03T00:00:00Z", "c")
+        log.recordOutcome(
+            FetchEvent("alpha-example", "2026-01-04T00:00:00Z", RetrievalOutcome.FAILED, "timeout")
+        )
+        // This record came with no retrieval, so its source is unknown.
+        storage.storeRecord(record("d", title = "harbor d"))
+
+        val words = real.searchText("harbor", 10)
+        for (result in words) {
+            real.storeEmbedding(result.agendaItemId, MODEL_A, COMPANIONS_A, floatArrayOf(1f, 0f))
+        }
+        val vectors = real.searchSimilar(MODEL_A, COMPANIONS_A, floatArrayOf(1f, 0f), 10)
+
+        val alpha = RefreshState.Source("alpha-example", "2026-01-03T00:00:00Z", null)
+        val beta = RefreshState.Source("beta-example", "2026-01-02T00:00:00Z", null)
+        for (results in listOf(words, vectors)) {
+            assertEquals(listOf("a", "b", "c", "d"), results.map { it.record.sourceId })
+            assertEquals(
+                listOf(alpha, beta, alpha, RefreshState.SourceUnknown),
+                results.map { it.refresh }
+            )
         }
     }
 
@@ -283,7 +320,7 @@ class RecordSearchTest {
                 fetchEventId = eventId,
                 itemIdentifier = null,
                 title = "harbor",
-                text = null,
+                text = null
             )
         }
 
@@ -294,19 +331,18 @@ class RecordSearchTest {
 
         override suspend fun embeddingsOfPair(
             modelSha256: String,
-            companionsSha256: String,
+            companionsSha256: String
         ): List<RecordEmbeddingEntity> = rows.map {
             RecordEmbeddingEntity(
                 agendaItemId = it.agendaItemId,
                 modelSha256 = modelSha256,
                 companionsSha256 = companionsSha256,
                 dimension = 2,
-                vector = SearchVectors.toBytes(floatArrayOf(1f, 0f)),
+                vector = SearchVectors.toBytes(floatArrayOf(1f, 0f))
             )
         }
 
-        override suspend fun dimensionOfPair(modelSha256: String, companionsSha256: String): Int =
-            2
+        override suspend fun dimensionOfPair(modelSha256: String, companionsSha256: String): Int = 2
 
         override suspend fun countSearchableItems(agendaItemId: Long): Int = 1
 

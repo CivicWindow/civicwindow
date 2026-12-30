@@ -1,16 +1,17 @@
 package org.civicwindow.data.statelegislative
 
 import kotlinx.coroutines.test.runTest
+import org.civicwindow.data.normalization.ConnectorRecord
+import org.civicwindow.data.normalization.contentHashOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Not compiled or run by any role build until BLD-1 and this module's build file are both
-// merged. JVM unit tests over a fake transport; the same cases as
-// tests/test_open_states_model.py, except its L327-checker and Kotlin-text tests,
-// which only Python can run. Every bill is made up; the key below is a
+// JVM unit tests over a fake transport; the same cases as tests/test_open_states_model.py,
+// except its L327-checker and Kotlin-text tests, which only Python can run. Every bill is
+// made up; the key below is a
 // placeholder, not key-shaped. runTest (kotlinx-coroutines-test, added by
 // civicwindow.testing) is used; no test waits on time.
 
@@ -47,7 +48,7 @@ private fun jsonText(value: String?): String {
 
 private class FakeTransport(
     private val bills: List<Triple<String, String, String?>>,
-    private val first: Any? = null,
+    private val first: Any? = null
 ) : HttpTransport {
     val calls = mutableListOf<HttpRequest>()
 
@@ -82,11 +83,20 @@ private fun bulkFile(): BulkFile {
     return BulkFile(text.toByteArray(Charsets.UTF_8), OBTAINED_AT)
 }
 
+private fun contentHash(record: ConnectorRecord) = contentHashOf(
+    record.municipality!!,
+    record.sourceId!!,
+    record.sourceLink!!,
+    record.itemIdentifier,
+    record.title,
+    record.text
+)
+
 class OpenStatesClientTest {
     private fun client(
         transport: HttpTransport,
         key: String? = PLACEHOLDER,
-        columns: BulkColumns? = COLUMNS,
+        columns: BulkColumns? = COLUMNS
     ) = OpenStatesClient(ENTRY, { key }, transport, { CLOCK_TIME }, columns)
 
     @Test
@@ -129,7 +139,7 @@ class OpenStatesClientTest {
             HttpReply(500, ByteArray(0)),
             HttpReply(302, ByteArray(0)),
             HttpReply(200, "not json".toByteArray()),
-            TransportException(),
+            TransportException()
         )
         for (first in firsts) {
             val result = client(FakeTransport(BILLS, first)).collect(10)
@@ -178,11 +188,54 @@ class OpenStatesClientTest {
     }
 
     @Test
-    fun bulkWaitsForTheRealHeaders() = runTest {
+    fun anEmptyColumnMapIsRefused() = runTest {
         val transport = FakeTransport(BILLS, HttpReply(429, ByteArray(0)))
         val result = client(transport, columns = BulkColumns.EMPTY).collect(10, bulkFile())
         assertEquals("bulk_unmapped", result.failureClass)
         assertTrue(result.records.isEmpty())
+    }
+
+    /** The client's own column map reads a file with the real headers. */
+    @Test
+    fun theDefaultColumnsReadTheRealHeaders() = runTest {
+        val text = "id,identifier,title\r\n" +
+            "ocd-bill/synthetic-0001,SYN1,A synthetic bill one\r\n" +
+            "ocd-bill/synthetic-0002,SYN2,A synthetic bill two\r\n"
+        val bulk = BulkFile(text.toByteArray(Charsets.UTF_8), OBTAINED_AT)
+        val transport = FakeTransport(BILLS, HttpReply(429, ByteArray(0)))
+        val made = OpenStatesClient(ENTRY, { PLACEHOLDER }, transport, { CLOCK_TIME })
+        val result = made.collect(10, bulk)
+        assertNull(result.failureClass)
+        assertEquals(CollectPath.BULK, result.path)
+        assertEquals(
+            listOf("ocd-bill/synthetic-0001" to "SYN1", "ocd-bill/synthetic-0002" to "SYN2"),
+            result.records.map { it.sourceId to it.itemIdentifier }
+        )
+        assertEquals(
+            listOf("A synthetic bill one", "A synthetic bill two"),
+            result.records.map { it.title }
+        )
+    }
+
+    /** A file without the mapped names is refused, never read by position. */
+    @Test
+    fun theDefaultColumnsRefuseOtherHeaders() = runTest {
+        val transport = FakeTransport(BILLS, HttpReply(429, ByteArray(0)))
+        val made = OpenStatesClient(ENTRY, { PLACEHOLDER }, transport, { CLOCK_TIME })
+        val result = made.collect(10, bulkFile())
+        assertEquals(OpenStatesResult(emptyList(), "bulk_unmapped", CollectPath.BULK), result)
+    }
+
+    /** The settled entry is accepted, and its values reach the address. */
+    @Test
+    fun theSettledEntryIsAccepted() = runTest {
+        val transport = FakeTransport(BILLS)
+        val entry = OpenStatesEntry.WISCONSIN_2023_2024
+        assertEquals("Wisconsin", entry.stateName)
+        OpenStatesClient(entry, { PLACEHOLDER }, transport, { CLOCK_TIME }).collect(1)
+        val url = transport.calls.single().url
+        assertTrue(url.contains("jurisdiction=Wisconsin"))
+        assertTrue(url.contains("session=2023"))
     }
 
     @Test
@@ -210,8 +263,22 @@ class OpenStatesClientTest {
         assertEquals(10, fromApi.size)
         assertEquals(
             fromApi.map { it.sourceId to it.itemIdentifier },
-            fromBulk.map { it.sourceId to it.itemIdentifier },
+            fromBulk.map { it.sourceId to it.itemIdentifier }
         )
+    }
+
+    @Test
+    fun aSingleInnerSpaceIsKeptByApiAndBulk() = runTest {
+        val bills = listOf(bill(1, identifier = "AB 1"))
+        val header = "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_extra"
+        val row = "ocd-bill/synthetic-0001,AB 1,A synthetic bill 1,x"
+        val file = BulkFile("$header\r\n$row\r\n".toByteArray(Charsets.UTF_8), OBTAINED_AT)
+        val fromApi = client(FakeTransport(bills)).collect(1).records.single()
+        val limited = FakeTransport(bills, HttpReply(429, ByteArray(0)))
+        val fromBulk = client(limited).collect(1, file).records.single()
+        assertEquals("AB 1", fromApi.itemIdentifier)
+        assertEquals("AB 1", fromBulk.itemIdentifier)
+        assertEquals(contentHash(fromApi), contentHash(fromBulk))
     }
 
     @Test
@@ -229,7 +296,9 @@ class OpenStatesClientTest {
     @Test
     fun nothingIsRepaired() = runTest {
         val cases = listOf(
-            Triple("ocd-bill/synthetic-0001", "AB 1", "t") to "identifier_whitespace",
+            Triple("ocd-bill/synthetic-0001", "AB  1", "t") to "identifier_whitespace",
+            Triple("ocd-bill/synthetic-0001", " AB1", "t") to "identifier_whitespace",
+            Triple("ocd-bill/synthetic-0001", "AB1 ", "t") to "identifier_whitespace",
             // [GK]: a no-break space and U+001F are whitespace to Python's `\S`.
             Triple("ocd-bill/synthetic-0001", "AB" + 0xA0.toChar() + "1", "t") to
                 "identifier_whitespace",
@@ -237,7 +306,7 @@ class OpenStatesClientTest {
             Triple("ocd-bill/synthetic 1", "AB1", "t") to "identifier_whitespace",
             Triple("synthetic-0001", "AB1", "t") to "unexpected_shape",
             Triple("ocd-bill/synthetic-0001", "AB1", " leading") to "title_shape",
-            Triple("ocd-bill/synthetic-0001", "AB1", "two\nlines") to "title_shape",
+            Triple("ocd-bill/synthetic-0001", "AB1", "two\nlines") to "title_shape"
         )
         for ((bill, failure) in cases) {
             val result = client(FakeTransport(listOf(bill))).collect(1)
@@ -252,7 +321,7 @@ class OpenStatesClientTest {
         val titles = listOf(
             "one\rtwo",
             "one" + 0x2028.toChar() + "two",
-            "one" + 0x85.toChar() + "two",
+            "one" + 0x85.toChar() + "two"
         )
         for (title in titles) {
             val bill = Triple("ocd-bill/synthetic-0001", "AB1", title)
@@ -300,7 +369,7 @@ class OpenStatesClientTest {
             Triple(
                 "ocd-bill/synthetic-0001,AB1,t,x\r\nocd-bill/synthetic-0002,AB2,\"open\r\n",
                 null,
-                "t",
+                "t"
             ),
             // The field limit, and a bad field after the wanted row still fails.
             Triple("ocd-bill/synthetic-0001,AB1,$AT_LIMIT,x\r\n", null, AT_LIMIT),
@@ -308,8 +377,8 @@ class OpenStatesClientTest {
             Triple(
                 "ocd-bill/synthetic-0001,AB1,t,x\r\nocd-bill/synthetic-0002,AB2,${AT_LIMIT}a,x\r\n",
                 "bad_data",
-                null,
-            ),
+                null
+            )
         )
         for ((rows, failure, title) in cases) {
             val bulk = BulkFile((header + rows).toByteArray(Charsets.UTF_8), OBTAINED_AT)
@@ -331,7 +400,7 @@ class OpenStatesClientTest {
         val cases = listOf(
             "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_title\r\n" to
                 "bulk_unmapped",
-            "synthetic_bill_id,synthetic_identifier,synthetic_title,x,x\r\n" to null,
+            "synthetic_bill_id,synthetic_identifier,synthetic_title,x,x\r\n" to null
         )
         for ((header, failure) in cases) {
             val text = header + "ocd-bill/synthetic-0001,AB1,t,t\r\n"
@@ -355,7 +424,7 @@ class OpenStatesClientTest {
             "http://v3.openstates.org/bills",
             "https://openstates.org/bills",
             "https://v3.openstates.org:8443/bills",
-            "https://v3.openstates.org/bills?apikey=x",
+            "https://v3.openstates.org/bills?apikey=x"
         )
         for (url in refused) assertFalse(OpenStatesClient.isAllowedAddress(url))
     }

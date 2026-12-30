@@ -1,0 +1,9 @@
+# Five findings of one commit of role/ai-ml. Each value is the SHA-256 of a model file, not a key.
+# Approved by the project owner on 2026-12-23.
+# The project owner's exception to what .gitleaks.toml says an entry is for.
+# The reference file was rewritten since. Nothing else is excepted.
+5fa91d719b722f759f398e9765abf7fcba44f295:ml/training/checkpoint_reference.json:generic-api-key:13
+5fa91d719b722f759f398e9765abf7fcba44f295:ml/training/checkpoint_reference.json:generic-api-key:14
+5fa91d719b722f759f398e9765abf7fcba44f295:ml/training/checkpoint_reference.json:generic-api-key:23
+5fa91d719b722f759f398e9765abf7fcba44f295:ml/training/checkpoint_reference.json:generic-api-key:24
+5fa91d719b722f759f398e9765abf7fcba44f295:ml/training/checkpoint_reference.json:generic-api-key:25

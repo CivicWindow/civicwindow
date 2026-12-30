@@ -1,1 +1,68 @@
-{"approved_municipalities": []}
+{
+  "approved_municipalities": [
+    {
+      "client": "madison",
+      "api_root": "https://webapi.legistar.com/v1",
+      "municipality": "Madison",
+      "authority": "City of Madison, Wisconsin: the feed lists the city's own bodies, such as the Common Council. Supported by ADR 0010 (L323), not final until ADR 0010 is Accepted.",
+      "access_method": "legistar-web-api-no-token",
+      "version": "v0.1",
+      "owner": "Data Integration/Platform",
+      "health_policy": {
+        "pause_seconds": 1.0,
+        "max_retries": 2,
+        "timeout_seconds": 30.0,
+        "max_body_bytes": 20000000,
+        "page_size": 50
+      }
+    },
+    {
+      "client": "seattle",
+      "api_root": "https://webapi.legistar.com/v1",
+      "municipality": "Seattle",
+      "authority": "City of Seattle, Washington: the feed lists the city's own bodies, such as the City Council. Supported by ADR 0010 (L323), not final until ADR 0010 is Accepted.",
+      "access_method": "legistar-web-api-no-token",
+      "version": "v0.1",
+      "owner": "Data Integration/Platform",
+      "health_policy": {
+        "pause_seconds": 1.0,
+        "max_retries": 2,
+        "timeout_seconds": 30.0,
+        "max_body_bytes": 20000000,
+        "page_size": 50
+      }
+    },
+    {
+      "client": "charlottenc",
+      "api_root": "https://webapi.legistar.com/v1",
+      "municipality": "Charlotte",
+      "authority": "City of Charlotte, North Carolina: an owner-verified Legistar client whose feed lists a city council and its committees. Supported by ADR 0010 (L361), not final until ADR 0010 is Accepted.",
+      "access_method": "legistar-web-api-no-token",
+      "version": "v0.1",
+      "owner": "Data Integration/Platform",
+      "health_policy": {
+        "pause_seconds": 1.0,
+        "max_retries": 2,
+        "timeout_seconds": 30.0,
+        "max_body_bytes": 20000000,
+        "page_size": 50
+      }
+    },
+    {
+      "client": "austintexas",
+      "api_root": "https://webapi.legistar.com/v1",
+      "municipality": "Austin",
+      "authority": "City of Austin, Texas: the feed lists the city's own bodies, such as the City Council. Supported by ADR 0010 (L361), not final until ADR 0010 is Accepted.",
+      "access_method": "legistar-web-api-no-token",
+      "version": "v0.1",
+      "owner": "Data Integration/Platform",
+      "health_policy": {
+        "pause_seconds": 1.0,
+        "max_retries": 2,
+        "timeout_seconds": 30.0,
+        "max_body_bytes": 20000000,
+        "page_size": 50
+      }
+    }
+  ]
+}
