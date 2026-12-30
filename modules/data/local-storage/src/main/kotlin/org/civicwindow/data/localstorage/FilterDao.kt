@@ -25,7 +25,7 @@ data class FilteredRecordRow(
     @ColumnInfo(name = "item_identifier") val itemIdentifier: String?,
     @ColumnInfo(name = "title") val title: String?,
     @ColumnInfo(name = "text") val text: String?,
-    @ColumnInfo(name = "fetch_event_id") val fetchEventId: Long?,
+    @ColumnInfo(name = "fetch_event_id") val fetchEventId: Long?
 )
 
 @Dao
@@ -47,7 +47,7 @@ abstract class FilterDao {
         LEFT JOIN agenda_item AS ai ON ai.source_artifact_id = sa.id
         WHERE (:jurisdictionName IS NULL OR j.name = :jurisdictionName)
         ORDER BY sa.id, ai.id
-        """,
+        """
     )
     abstract suspend fun filterByJurisdiction(jurisdictionName: String?): List<FilteredRecordRow>
 }

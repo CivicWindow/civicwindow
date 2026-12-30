@@ -15,7 +15,7 @@ enum class RetrievalOutcome {
     SUCCESS,
     EMPTY_SUCCESS,
     FAILED,
-    MISSING_MODEL,
+    MISSING_MODEL
 }
 
 /** One outcome to store. `sourceKey` is the registry entry's `client` value. */
@@ -25,14 +25,14 @@ data class FetchEvent(
     val outcome: RetrievalOutcome,
     val failureClass: String? = null,
     val recordCount: Int = 0,
-    val rejectedCount: Int = 0,
+    val rejectedCount: Int = 0
 )
 
 /** Whether a source's last success is recent enough for the caller's threshold. */
 enum class Freshness {
     NEVER_SUCCEEDED,
     FRESH,
-    STALE,
+    STALE
 }
 
 /** What the log knows about one source. Every time is a stored `finishedAt` value. */
@@ -42,7 +42,7 @@ data class SourceStatus(
     val lastSuccessAt: String?,
     val suspectEmptySince: String?,
     val modelMissingSince: String?,
-    val freshness: Freshness,
+    val freshness: Freshness
 )
 
 /** The name of each rule that refuses an input. */
@@ -60,7 +60,7 @@ enum class FetchRule {
     RECORDS_REQUIRE_STORE_RETRIEVAL,
     RECORD_COUNT_MISMATCH,
     CALLER_SET_FETCH_EVENT_ID,
-    NEGATIVE_THRESHOLD,
+    NEGATIVE_THRESHOLD
 }
 
 /** An input was refused. Nothing was written. */
@@ -84,7 +84,7 @@ interface RetrievalLog {
 }
 
 private val TIME_FORM = Regex(
-    "(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z",
+    "(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z"
 )
 
 private fun refuseIf(condition: Boolean, rule: FetchRule) {
@@ -114,13 +114,16 @@ fun validateFetchEvent(event: FetchEvent) {
             refuseIf(hasClass, FetchRule.SUCCESS_WITH_FAILURE_CLASS)
             refuseIf(event.recordCount == 0, FetchRule.SUCCESS_WITHOUT_RECORDS)
         }
+
         RetrievalOutcome.EMPTY_SUCCESS -> {
             refuseIf(hasClass, FetchRule.EMPTY_SUCCESS_WITH_FAILURE_CLASS)
             refuseIf(hasCounts, FetchRule.EMPTY_SUCCESS_WITH_COUNTS)
         }
+
         RetrievalOutcome.FAILED -> {
             refuseIf(event.failureClass.isNullOrBlank(), FetchRule.FAILED_WITHOUT_FAILURE_CLASS)
         }
+
         RetrievalOutcome.MISSING_MODEL -> {
             refuseIf(hasClass, FetchRule.MISSING_MODEL_WITH_FAILURE_CLASS)
             refuseIf(hasCounts, FetchRule.MISSING_MODEL_WITH_COUNTS)
@@ -158,7 +161,7 @@ fun computeSourceStatus(
     sourceKey: String,
     events: List<FetchEvent>,
     now: String,
-    staleAfterSeconds: Long,
+    staleAfterSeconds: Long
 ): SourceStatus {
     val nowInstant = parseTime(now)
     refuseIf(staleAfterSeconds < 0, FetchRule.NEGATIVE_THRESHOLD)
@@ -173,13 +176,16 @@ fun computeSourceStatus(
                 lastSuccessAt = event.finishedAt
                 suspectSince = null
             }
+
             RetrievalOutcome.EMPTY_SUCCESS ->
                 if (hadRecords) {
                     suspectSince = suspectSince ?: event.finishedAt
                 } else {
                     lastSuccessAt = event.finishedAt
                 }
+
             RetrievalOutcome.FAILED -> Unit
+
             RetrievalOutcome.MISSING_MODEL -> missingAt = event.finishedAt
         }
         if (event.outcome != RetrievalOutcome.MISSING_MODEL) {
@@ -193,8 +199,10 @@ fun computeSourceStatus(
     val modelMissingSince = missingAt?.takeIf { attemptAt == null || it >= attemptAt }
     val freshness = when {
         lastSuccessAt == null -> Freshness.NEVER_SUCCEEDED
+
         Duration.between(parseTime(lastSuccessAt), nowInstant) >
             Duration.ofSeconds(staleAfterSeconds) -> Freshness.STALE
+
         else -> Freshness.FRESH
     }
     return SourceStatus(
@@ -203,6 +211,6 @@ fun computeSourceStatus(
         lastSuccessAt = lastSuccessAt,
         suspectEmptySince = suspectSince,
         modelMissingSince = modelMissingSince,
-        freshness = freshness,
+        freshness = freshness
     )
 }

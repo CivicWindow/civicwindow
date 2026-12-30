@@ -44,12 +44,12 @@ abstract class LocalStorageDao {
 
     @Query(
         "SELECT COUNT(*) FROM source_artifact WHERE jurisdiction_id = :jurisdictionId " +
-            "AND source_id = :sourceId AND content_hash = :contentHash",
+            "AND source_id = :sourceId AND content_hash = :contentHash"
     )
     abstract suspend fun countIdenticalArtifacts(
         jurisdictionId: Long,
         sourceId: String,
-        contentHash: String,
+        contentHash: String
     ): Int
 
     @Insert
@@ -110,8 +110,8 @@ abstract class LocalStorageDao {
                 sourceUrl = record.sourceLink,
                 retrievedAt = record.retrievedAt,
                 contentHash = record.contentHash,
-                fetchEventId = record.fetchEventId,
-            ),
+                fetchEventId = record.fetchEventId
+            )
         )
         val hasItem = record.itemIdentifier != null || record.title != null || record.text != null
         if (hasItem) {
@@ -120,8 +120,8 @@ abstract class LocalStorageDao {
                     sourceArtifactId = artifactId,
                     itemIdentifier = record.itemIdentifier,
                     title = record.title,
-                    text = record.text,
-                ),
+                    text = record.text
+                )
             )
         }
     }
@@ -150,7 +150,7 @@ abstract class LocalStorageDao {
     @Transaction
     open suspend fun storeRetrievalRows(
         event: FetchEventEntity,
-        records: List<StoredRecord>,
+        records: List<StoredRecord>
     ): Long {
         val eventId = insertFetchEvent(event)
         for (record in records) {

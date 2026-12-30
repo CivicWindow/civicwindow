@@ -7,6 +7,7 @@ made by `secrets.token_hex(16)`.
 from __future__ import annotations
 
 import ast
+import csv
 import email.message
 import hashlib
 import http.client
@@ -33,6 +34,7 @@ REPO_DIR = ML_DIR.parent
 SOURCE_FILE = ML_DIR / "sources" / "legistar.py"
 FIXTURES = TESTS_DIR / "fixtures" / "legistar"
 TERMS_FILE = REPO_DIR / "docs" / "ai-ml" / "source_terms.md"
+TERMS_TABLE = ML_DIR / "datasets" / "records" / "terms.csv"
 TOKEN_ENV = "LEGISTAR_TOKEN_NYC"
 
 CLIENT_LIST = {
@@ -362,23 +364,27 @@ def test_ac5_the_real_transport_without_a_stub_cannot_reach_the_network(monkeypa
 
 
 def _terms_rows() -> dict[str, str]:
-    rows = {}
-    row = re.compile(r"^\| `([a-z]+)` \| [^|]+ \| [^|]+ \| (.+) \|$")
-    for line in TERMS_FILE.read_text(encoding="utf-8").splitlines():
-        match = row.match(line)
-        if match:
-            rows[match.group(1)] = match.group(2)
-    return rows
+    with TERMS_TABLE.open(encoding="utf-8", newline="") as file:
+        return {
+            row["client_or_state"]: row["terms"]
+            for row in csv.DictReader(file)
+            if row["source"] == "legistar"
+        }
 
 
 def test_ac6_every_client_has_a_terms_row():
-    """Check that every client has a terms row in one of the allowed forms."""
+    """Check that every client has a terms row, and that no client's terms forbid."""
     rows = _terms_rows()
-    assert set(rows) == CLIENT_LIST
-    for terms in rows.values():
-        assert terms.startswith("Terms found:") or (
-            "No terms found. This is not permission" in terms
-        )
+    assert set(rows) >= CLIENT_LIST
+    assert set(rows.values()) <= {"permits", "not found"}
+
+
+def test_ac6_the_warning_stays_beside_the_terms_table():
+    """Check that the page and the README still say what `not found` doesn't mean."""
+    page = TERMS_FILE.read_text(encoding="utf-8")
+    readme = TERMS_TABLE.with_name("README.md").read_text(encoding="utf-8")
+    assert '**Rule g:** "No terms found" is not permission' in page
+    assert "**`not found` is not a permission.**" in readme
 
 
 def test_ac6_refused_names_are_listed():
@@ -442,7 +448,7 @@ def test_ac8_a_missing_token_raises_a_named_error(value, monkeypatch, capsys, ca
 def test_ac8_no_source_or_config_file_holds_a_token_value():
     """Check that no source, terms or fixture file holds a token value."""
     token_value = re.compile(r"token=[^\s<'\"{]")
-    files = [SOURCE_FILE, TERMS_FILE, *sorted(FIXTURES.iterdir())]
+    files = [SOURCE_FILE, TERMS_FILE, TERMS_TABLE, *sorted(FIXTURES.iterdir())]
     for path in files:
         assert not token_value.search(path.read_text(encoding="utf-8")), path
 

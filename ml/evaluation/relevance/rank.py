@@ -1,27 +1,32 @@
 """The ranking command: offline, seeded, with the model's hash in the output.
 
-    python -m ml.evaluation.relevance.rank --judgments PRIMARY --second SECOND
-        [--review FILE] --seed 1 --out report.json [--allow-truncated]
+    python -m ml.evaluation.relevance.rank --judgments PRIMARY [--second SECOND]
+        [--review FILE --batch-size N --batch-seed S] --seed 1 --out report.json
 
 The baseline is the unadapted embedding model, loaded by ``ml/conversion``'s own
-``load_gemma`` from its local source folder. Nothing is downloaded. This module
-needs it merged: ``load_baseline`` imports ``ml.conversion.convert_models``, so the
-command cannot run, and the part of the tests that loads a model cannot be written
-against a real model, until that merge. The judgment checks and the metrics do not
-need it.
+``load_gemma`` from its local source folder. Nothing is downloaded. To run, the
+command needs ``ml.conversion.convert_models``, which ``load_baseline`` imports, the
+packages of the optional ``conversion`` extra, which install on Linux only, and the
+model files in ``ml/checkpoints/L110/source/embeddinggemma-2/``. The judgment checks
+and the metrics do not need these.
 
-The second judge is required in every run: without that judge's file the command stops
-before it loads the model, and it writes no report. The second judge only flags
-disagreements and is never a label source; its agreement with the primary judge is
-always in the report. The judge is a value in each file's ``judge_id``, not a name in
-this code. The embedding model's default prompt is put on both the interest and the
-record, so the command measures each text with that prompt on it and refuses a run
-where any text is longer than the model's limit, unless ``--allow-truncated`` is given;
-the over-length texts are then listed in the report.
+A second judge's file may be given. That judge then labels every pair: a file that
+leaves out a pair is refused before the model loads, and no report is written. The
+second judge only adds the agreement figures and the flags. Nothing passes or fails on
+them, and it is never a label source. The judge is a value in each file's ``judge_id``,
+not a name in this code. The embedding model's default prompt is put on both the
+interest and the record, so the command measures each text with that prompt on it,
+before it embeds any, and refuses a run with a text over the model's limit. No text is
+cut. The limit is MAX_TOKENS, the context window that the model card states.
 
-The shares and the pairing plan are run parameters, PROPOSED until their final values
-are set. They are command options, printed and written into the report, and no
-pass or fail rides on them.
+The owner's review holds a random batch of the pairs. The command draws it again from
+the primary file by the size and the seed, and refuses a review with other pairs. The
+draw uses no label. The error rate comes from that batch, and the report also counts it
+by the primary judge's label.
+
+The options --interests, --pairs-per-interest, --min-pairs and --min-near-match are
+only printed and written into the report, marked PROPOSED. They draw nothing and
+change no pair, and no pass or fail rides on them.
 """
 
 import argparse
@@ -32,16 +37,17 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from ml.evaluation.relevance import judgments, ranking
+from ml.evaluation.relevance import interests, judgments, ranking
 
 Embed = Callable[[str], Sequence[float]]
 # What identifies the length limit: tokens of a text with the default prompt on it, the
 # tokens of the prompt alone, and the model's limit.
 Fit = tuple[Callable[[str], int], int, int]
+# The Context Window row in the card of the pinned model, README.md in its folder.
+MAX_TOKENS = 8192
+SIDES = ("interest_text", "record_text")
 # The proposed values: option name, type and default. The final values are not set.
 PROPOSED = (
-    ("overlap_share", float, 0.2),
-    ("review_share", float, 0.2),
     ("interests", int, 15),
     ("pairs_per_interest", int, 12),
     ("min_pairs", int, 150),
@@ -81,7 +87,7 @@ def load_baseline(seed: int) -> tuple[Embed, dict, Fit]:
         "sha256": sha256_file(weights),
         "prompt_name": name,
     }
-    fit = (with_prompt, with_prompt(""), int(encoder.max_seq_length))
+    fit = (with_prompt, with_prompt(""), MAX_TOKENS)
     return (lambda text: encoder.encode(text).tolist()), model, fit
 
 
@@ -92,14 +98,33 @@ def run(
     embed: Embed,
     seed: int,
     fit: Fit | None = None,
+    batch: tuple[int, int] | None = None,
 ) -> dict:
-    """Embed each text once, score every pair and compute the figures."""
-    if not second:
-        raise ValueError("the second judge's file is required")
+    """Embed each text once, score every pair and compute the figures.
+
+    A text over the length limit is refused before any text is embedded. ``second`` is
+    empty when there is no second judge, and the agreement figures and the flags are
+    then None. ``batch`` is the size and the seed of the owner's random batch: the
+    review must then hold that batch and nothing else. Without it, the whole review is
+    taken as a random draw.
+    """
     errors = judgments.overlap_errors(primary, review)
-    errors += judgments.second_errors(primary, second)
+    if second:
+        errors += judgments.second_errors(primary, second)
     if errors:
         raise ValueError("; ".join(errors))
+    if batch:
+        drawn = {pair["pair_id"] for pair in review}
+        wanted = set(judgments.draw_ids(primary, *batch))
+        if drawn != wanted:
+            raise ValueError(
+                f"the review lacks {len(wanted - drawn)} pairs of the batch "
+                f"and has {len(drawn - wanted)} others"
+            )
+    check = None
+    if fit:
+        texts = {pair[side] for pair in primary for side in SIDES}
+        check = ranking.length_check(sorted(texts), *fit)
     vectors: dict[str, Sequence[float]] = {}
 
     def vector(text: str) -> Sequence[float]:
@@ -116,12 +141,14 @@ def run(
     labels = ranking.final_labels(primary, review)
     report = ranking.evaluate(primary, labels, scores, seed)
     report["seed"] = seed
+    report["interest_format"] = interests.STATUS
     report["pairs"] = len(primary)
     report["near_match_pairs"] = sum(1 for v in labels.values() if v == "near_match")
     report["reviewed_pairs"] = len(review)
+    report["owner_batch"] = {"size": batch[0], "seed": batch[1]} if batch else None
     report["owner_review"] = ranking.owner_review(primary, review)
-    report["agreement"] = ranking.agreement(primary, second)
-    report["flags"] = ranking.disagreement_flags(primary, second)
+    report["agreement"] = ranking.agreement(primary, second) if second else None
+    report["flags"] = ranking.disagreement_flags(primary, second) if second else None
     report["judges"] = {
         name: sorted({pair["judge_id"] for pair in pairs})
         for name, pairs in (
@@ -131,7 +158,7 @@ def run(
         )
         if pairs
     }
-    report["length_check"] = ranking.length_check(primary, *fit) if fit else None
+    report["length_check"] = check
     report["scores"] = scores
     return report
 
@@ -151,10 +178,11 @@ def summary_lines(report: dict) -> list[str]:
         values = report["mean"][name].items()
         lines.append(f"{name}: " + " ".join(f"{k}={v:.4f}" for k, v in values))
     agreed = report["agreement"]
-    n = agreed["overlap_pairs"]
-    lines.append(f"agreement: {figure(agreed['percent_agreement'], n)}")
-    lines.append(f"kappa: {figure(agreed['cohen_kappa'], n)}")
-    lines.append(f"flags: {len(report['flags'])} of {n}")
+    if agreed:
+        n = agreed["overlap_pairs"]
+        lines.append(f"agreement: {figure(agreed['percent_agreement'], n)}")
+        lines.append(f"kappa: {figure(agreed['cohen_kappa'], n)}")
+        lines.append(f"flags: {len(report['flags'])} of {n}")
     owner = report["owner_review"]
     if owner:
         low, high = owner["wilson_95"]
@@ -162,6 +190,14 @@ def summary_lines(report: dict) -> list[str]:
             f"owner review: {owner['errors']} errors in {owner['reviewed']}, "
             f"95% Wilson {low:.4f} to {high:.4f}"
         )
+        counts = ", ".join(
+            f"{label} {c['errors']} of {c['reviewed']}"
+            for label, c in owner["by_label"].items()
+        )
+        lines.append(f"owner gave another label, by the first judge's: {counts}")
+    else:
+        lines.append("owner review: none")
+    lines.append(f"interest format: {report['interest_format']}")
     plan = report.get("run_parameters", {})
     if plan:
         values = " ".join(f"{k}={v}" for k, v in plan.items() if k != "status")
@@ -173,33 +209,32 @@ def main(argv: list[str] | None = None) -> int:
     """Write the report; exit 1 with the reason when an input is refused."""
     parser = argparse.ArgumentParser(description="Rank judged records by interest.")
     parser.add_argument("--judgments", required=True)
-    parser.add_argument("--second", required=True)
-    parser.add_argument("--review")
+    parser.add_argument("--second", type=judgments.given_path)
+    parser.add_argument("--review", type=judgments.given_path)
+    parser.add_argument("--batch-size", type=int, help="the size of the owner's batch")
+    parser.add_argument("--batch-seed", type=int, help="the seed that drew the batch")
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--out", required=True)
-    parser.add_argument("--allow-truncated", action="store_true")
     for name, kind, default in PROPOSED:
         option = "--" + name.replace("_", "-")
         parser.add_argument(option, type=kind, default=default, help="PROPOSED")
     args = parser.parse_args(argv)
+    batch = (args.batch_size, args.batch_seed)
+    if any((value is None) != (args.review is None) for value in batch):
+        parser.error("--review, --batch-size and --batch-seed go together")
     try:
         primary = judgments.load(args.judgments)
         review = judgments.load(args.review) if args.review else []
-        second = judgments.load(args.second)
+        second = judgments.load(args.second) if args.second else []
+        if second:  # before the model loads; run() checks the same again
+            errors = judgments.second_errors(primary, second)
+            if errors:
+                raise ValueError("; ".join(errors))
         embed, model, fit = load_baseline(args.seed)
-        report = run(primary, review, second, embed, args.seed, fit)
+        groups = batch if args.review else None
+        report = run(primary, review, second, embed, args.seed, fit, groups)
     except (OSError, ValueError, ImportError) as error:
         print(error, file=sys.stderr)
-        return 1
-    check = report["length_check"]
-    if check and check["over_length"] and not args.allow_truncated:
-        print(
-            f"{len(check['over_length'])} texts are longer than {check['max_tokens']} "
-            "tokens with the default prompt "
-            f"({check['prompt_tokens']} tokens) on them; "
-            "shorten them, or run again with --allow-truncated",
-            file=sys.stderr,
-        )
         return 1
     report["model"] = model
     plan = {name: getattr(args, name) for name, _, _ in PROPOSED}

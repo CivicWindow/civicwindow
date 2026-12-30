@@ -1,6 +1,6 @@
 # Validation strategy
 
-**Status:** Planned checks; the build files, the test libraries and two example tests exist, but no build or check has run (the first CI run after publication is the first run). Nothing is claimed beyond the example tests until that run.
+**Status:** Some checks run and some are planned; the sections below say which. Four CI workflows run on every pull request into `dev` or `main` ([required checks](../operations/REQUIRED_CHECKS.md)). A result is claimed only where a run shows it.
 
 Role checks cover owned behavior and public contracts with declared inputs. Producer/consumer tests exercise both real implementations and controlled substitutes. Workflow tests cover fresh sparse setup, absent/altered dependencies, selective ticket promotion, candidate changes, dirty-work preservation and fixed release identity. Full integration tests use real selected modules. Device tests cover model loading, inference, offline search, retrieval recovery and notification permissions.
 
@@ -16,7 +16,7 @@ A green test is evidence only for the property it would actually fail under a pr
 - **Device tests:** AndroidX Test and the Compose UI test libraries. Device tests run on a physical Android device; CI compiles them and does not run them. An emulator-only result does not establish device readiness ([Software Design Document](../design/SOFTWARE_DESIGN_DOCUMENT.md), section 2.1).
 - **Python:** pytest ([ADR-0008](../adr/0008-python-lock-tool.md)).
 - **Not used:** Robolectric, JUnit 5 and the JUnit Vintage engine.
-- **Not chosen yet:** Room and WorkManager testing libraries. Each joins the catalog together with its runtime library.
+- **Room and WorkManager testing:** the catalog holds `room-testing` (Room 2.8.5) and `work-testing` (WorkManager 2.12.0), each beside its runtime library. [ADR-0009](../adr/0009-test-libraries-and-coverage.md) does not choose how either is used. `room3-testing` (Room 3.0.3) is not in the catalog. The local-storage module declares `room-testing` itself, in its build file, for its device tests; the libraries named above are not applied by the testing plugin.
 
 ## Naming rules
 
@@ -25,7 +25,7 @@ Three rules follow. The Kotlin rule rests on the [Kotlin coding conventions](htt
 ### Test files and folders
 
 - Kotlin unit tests: `src/test/kotlin/` in each project. The unit tests of `build-logic` are in `build-logic/src/test/kotlin/`.
-- Kotlin device tests: `src/androidTest/kotlin/` in the two Android projects (`:app` and `:modules:android:discovery`).
+- Kotlin device tests: `src/androidTest/kotlin/` in the two Android projects (`:app` and `:modules:android:discovery`). The device tests of `:modules:data:local-storage` lie in its own `src/androidTest/kotlin/` today.
 - Checks across roles: `tests/<kind>/`, where the kind is `contracts`, `end-to-end`, `integration`, `performance` or `workflow`. Shared inputs live in `tests/fixtures/` and `tests/mocks/`, and connector inputs in `connectors/fixtures/`. See the [tests overview](../../tests/README.md).
 - Python tests: `ml/tests/`, in files named `test_*.py`, which is how pytest finds them.
 - Python tests outside `ml/`: in files named `test_*.py`, in a `tests/` folder next to the code they check. The line above covers `ml/` only. Places: `scripts/validation/tests/`, which the Python job in CI runs by name, and, for the Data role, `connectors/tests/` and `modules/data/<module>/tests/` (test files arrive in both with integration PR #158). A folder that `.github/workflows/python.yml` doesn't name isn't run in CI; run it by hand from `ml/` with `uv run pytest <path>`.
@@ -46,20 +46,20 @@ Three rules follow. The Kotlin rule rests on the [Kotlin coding conventions](htt
 
 Coverage is measured and reported. It has no failing threshold anywhere: no standard covers a threshold, it is the project's choice, and ADR-0009 explains why one waits.
 
-- **Kotlin on Android:** JaCoCo through the Android Gradle Plugin, switched on for the debug build type. The project does not set a JaCoCo version; the first report shows which version the plugin uses. The tasks, run in each of `:app` and `:modules:android:discovery`, are `createDebugUnitTestCoverageReport` and `createDebugAndroidTestCoverageReport`. The reports are written to `build/reports/coverage/test/debug/index.html` and `build/reports/coverage/androidTest/debug/connected/index.html` in each project. Gradle does not write a report if the tests it covers fail, so the tests run first.
-- **Kotlin JVM projects:** none yet. This is decided when such a project has sources.
+- **Kotlin on Android:** JaCoCo through the Android Gradle Plugin, switched on for the debug build type. The project does not set a JaCoCo version; the first report shows which version the plugin uses. The tasks, run in each Android project, are `createDebugUnitTestCoverageReport` and `createDebugAndroidTestCoverageReport`. The reports are written to `build/reports/coverage/test/debug/index.html` and `build/reports/coverage/androidTest/debug/connected/index.html` in each project. Gradle does not write a report if the tests it covers fail, so the tests run first.
+- **Kotlin JVM projects:** no coverage is set up. `:modules:data:legistar` is a Kotlin JVM project with sources, and how its coverage is measured is not decided yet.
 - **Python:** `pytest --cov --cov-branch --cov-report=term-missing`, run from `ml/`. The data file `.coverage` and the folder `htmlcov/` are ignored by version control.
 
-None of these has run yet.
+On every pull request into `dev` or `main`, the `android-unit-tests` job makes the unit-test coverage report and the `python-checks` job runs the `pytest` command above. This page records no run of the device-test coverage report.
 
 ## Running the tests
 
-Every command below is **not yet run**. Gradle tasks run with the Gradle wrapper at the repository root; the first-run steps are in [gradle/README.md](../../gradle/README.md).
+On every pull request into `dev` or `main`, CI runs `testDebugUnitTest`, `assembleDebugAndroidTest`, the `test` tasks of `:contracts`, `:modules:data:legistar` and `build-logic`, and `pytest`. `connectedDebugAndroidTest` is run by hand. Gradle tasks run with the Gradle wrapper at the repository root; the setup steps are in [the development environment guide](../operations/DEV_ENVIRONMENT.md#first-run-the-gradle-wrapper).
 
 | layer | where it lives | command | note |
 |---|---|---|---|
 | unit, Kotlin on Android | `src/test/kotlin/` | `testDebugUnitTest`, for example `:app:testDebugUnitTest` | part of `check` |
-| unit, Kotlin JVM | `src/test/kotlin/` in `:contracts` and `build-logic/src/test/kotlin/` | `test` | `:contracts` has no sources yet. `build-logic` is an included build with its own `test` task; how the root build calls it is open and is confirmed at the first build |
+| unit, Kotlin JVM | `src/test/kotlin/` in `:contracts` and `:modules:data:legistar`, and `build-logic/src/test/kotlin/` | `test` | `:contracts` has no sources yet. `build-logic` is an included build with its own `test` task; the root build calls it as `:build-logic:test` |
 | unit, Python | `ml/tests/` | `pytest`, run from `ml/` | |
 | contract, producer and consumer | `tests/contracts/` | none yet | planned |
 | integration | `tests/integration/` | none yet | planned |
@@ -72,4 +72,4 @@ The weekly test that every lead takes part in is described in the [ticket-board 
 
 The first ticket that adds a screen carries an accessibility check, using the Compose test tools and the lint run, and the device check covers the screen reader.
 
-**Enforcement:** `testDebugUnitTest`, `test` and `pytest` fail on a failing test, and `assembleDebugAndroidTest` fails when the device tests do not compile; none has run yet. The naming rules, the substitute labels and the coverage reports have no check yet: review is the check until one is added under the "Adding a tool, package or dependency" rule of the coding standards.
+**Enforcement:** `testDebugUnitTest`, `test` and `pytest` fail on a failing test, and `assembleDebugAndroidTest` fails when the device tests do not compile. The naming rules, the substitute labels and the coverage reports have no check yet: review is the check until one is added under the "Adding a tool, package or dependency" rule of the coding standards.

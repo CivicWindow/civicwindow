@@ -1,0 +1,319 @@
+{
+  "script_sha256": "4b84f8941174b5a9516298e0ead39dfb583df6a381aba59aa922518281b970b9",
+  "python_version": "3.13.17",
+  "stamp": "20261211T050047Z",
+  "started_at": "2026-12-11T05:00:47Z",
+  "ended_at": "2026-12-11T05:01:34Z",
+  "outcome": "success",
+  "top": 50,
+  "clients": {
+    "madison": {
+      "municipality": "Madison",
+      "status": "success",
+      "matters": {
+        "url": "https://webapi.legistar.com/v1/madison/matters?$top=50&$orderby=MatterLastModifiedUtc%20desc",
+        "time": "2026-12-11T05:00:47Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-11T02:59:25.967",
+        "sha256": "99d6f52c66fb15f27780cf87ff6aca3379adb144172cc95ac71c3119165c5dae"
+      },
+      "events": {
+        "url": "https://webapi.legistar.com/v1/madison/events?$top=50&$orderby=EventDate%20desc",
+        "time": "2026-12-11T05:00:49Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2050-09-24T00:00:00",
+        "sha256": "6a03befadedc5b2b59bc8e9534a85436dfaedbc8c1f7ce1bb7ecf4214aab8331"
+      },
+      "persons": {
+        "url": "https://webapi.legistar.com/v1/madison/persons",
+        "time": "2026-12-11T05:00:51Z",
+        "status": 200,
+        "count": 1000,
+        "newest_date": "2018-08-21T15:04:10.83",
+        "sha256": "210e691c8c0677b58bfac2233563f6d7d0e9714f8c2787ca97951142cbeafb97"
+      }
+    },
+    "seattle": {
+      "municipality": "Seattle",
+      "status": "success",
+      "matters": {
+        "url": "https://webapi.legistar.com/v1/seattle/matters?$top=50&$orderby=MatterLastModifiedUtc%20desc",
+        "time": "2026-12-11T05:00:53Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-10T19:53:40.307",
+        "sha256": "8bbda2f155dbfe5990266fc057d99d7c3152355be83c9d9f2963c68eb2b6d9f7"
+      },
+      "events": {
+        "url": "https://webapi.legistar.com/v1/seattle/events?$top=50&$orderby=EventDate%20desc",
+        "time": "2026-12-11T05:00:54Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2027-01-05T00:00:00",
+        "sha256": "561b015cd6c30f71c0c52980a5c793dc4412f196163832a73d9ac27e5866cf55"
+      },
+      "persons": {
+        "url": "https://webapi.legistar.com/v1/seattle/persons",
+        "time": "2026-12-11T05:00:56Z",
+        "status": 200,
+        "count": 635,
+        "newest_date": "2026-12-01T23:59:29.963",
+        "sha256": "25d9855b4271b5629195a42ad042c407985500e37de9c39dad64674818a5e1e4"
+      }
+    },
+    "atlantaga": {
+      "municipality": "Atlanta",
+      "status": "success",
+      "matters": {
+        "url": "https://webapi.legistar.com/v1/atlantaga/matters?$top=50&$orderby=MatterLastModifiedUtc%20desc",
+        "time": "2026-12-11T05:00:57Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2023-06-21T14:45:51.023",
+        "sha256": "0acc65d2df4d2f7815f7673e4108ca0aa0ccaba22a9c99bf523bf8e12b10c3e7"
+      },
+      "events": {
+        "url": "https://webapi.legistar.com/v1/atlantaga/events?$top=50&$orderby=EventDate%20desc",
+        "time": "2026-12-11T05:00:58Z",
+        "status": 200,
+        "count": 29,
+        "newest_date": "2022-07-19T00:00:00",
+        "sha256": "f8c7cc50979ed9986071f2a5916961616f2105e4553e7ad9291568cb3ffed6e9"
+      },
+      "persons": {
+        "url": "https://webapi.legistar.com/v1/atlantaga/persons",
+        "time": "2026-12-11T05:01:00Z",
+        "status": 200,
+        "count": 397,
+        "newest_date": "2022-06-07T21:37:26.297",
+        "sha256": "acb9e5a9ee1b8f4fe3484927300e0ff1d38c4d0b9455132b704611548a56f3f5"
+      }
+    },
+    "charlottenc": {
+      "municipality": "Charlotte",
+      "status": "success",
+      "matters": {
+        "url": "https://webapi.legistar.com/v1/charlottenc/matters?$top=50&$orderby=MatterLastModifiedUtc%20desc",
+        "time": "2026-12-11T05:01:01Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-10T23:24:01.283",
+        "sha256": "3e78ba16cd5ecf473b90a8cdf5f32fa4600b6c2a2f13458d4fffc525c9e0068b"
+      },
+      "events": {
+        "url": "https://webapi.legistar.com/v1/charlottenc/events?$top=50&$orderby=EventDate%20desc",
+        "time": "2026-12-11T05:01:02Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-07T00:00:00",
+        "sha256": "33f128da056ce4b22a23fb3f5484571c43e86d24e44eaba8771886091548562c"
+      },
+      "persons": {
+        "url": "https://webapi.legistar.com/v1/charlottenc/persons",
+        "time": "2026-12-11T05:01:04Z",
+        "status": 200,
+        "count": 1000,
+        "newest_date": "2021-09-13T18:31:02.37",
+        "sha256": "e2a25b785c9a1b9df26720c1b5f5ed3b705a6345dd76aa7111c2d8545f40e55d"
+      }
+    },
+    "wake": {
+      "municipality": "Raleigh (Wake County)",
+      "status": "success",
+      "matters": {
+        "url": "https://webapi.legistar.com/v1/wake/matters?$top=50&$orderby=MatterLastModifiedUtc%20desc",
+        "time": "2026-12-11T05:01:05Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-10T21:28:09.14",
+        "sha256": "d3c18701acd6d40ccdb55170c800309bbb5125130e7a64f45f6d283a7a64e9dd"
+      },
+      "events": {
+        "url": "https://webapi.legistar.com/v1/wake/events?$top=50&$orderby=EventDate%20desc",
+        "time": "2026-12-11T05:01:07Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-07T00:00:00",
+        "sha256": "a64b9a58f89f4da9b81c3428583438d2a1eb485939a5d109eaf615250faac351"
+      },
+      "persons": {
+        "url": "https://webapi.legistar.com/v1/wake/persons",
+        "time": "2026-12-11T05:01:08Z",
+        "status": 200,
+        "count": 296,
+        "newest_date": "2026-12-09T14:01:22.563",
+        "sha256": "496d836a11f2b6ec86d1747c97c543a7f436ee5747b18e5ac044254c143d75d7"
+      }
+    },
+    "austintexas": {
+      "municipality": "Austin",
+      "status": "success",
+      "matters": {
+        "url": "https://webapi.legistar.com/v1/austintexas/matters?$top=50&$orderby=MatterLastModifiedUtc%20desc",
+        "time": "2026-12-11T05:01:10Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-10T20:53:51.37",
+        "sha256": "41dfd47bdf806fd09d819e4b19821fe691bc6fdfd8075b33383976a84bbd764d"
+      },
+      "events": {
+        "url": "https://webapi.legistar.com/v1/austintexas/events?$top=50&$orderby=EventDate%20desc",
+        "time": "2026-12-11T05:01:11Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-10T00:00:00",
+        "sha256": "a3070fc6c04cf22a7a3efb7c19fdaee3fcf7b4ad70cfef35cbdcacba7c4a6a66"
+      },
+      "persons": {
+        "url": "https://webapi.legistar.com/v1/austintexas/persons",
+        "time": "2026-12-11T05:01:13Z",
+        "status": 200,
+        "count": 616,
+        "newest_date": "2026-10-09T13:14:46.097",
+        "sha256": "6dd3323839083f5b2d9096c77c106fbf9cc49b48b5029c7a8a290ced2ff93c69"
+      }
+    },
+    "occompt": {
+      "municipality": "Winter Park, FL (occompt)",
+      "status": "success",
+      "matters": {
+        "url": "https://webapi.legistar.com/v1/occompt/matters?$top=50&$orderby=MatterLastModifiedUtc%20desc",
+        "time": "2026-12-11T05:01:14Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-10T22:03:09.417",
+        "sha256": "9f44c418eacc20f40c08a18e2b24a5783929cf12320973b2e5bc744b21257bfa"
+      },
+      "events": {
+        "url": "https://webapi.legistar.com/v1/occompt/events?$top=50&$orderby=EventDate%20desc",
+        "time": "2026-12-11T05:01:15Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-15T00:00:00",
+        "sha256": "71d92d8c17acce44d572faa40eb3d43c152dad31de9a19a34d57cc377c4eb0cb"
+      },
+      "persons": {
+        "url": "https://webapi.legistar.com/v1/occompt/persons",
+        "time": "2026-12-11T05:01:17Z",
+        "status": 200,
+        "count": 446,
+        "newest_date": "2026-11-17T13:52:44.213",
+        "sha256": "96edb4f8d58939553436be2c675f3fe8343ed9ed0bdf56e067c0b1307b760ea4"
+      }
+    },
+    "harriscountytx": {
+      "municipality": "Harris County, TX",
+      "status": "success",
+      "matters": {
+        "url": "https://webapi.legistar.com/v1/harriscountytx/matters?$top=50&$orderby=MatterLastModifiedUtc%20desc",
+        "time": "2026-12-11T05:01:18Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-10T23:27:15.867",
+        "sha256": "fe37c19f1f3aa1e13718f41a06f97cf39c626297683e45d96c63feafc4044a38"
+      },
+      "events": {
+        "url": "https://webapi.legistar.com/v1/harriscountytx/events?$top=50&$orderby=EventDate%20desc",
+        "time": "2026-12-11T05:01:20Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2027-12-16T00:00:00",
+        "sha256": "f6687d21695939eb565debff485d0576fffeb2a5d31476f009f88d32fec59d14"
+      },
+      "persons": {
+        "url": "https://webapi.legistar.com/v1/harriscountytx/persons",
+        "time": "2026-12-11T05:01:22Z",
+        "status": 200,
+        "count": 818,
+        "newest_date": "2026-12-10T19:10:29.847",
+        "sha256": "1952e70739a07e20eb19831e06f63ef7a02fc1184da285c61040d1d7ec575af0"
+      }
+    },
+    "houstonisd": {
+      "municipality": "Houston ISD",
+      "status": "success",
+      "matters": {
+        "url": "https://webapi.legistar.com/v1/houstonisd/matters?$top=50&$orderby=MatterLastModifiedUtc%20desc",
+        "time": "2026-12-11T05:01:23Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-10T17:45:32.06",
+        "sha256": "2ecc23beb4af516a8ed37004a533b1e3f2f44eb40bb2a9bb616fe7edd64266ed"
+      },
+      "events": {
+        "url": "https://webapi.legistar.com/v1/houstonisd/events?$top=50&$orderby=EventDate%20desc",
+        "time": "2026-12-11T05:01:24Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-10T00:00:00",
+        "sha256": "ef470b4f90d679f2eae669eae3f3742909d095ed5d7fdcca18a230fb2b8dbe44"
+      },
+      "persons": {
+        "url": "https://webapi.legistar.com/v1/houstonisd/persons",
+        "time": "2026-12-11T05:01:26Z",
+        "status": 200,
+        "count": 146,
+        "newest_date": "2026-11-12T16:33:35.78",
+        "sha256": "2b29464a5f967f31752ec13f168b8be01870d67e39ae12a7475909761d2de137"
+      }
+    },
+    "miamidade": {
+      "municipality": "Miami-Dade County",
+      "status": "success",
+      "matters": {
+        "url": "https://webapi.legistar.com/v1/miamidade/matters?$top=50&$orderby=MatterLastModifiedUtc%20desc",
+        "time": "2026-12-11T05:01:27Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2018-07-14T00:56:16.7",
+        "sha256": "4df0cffad9f5db48825799b991337ac027a02c3a36933de273a6a0d45bdd8658"
+      },
+      "events": {
+        "url": "https://webapi.legistar.com/v1/miamidade/events?$top=50&$orderby=EventDate%20desc",
+        "time": "2026-12-11T05:01:28Z",
+        "status": 200,
+        "count": 7,
+        "newest_date": "2018-06-19T00:00:00",
+        "sha256": "c619474c0009fbe8f9fe561801ddfe978d1b52a05bd115bfe117f64461456184"
+      },
+      "persons": {
+        "url": "https://webapi.legistar.com/v1/miamidade/persons",
+        "time": "2026-12-11T05:01:30Z",
+        "status": 200,
+        "count": 67,
+        "newest_date": "2018-05-16T19:20:49.37",
+        "sha256": "e7a755b44985666513bca6ec6191012c8f0042a32ee5cd2ae57d559d7ea48540"
+      }
+    },
+    "seminolecountyfl": {
+      "municipality": "Seminole County, FL",
+      "status": "success",
+      "matters": {
+        "url": "https://webapi.legistar.com/v1/seminolecountyfl/matters?$top=50&$orderby=MatterLastModifiedUtc%20desc",
+        "time": "2026-12-11T05:01:31Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-10T13:49:17.59",
+        "sha256": "ab720e6643edc782c9bcb394d50590cea199b912e6cab8283a165a92b0b5e7a0"
+      },
+      "events": {
+        "url": "https://webapi.legistar.com/v1/seminolecountyfl/events?$top=50&$orderby=EventDate%20desc",
+        "time": "2026-12-11T05:01:32Z",
+        "status": 200,
+        "count": 50,
+        "newest_date": "2026-12-14T00:00:00",
+        "sha256": "7fad3ff2a467d6bacd9134c769c7ffb1883dad0a94f8a037492cdc8f6b50e5c9"
+      },
+      "persons": {
+        "url": "https://webapi.legistar.com/v1/seminolecountyfl/persons",
+        "time": "2026-12-11T05:01:34Z",
+        "status": 200,
+        "count": 410,
+        "newest_date": "2026-11-05T21:43:37.05",
+        "sha256": "48c860f988a77839982d999e0f1413375399a99c564f50ecd1f52e23665a0c58"
+      }
+    }
+  }
+}

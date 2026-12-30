@@ -10,7 +10,7 @@ read the text that is embedded. pair_id (set by the pair loop),
 label, judge_id, prompt_sha256 and near_match_reason are not built here.
 
 source_link() is called for every row whose fields pass, and its errors pass through
-unchanged. While the URL pattern is pending, PatternPendingError stops the build, so
+unchanged. If no URL pattern is set, PatternPendingError stops the build, so
 no row ever holds a made-up link. Any other SourceLinkError also stops the build.
 A refused title is a PairRowError; the pair loop counts those as excluded.
 A message names a field, never a value.

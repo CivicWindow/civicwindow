@@ -9,7 +9,7 @@
   - records are ordered by client, then MatterId. A duplicate id within a client exits 2 and names the id only.
 - **Privacy scan:** before any write, a key-like value (40 or more of `A-Z a-z 0-9 _ -`) or a `token=` value exits 2. The message names the id and the field, never the value.
 - **Outputs** (`<out>` must be empty or new):
-  - `corpus.jsonl`: the records, with text. It stays local and is never staged.
+  - `corpus.jsonl`: the records, with text. It stays local and is never staged. The command refuses an `<out>` inside the repository.
   - `corpus_manifest.csv`: `id,client,title_sha256`.
   - `corpus_counts.json`: counts per client, the null-title count, the count of titles that the cleaning changed, and the total.
   - `corpus_header.json`: the copy folder name; the sha256 of the sums file, `run_report.json` and `build_corpus.py`; and the sha256 of the id list.
@@ -18,4 +18,14 @@
 
 ## Title lengths in tokens
 
-`title_lengths.py --corpus <corpus.jsonl> --tokenizer <tokenizer.json> --limits <n> [<n> ...]` counts the length in tokens of the `title` of each record in a corpus file, with the tokenizer's special tokens counted and no cut, and prints numbers only: the count of titles, the count of records without a title, the smallest, median, 90th, 95th and 99th percentile and largest length, for each limit the count of titles longer than it, and the sha256 of the corpus file and of the tokenizer file. It reads the two local paths and nothing else: it makes no network call, loads no tokenizer by name, writes no file, and never prints or stores a title or a record id. A refused input exits 2 with one line, which never holds a title. It needs the `tokenizers` package, which the ml project does not list, so it runs only in an environment that has it.
+`title_lengths.py --corpus <corpus.jsonl> --tokenizer <tokenizer.json> --limits <n> [<n> ...]` counts the length in tokens of the `title` of each record in a corpus file, with the tokenizer's special tokens counted and no cut, and prints numbers only: the count of titles, the count of records without a title, the smallest, median, 90th, 95th and 99th percentile and largest length, for each limit the count of titles longer than it, and the sha256 of the corpus file and of the tokenizer file. It reads the two local paths and nothing else: it makes no network call, loads no tokenizer by name, writes no file, and never prints or stores a title or a record id. A refused input exits 2 with one line, which never holds a title. It needs the `tokenizers` package, which the ml project lists only in its `conversion` extra, for Linux, so it runs only in an environment that has the package.
+
+## State bills
+
+`state_bills.py` reads the bills of six state sessions, and their links, from stored Open States bulk files. The files, their sha256 and the sessions stand in `SOURCES`. The title is cleaned by the same rule as the corpus. For the manifest, only the members with the bills and with the links are opened, because others hold people's names. `check` also reads the ids and the addresses in the two members with the versions of the bills and the links to their text.
+
+`python corpus/state_bills.py check --folder DIR`
+
+For each file, the command prints its name, its state and its session, the names of the columns that it doesn't use, and these counts, among others: missing titles, repeated ids, repeated bill numbers, titles with some signs of a wrong encoding, and bills without a link. It also prints how many bills have a link to their text, and the forms of the source addresses: N stands for each run of digits, and the values of a query are left out. A form is named only if at least two bills and at least one in a hundred of the session's bills have it, ten at most; the others are counted. The command prints no title field and no id field, and an address only in its form. A form keeps the letters of its address, so a named one can show words. The bulk files stay local and are never committed.
+
+The public manifest of the stored records is made by `record_manifest.py`; see `ml/datasets/records/README.md`.

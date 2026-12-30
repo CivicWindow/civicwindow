@@ -8,7 +8,7 @@ import androidx.room.FtsOptions
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-// DRAFT (L332 Phase A). Written, never compiled. Room annotations are unverified [GK].
+// DRAFT (L332 Phase A). Room annotations are unverified [GK].
 //
 // This file holds only the two search entities: the offline check
 // (check_local_storage_spec.py) reads each entity's columns as text up to the next entity, so the
@@ -27,7 +27,7 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "agenda_item_fts")
 data class AgendaItemFtsEntity(
     @ColumnInfo(name = "title") val title: String?,
-    @ColumnInfo(name = "text") val text: String?,
+    @ColumnInfo(name = "text") val text: String?
 )
 
 /**
@@ -43,13 +43,13 @@ data class AgendaItemFtsEntity(
             entity = AgendaItemEntity::class,
             parentColumns = ["id"],
             childColumns = ["agenda_item_id"],
-            onDelete = ForeignKey.CASCADE,
-        ),
+            onDelete = ForeignKey.CASCADE
+        )
     ],
     indices = [
         Index(value = ["agenda_item_id", "model_sha256", "companions_sha256"], unique = true),
-        Index(value = ["model_sha256", "companions_sha256"]),
-    ],
+        Index(value = ["model_sha256", "companions_sha256"])
+    ]
 )
 class RecordEmbeddingEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val id: Long = 0,
@@ -57,5 +57,5 @@ class RecordEmbeddingEntity(
     @ColumnInfo(name = "model_sha256") val modelSha256: String,
     @ColumnInfo(name = "companions_sha256") val companionsSha256: String,
     @ColumnInfo(name = "dimension") val dimension: Int,
-    @ColumnInfo(name = "vector") val vector: ByteArray,
+    @ColumnInfo(name = "vector") val vector: ByteArray
 )

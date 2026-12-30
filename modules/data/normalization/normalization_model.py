@@ -49,10 +49,36 @@ PATTERNS = {
     "jurisdiction_kind": r"\S.*",
     "body_name": r"\S.*",
     "meeting_date": r"[0-9]{4}-[0-9]{2}-[0-9]{2}",
-    "item_identifier": r"\S+",
+    "item_identifier": r"\S+( \S+)*",
     "title": r"\S.*",
     "text": r"[\s\S]*\S[\s\S]*",
 }
+
+# Java's \s lacks some characters that Python's \S refuses, and its Unicode flag
+# lacks others, so Normalizer.kt names the characters instead. KOTLIN_CONSTANTS
+# holds the class that Normalizer.kt spells out, and KOTLIN_PATTERNS the
+# templates its Regex(...) calls hold. Only item_identifier differs.
+KOTLIN_CONSTANTS = {
+    "ITEM_ID_CHAR": (
+        r"[^\t-\r\x1C-\x20\x85\xA0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]"
+    ),
+}
+KOTLIN_PATTERNS = {
+    **PATTERNS,
+    "item_identifier": "$ITEM_ID_CHAR+( $ITEM_ID_CHAR+)*+",
+}
+
+
+def expand_kotlin(template):
+    """Return the template with each $NAME replaced by its constant's text."""
+
+    def replace(found):
+        name = found.group(1)
+        if name not in KOTLIN_CONSTANTS:
+            raise ValueError(f"unknown Kotlin constant: ${name}")
+        return KOTLIN_CONSTANTS[name]
+
+    return re.sub(r"[$]([A-Za-z_][A-Za-z_0-9]*)", replace, template)
 
 
 @dataclass(frozen=True)

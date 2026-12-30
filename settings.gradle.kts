@@ -38,6 +38,13 @@ val allProjects = listOf(
     ":app",
     ":modules:android:discovery",
     ":contracts",
+    ":modules:ai:inference-runtime",
+    ":modules:ai:civic-classifier",
+    ":modules:ai:semantic-matcher",
+    ":modules:data:legistar",
+    ":modules:data:local-storage",
+    ":modules:data:normalization",
+    ":modules:data:state-legislative",
 )
 
 // Role selection. With -Pcivicwindow.role=<ai-ml|android|data-platform> only the projects

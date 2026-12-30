@@ -163,17 +163,24 @@ def overlap_errors(primary: list[dict], other: list[dict]) -> list[str]:
 
 
 def second_errors(primary: list[dict], second: list[dict]) -> list[str]:
-    """Return the overlap errors, and refuse a second file with another prompt.
+    """Return the overlap errors, and refuse another prompt or a pair left out.
 
-    The second judge labels the same batch with the same frozen prompt.
-    A row that carries a primary label field is already refused by ``parse`` as an
-    unknown field.
+    The second judge labels every pair of the primary file with the same frozen
+    prompt. A row that carries a primary label field is already refused by ``parse``
+    as an unknown field.
     """
     errors = overlap_errors(primary, second)
     prompts = {pair["prompt_sha256"] for pair in primary}
     for pair in second:
         if pair["prompt_sha256"] not in prompts:
             errors.append(f"{pair['pair_id']}: another prompt than the primary")
+    given = {pair["pair_id"] for pair in second}
+    left_out = [pair["pair_id"] for pair in primary if pair["pair_id"] not in given]
+    if left_out:
+        errors.append(
+            f"{len(left_out)} of {len(primary)} pairs are not in the second file, "
+            f"the first is {left_out[0]}"
+        )
     return errors
 
 
@@ -193,21 +200,34 @@ def seeded_key(seed: int, *parts: str) -> str:
     return hashlib.sha256("|".join((str(seed), *parts)).encode("utf-8")).hexdigest()
 
 
+def draw_ids(pairs: list[dict], size: int, seed: int) -> list[str]:
+    """Return the ids of a seeded draw of ``size`` pairs, in the order of the ids."""
+    if not 0 < size <= len(pairs):
+        raise ValueError(f"cannot draw {size} of {len(pairs)} pairs")
+    drawn = sorted(pairs, key=lambda p: seeded_key(seed, p["pair_id"]))[:size]
+    return sorted(pair["pair_id"] for pair in drawn)
+
+
 def sample_ids(pairs: list[dict], share: float, seed: int) -> list[str]:
     """Return the ids of a seeded sample of ``share`` of the pairs, rounded up."""
     if not 0 < share <= 1:
         raise ValueError("share must be above 0 and at most 1")
-    ids = (pair["pair_id"] for pair in pairs)
-    ordered = sorted(ids, key=lambda i: seeded_key(seed, i))
-    return sorted(ordered[: math.ceil(share * len(ordered) - 1e-9)])
+    return draw_ids(pairs, math.ceil(share * len(pairs) - 1e-9), seed)
+
+
+def given_path(value: str) -> str:
+    """Return the path of an option; refuse an empty one, as an unset variable gives."""
+    if not value:
+        raise argparse.ArgumentTypeError("the path is empty")
+    return value
 
 
 def main(argv: list[str] | None = None) -> int:
     """Check the files. Exit 0 when clean, 1 with one line per error."""
     parser = argparse.ArgumentParser(description="Check relevance judgment files.")
     parser.add_argument("primary")
-    parser.add_argument("--second")
-    parser.add_argument("--review")
+    parser.add_argument("--second", type=given_path)
+    parser.add_argument("--review", type=given_path)
     parser.add_argument("--min-pairs", type=int, default=0)
     parser.add_argument("--min-near-match", type=int, default=0)
     parser.add_argument("--sample-share", type=float)
