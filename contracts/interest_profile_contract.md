@@ -40,10 +40,10 @@ The interest profile is the list of the interests the user entered ([design docu
 - The examples are made up.
 
 ## 5. What the code has today
-`modules/data/local-storage` keeps `kind` and `text` in `interest_profile`. Its `Interest` type carries no id (`LocalStorage.kt`). Giving a caller the id is a change for that module's owner.
+`modules/data/local-storage` keeps an interest's `kind` and `text` in `interest_profile` (columns `interest_kind` and `interest_text`). Its `Interest` type carries no id (`LocalStorage.kt`). Giving a caller the id is a change for that module's owner.
 
 ## 6. Open
 The form of `interest_id` beyond section 2; how a `radius` or an `address` is read; which topic ids of `ml/taxonomy/` a `topic` interest may name; whether the text limit fits the matcher's model; whether the profile has an order.
 
 ## 7. Versioning
-This is v0.1. A change needs the affected roles' review; a breaking change also needs an ADR and an adoption plan ([schema versioning](../governance/SCHEMA_VERSIONING.md)).
+This is v0.1. A change needs the affected roles' review; a breaking change also needs an ADR, migration expectations for stored data or exports when relevant, and an adoption plan ([schema versioning](../governance/SCHEMA_VERSIONING.md)).
