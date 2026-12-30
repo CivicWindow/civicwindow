@@ -1,6 +1,5 @@
 package org.civicwindow.data.statelegislative
 
-// Not compiled by any role build until BLD-1 and this module's build file are both merged.
 // No network import.
 //
 // What the connector is handed. It reads no file, environment variable or build setting itself.
@@ -42,7 +41,7 @@ fun interface UtcClock {
 class BulkFile(val data: ByteArray, val obtainedAt: String)
 
 /**
- * One state and session. WAITS P-1 (L326 decides the state): no value is set in this module.
+ * One state and session. The settled one (ADR 0010) is [WISCONSIN_2023_2024].
  * [pageSize] is the `per_page` asked; the API states no maximum.
  */
 data class OpenStatesEntry(
@@ -50,11 +49,20 @@ data class OpenStatesEntry(
     val jurisdiction: String,
     val session: String,
     val pageSize: Int
-)
+) {
+    companion object {
+        /** The session is the API's identifier in both L325 runs (run_report.json, line 10). */
+        val WISCONSIN_2023_2024 = OpenStatesEntry("Wisconsin", "Wisconsin", "2023", 10)
+    }
+}
 
-/** The bulk CSV header of each field. WAITS input 48: [EMPTY] until L325 reads the headers. */
+/**
+ * The bulk CSV header of each field. [OPEN_STATES_CSV] holds the real headers
+ * (OPENSTATES_SOURCE_NOTES.md, lines 82, 84 and 85). [EMPTY] maps nothing.
+ */
 data class BulkColumns(val id: String, val identifier: String, val title: String) {
     companion object {
+        val OPEN_STATES_CSV = BulkColumns("id", "identifier", "title")
         val EMPTY: BulkColumns? = null
     }
 }

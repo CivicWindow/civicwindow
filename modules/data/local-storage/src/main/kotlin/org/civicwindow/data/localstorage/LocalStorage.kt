@@ -6,7 +6,7 @@ package org.civicwindow.data.localstorage
 // The storage interface: store and read jurisdictions, interests and records, and one deleteAll
 // call that deletes everything the app keeps (row L329). The retrieval log is RetrievalLog.kt.
 //
-// A StoredRecord holds the L327 civic-record fields that have a column (v0.1), and the identifier
+// A StoredRecord holds the L327 civic-record fields that have a column (v0.2), and the identifier
 // of the retrieval that brought it. The three L327 properties with no column (official_page_link,
 // body_name, meeting_date) are not here, so a caller cannot hand over a value that would be
 // dropped without notice. See column_map.json for the reason each has no column. Mapping a

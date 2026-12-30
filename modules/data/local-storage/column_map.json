@@ -1,6 +1,6 @@
 {
   "map_version": 1,
-  "l327_schema_version": "v0.1",
+  "l327_schema_version": "v0.2",
   "note": "Column map for the L329 local database (Room schema version 1). Each column is mapped to the L327 civic_record schema property it holds, or to null with a reason. Identifiers, keys, column types and foreign keys are proposals: SDD line 802 marks them unsettled. Draft, never compiled.",
   "tables": [
     {
