@@ -1,6 +1,6 @@
 # Role onboarding
 
-**Status:** Procedure design. The Git repository is created where the owner places this folder, after the checks in [Placing the repository](GITHUB_SETUP.md#placing-the-repository-and-the-first-branch) (see also [GitHub setup](GITHUB_SETUP.md)); the role build files (project lists) are in [`role-configs/`](../../role-configs/README.md), no build has run yet and the first CI run after publication checks them, and no runnable setup script exists yet.
+**Status:** Procedure design. The Git repository is created where the owner places this folder, after the checks in [Placing the repository](GITHUB_SETUP.md#placing-the-repository-and-the-first-branch) (see also [GitHub setup](GITHUB_SETUP.md)); the role build files (project lists) are in [`role-configs/`](../../role-configs/README.md), CI runs the full build and no role build, and no runnable setup script exists yet.
 
 Select AI/ML, Android/Product or Data Integration/Platform. Obtain access to the single CivicWindow source repository by joining your role's organization team (the integrator invites you, [GitHub setup](GITHUB_SETUP.md), step 14) and to the declared artifact source. Check out the assigned `role/...` branch in a separate clone or linked worktree. The commands are in [Clones, worktrees and source views](WORKTREE_GUIDE.md). Cut each ticket from a recorded `dev` baseline, not from the role branch's tip ([branching policy](../../governance/BRANCHING_POLICY.md)). Apply the role manifest to include the complete shared foundation, owned source, root build files, required scripts/tests/fixtures and approved dependency inputs. Run the documented environment and role checks from a clean cache.
 
@@ -8,13 +8,13 @@ Do not call onboarding complete until the role build and contract checks succeed
 
 ## The steps
 
-The commands are in the [development environment guide](DEV_ENVIRONMENT.md); this page says in what order a new member uses them. Every command is **not yet run**: the first run is the first build after the repository is published. A value marked "open: confirmed at the first build" is settled by the first person who sets up a machine, and recorded in the guide. In every step you work in your own area and need nobody else's action to build, test or lint it.
+The commands are in the [development environment guide](DEV_ENVIRONMENT.md); this page says in what order a new member uses them. CI runs the full build, not a role build. A value marked "open: confirmed at the first build" is settled by the first person who sets up a machine, and recorded in the guide. In every step you work in your own area and need nobody else's action to build, test or lint it.
 
 The three roles are written `android`, `ai-ml` and `data-platform`. The role names are the values of `-Pcivicwindow.role` and the file names in [`role-configs/`](../../role-configs/README.md).
 
 1. **Set up the machine.** Follow [What to install](DEV_ENVIRONMENT.md#what-to-install): install only what your role's table lists.
 2. **Clone or add a worktree.** Check out your role branch (`role/android`, `role/ai-ml` or `role/data-platform`) in a separate clone or linked worktree. The commands are in [Clones, worktrees and source views](WORKTREE_GUIDE.md); they are not copied here.
-3. **Choose the role build.** Select the projects of your role with the role property. The build reads `role-configs/<role>.properties` and includes only the projects listed there; a listed project whose folder is absent stops the build with a message that names the project and the role file. With no property, the full integration build includes every project (not yet run):
+3. **Choose the role build.** Select the projects of your role with the role property. The build reads `role-configs/<role>.properties` and includes only the projects listed there; a listed project whose folder is absent stops the build with a message that names the project and the role file. With no property, the full integration build includes every project (CI runs that build, and no role build):
 
    ```powershell
    ./gradlew -Pcivicwindow.role=<ai-ml|android|data-platform> <task>
