@@ -1,12 +1,12 @@
-# Civic record contract (specification, v0.1 draft)
+# Civic record contract (specification, v0.2 draft)
 
 **Status:** Draft. Not approved until the Android/Product and AI/ML leads review it. This is a written specification; no Kotlin is written (ruling OI-3, PM). Kotlin types wait for BL-PRJ-007, once a Gradle form or CI exists.
 
 **Author:** Data Integration/Platform. **Required reviewers:** the Android/Product and AI/ML leads (`docs/operations/OWNERSHIP_AND_COVERAGE.md` line 13). No person is named here.
 
-**Version:** v0.1, the last path part of the schema's `$id` (`schemas/civic_record/civic_record.schema.json`). The schema holds the field rules; this file holds the behavior around them. Evidence marks: a statement with a source line comes from it; **[P]** is the drafter's proposal, not a source.
+**Version:** v0.2, the last path part of the schema's `$id` (`schemas/civic_record/civic_record.schema.json`). The schema holds the field rules; this file holds the behavior around them. Evidence marks: a statement with a source line comes from it; **[P]** is the drafter's proposal, not a source.
 
-**Limit of the evidence.** One source produced real records: the Legistar Web API, in ticket L323. A passing check against this contract's examples shows behavior against made-up records only. It shows nothing about any real source. The second connector kind (a document source, L324) has no result yet, so its example is synthetic.
+**Limit of the evidence.** Real records were seen from two sources: the Legistar Web API, in ticket L323, and Open States, in ticket L325. A passing check against this contract's examples shows behavior against made-up records only. It shows nothing about any real source. The second connector kind (a document source, L324) has results (`docs/data/AGENDA_SOURCE_TERMS.md`), but its example is synthetic.
 
 ## What a civic record is
 
@@ -54,7 +54,7 @@ The checker (`connectors/check_civic_record.py`) names each failure; none is a s
 | `unknown_field` | A name not in the schema |
 | `wrong_type` | A value of the wrong type, `null` included, or a record that is not an object |
 | `pattern_mismatch` | A value that breaks its pattern: a link not on HTTPS, an empty source ID, a time not in UTC, a bad hash or date |
-| `not_in_enum` | A value outside a listed set (no field uses one in v0.1) |
+| `not_in_enum` | A value outside a listed set (no field uses one in v0.2) |
 | `schema_keyword_not_supported` | The schema uses a keyword the checker doesn't support, so the two can't drift apart |
 | `schema_not_valid` | A supported keyword with an unusable value |
 | `schema_version_missing` | `$id` has no version as its last path part |
@@ -64,7 +64,7 @@ A consumer that receives a record failing the check rejects it and records the n
 
 ## Versioning
 
-- Declared version: v0.1. Known producers: connectors under Data Integration/Platform (L323's Legistar source is the only real one seen). Known consumers: the tickets the row says L327 blocks: L114, L231, L328, L329 and L330 (`DATA_WORK_MAP.csv`, row L327), and the two reviewing leads' roles. **No consumer's needs are stated in a source I read; the field list is the row's only.**
+- Declared version: v0.2. Known producers: connectors under Data Integration/Platform (L323's Legistar source was seen with all four required fields; real Open States bills were seen in L325). Known consumers: the tickets the row says L327 blocks: L114, L231, L328, L329 and L330 (`DATA_WORK_MAP.csv`, row L327), and the two reviewing leads' roles. **No consumer's needs are stated in a source I read; the field list is the row's only.**
 - Adding an optional field raises the minor number [P]. Any other change is breaking: it needs affected-role review, an ADR and an adoption plan (`governance/SCHEMA_VERSIONING.md` line 5).
 - Publishing this as a role candidate does not make it authoritative (`governance/SCHEMA_VERSIONING.md` line 7).
 
@@ -72,7 +72,7 @@ A consumer that receives a record failing the check rejects it and records the n
 
 - Every field in the schema says its source: the row, an SDD line, an L323 record, or "unsettled" (SDD line 802: the identifiers, keys, column types, jurisdiction kind and match status are not yet settled).
 - **Observed in L323's real records:** the four required fields only. **Not observed:** content hash, body, meeting date, title, text, official page. L323 hashed whole saved pages and each retrieval's file, **not each record's content** (`sources.json`; A-003 check 5), so no L323 evidence supports the content hash field or its algorithm. SHA-256 is a proposal [P].
-- `retrieved_at` in L323 was read after the reply and is right. The request times recorded elsewhere in L323's run files ran early by the pause (A-003 F-1; fixed in the script by L358 (fix/L358-legistar-request-times, not yet merged), not in L323's committed records). This contract does not record request times.
+- `retrieved_at` in L323 was read after the reply and is right. The request times recorded elsewhere in L323's run files ran early by the pause (A-003 F-1; fixed in the script by L358 (fix/L358-legistar-request-times), not in L323's committed records). This contract does not record request times.
 - The jurisdiction kind and match status are proposals in the SDD (line 796). `jurisdiction_kind` is free text until agreed.
 
 ## Offline behavior

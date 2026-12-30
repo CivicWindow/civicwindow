@@ -15,7 +15,10 @@ object FailureClass {
     const val MISSING_FIELD = "missing_field"
     const val DUPLICATE_IDS = "duplicate_ids"
 
-    /** OI-3: an identifier with whitespace; never stripped. */
+    /**
+     * An id with whitespace, or an identifier with whitespace other than single inner spaces;
+     * never stripped.
+     */
     const val IDENTIFIER_WHITESPACE = "identifier_whitespace"
 
     /** OP-1 (CONNECTOR_DESIGN.md): a title the L327 pattern refuses; never repaired. */

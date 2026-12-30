@@ -2,7 +2,7 @@
 
 This is a model of the ticket's stated rules, not the Kotlin connector. It
 asks the API for bills, falls back to the bulk file when the API answers HTTP
-429, and maps each bill to a civic record (L327, v0.1). It works over a
+429, and maps each bill to a civic record (L327, v0.2). It works over a
 transport and a key provider handed to it, so a test can run it on synthetic
 replies. It makes no network call, reads no environment setting, key or file,
 and uses only the standard library. Nothing happens on import.
@@ -15,8 +15,8 @@ Waits (marked ``WAITS`` below):
 * Input 48 (L325 reads the bulk CSV headers): ``BULK_COLUMNS`` is empty, so
   the bulk path fails ``bulk_unmapped`` until it is filled. Tests pass a
   synthetic map.
-* OI-3 (whitespace in identifiers) and OI-5 (the shape of ``id``): checked,
-  never repaired; a failure stops the run.
+* Identifier whitespace (an item identifier may hold single inner spaces)
+  and the shape of ``id``: checked, never repaired; a failure stops the run.
 """
 
 import csv
@@ -63,8 +63,10 @@ BULK_FIELDS = ("id", "identifier", "title")
 # is process-wide); the Kotlin's ``BulkReader.FIELD_LIMIT`` holds the same value.
 BULK_FIELD_LIMIT = 131072
 
-# The L327 v0.1 patterns this model writes (schema "pattern" values).
+# The L327 v0.2 patterns this model writes (schema "pattern" values).
 NO_SPACE = re.compile(r"^\S+\Z")
+# An item identifier may hold single spaces between parts that have none.
+ITEM_ID = re.compile(r"^\S+( \S+)*\Z")
 TEXT_LINE = re.compile(r"^\S.*\Z")
 UTC_SECOND = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
 
@@ -199,11 +201,11 @@ def read_text(bill, name, required):
 
 
 def map_bill(entry, bill, retrieved_at):
-    """Map one bill to a civic record (L327 v0.1).
+    """Map one bill to a civic record (L327 v0.2).
 
-    Nothing is stripped or repaired: an identifier with whitespace stops the
-    run (OI-3), an ``id`` of another shape stops it (OI-5), and a title the
-    schema refuses stops it (open point, CONNECTOR_DESIGN.md OP-1).
+    Nothing is stripped or repaired: an identifier with whitespace other than
+    single inner spaces stops the run, an ``id`` of another shape stops it (OI-5),
+    and a title the schema refuses stops it (open point, CONNECTOR_DESIGN.md OP-1).
     ``openstates_url`` is not written to ``official_page_link``.
     """
     if not isinstance(bill, dict):
@@ -211,7 +213,7 @@ def map_bill(entry, bill, retrieved_at):
     source_id = read_text(bill, "id", required=True)
     identifier = read_text(bill, "identifier", required=True)
     title = read_text(bill, "title", required=False)
-    if NO_SPACE.match(source_id) is None or NO_SPACE.match(identifier) is None:
+    if NO_SPACE.match(source_id) is None or ITEM_ID.match(identifier) is None:
         raise ConnectorError(IDENTIFIER_WHITESPACE)
     if BILL_ID_PATTERN.match(source_id) is None:
         raise ConnectorError(UNEXPECTED_SHAPE)

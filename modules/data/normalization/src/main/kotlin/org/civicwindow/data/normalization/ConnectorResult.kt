@@ -7,7 +7,7 @@ package org.civicwindow.data.normalization
 // own clock. See NORMALIZATION_DESIGN.md.
 
 /**
- * One record as a connector hands it on: the fields of the L327 civic record (v0.1). The four
+ * One record as a connector hands it on: the fields of the L327 civic record (v0.2). The four
  * required fields are nullable here so that a missing one can be refused by name.
  */
 data class ConnectorRecord(
