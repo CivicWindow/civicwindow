@@ -9,7 +9,7 @@
 | Team Member | Email |
 |---|---|
 | Dwight Thompson (AI/ML Lead and Data Integration/Platform Lead) | withheld from the repository copy |
-| Steven Asphodel (Android/Product Lead) | withheld from the repository copy |
+| Dwight Thompson (Android/Product Lead) | withheld from the repository copy |
 
 **Status:** Final draft. This is a dynamic document that the team updates throughout development.
 
