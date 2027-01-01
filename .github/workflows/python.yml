@@ -8,6 +8,7 @@
 # The Python checks: the lock file is current, Ruff passes on the ML folder and the scripts
 # folder, and pytest passes.
 # The Data role's connectors and modules/data folders are checked by the steps named for the Data role.
+# The KDoc check of the covered Kotlin folders is a step here too: its script is Python.
 # The training project in ml/training has its own lock file; the last three steps decide whether to check it, install it and run its tests.
 # The input names of the actions, the runner image name and the uv option names follow their
 # documentation, and the runs of this workflow on GitHub confirm them.
@@ -75,6 +76,10 @@ jobs:
 
       - name: Tests of the validation scripts
         run: uv run pytest ../scripts/validation/tests
+
+      # The Kotlin folders that pass. The script's docstring names the others.
+      - name: KDoc comments of the covered Kotlin folders
+        run: python ../scripts/validation/check_kdoc.py ../modules/android/discovery/src/main
 
       - name: Tests of the Data role
         run: uv run --locked --extra connectors pytest ../connectors ../modules/data

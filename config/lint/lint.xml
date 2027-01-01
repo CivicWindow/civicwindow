@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Enforcement: Android Lint reads this file through the lint options in civicwindow.lint and fails the
-  build on the two checks below (task lintDebug, run by check). Review is the check for this file's
-  content until the first CI run.
+  build on the two checks below (task lintDebug, run by check and by the android-static-analysis job
+  of CI). A passed run does not show that the two checks fire, so review is the check for that.
   Documentation: Android Lint, "Configure lint checks" (the lint.xml file and issue severities).
   The levels these checks guard are the project's SDK levels, declared once in the version catalog.
   open: both check ids come from general knowledge of the Android Lint documentation and are not checked

@@ -6,7 +6,7 @@ One ruleset, `pull-requests`, on `dev` and `main`, requires six status checks on
 |---|---|---|
 | `commit-messages` | [`repo-checks.yml`](../../.github/workflows/repo-checks.yml) | the closing-keyword rule on the commit messages |
 | `secret-scan` | [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Gitleaks on the commit history and the working tree |
-| `python-checks` | [`python.yml`](../../.github/workflows/python.yml) | the lock file check, Ruff and pytest |
+| `python-checks` | [`python.yml`](../../.github/workflows/python.yml) | the lock file check, Ruff, pytest and the KDoc check of the covered Kotlin folders |
 | `android-build` | [`android.yml`](../../.github/workflows/android.yml) | the debug build and the device-test build |
 | `android-unit-tests` | [`android.yml`](../../.github/workflows/android.yml) | the unit tests and the coverage report |
 | `android-static-analysis` | [`android.yml`](../../.github/workflows/android.yml) | ktlint and Android Lint |

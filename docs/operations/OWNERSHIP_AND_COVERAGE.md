@@ -6,11 +6,13 @@ This table is the single source that maps the leads to their roles. Other files 
 
 | Lead | Role | Owned paths | Branch | Backup reviewer |
 |---|---|---|---|---|
-| Dwight Thompson | AI/ML | `modules/ai/`, `ml/` | `role/ai-ml` | Steven Asphodel |
-| Steven Asphodel | Android/Product | `app/`, `modules/android/` | `role/android` | Dwight Thompson |
-| Dwight Thompson | Data Integration/Platform | `modules/data/`, `connectors/` | `role/data-platform` | Steven Asphodel |
+| Dwight Thompson | AI/ML | `modules/ai/`, `ml/` | `role/ai-ml` | Android/Product lead |
+| Dwight Thompson | Android/Product | `app/`, `modules/android/` | `role/android` | AI/ML lead |
+| Dwight Thompson | Data Integration/Platform | `modules/data/`, `connectors/` | `role/data-platform` | Android/Product lead |
 
 All three share the shared foundation: `governance/`, `schemas/`, `contracts/`, `docs/`, and the build and test support. Each area's backup reviewer's team is its second code owner in `.github/CODEOWNERS`; the code owners there are the three role teams (see [GitHub setup](GITHUB_SETUP.md)).
+
+Early contributor: Steven Asphodel, first Android build setup and navigation, November and December 2026.
 
 Primary responsibility of each lead, from the blueprint (v0.7 §1.2):
 

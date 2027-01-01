@@ -1,7 +1,6 @@
 // Enforcement: `check` runs this test in the build-logic build, and the `android-unit-tests` job of
 // CI runs it through `./gradlew :build-logic:test` (open); review checks its format, because
-// build-logic is outside ktlintCheck. The job first runs on the first pull request after the
-// repository is published; review is the check until then.
+// build-logic is outside ktlintCheck. The job runs for `dev` and `main`.
 // Documentation: JUnit 4; the kotlin-test assertions; Kotlin coding conventions (backticked
 // sentence names for tests only).
 
