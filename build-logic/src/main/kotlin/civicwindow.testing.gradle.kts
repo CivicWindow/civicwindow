@@ -22,12 +22,16 @@
 // Coverage of a Kotlin JVM project is not configured: the first such project with sources decides
 // it.
 //
-// open: the call forms and names below follow the documentation as understood at writing and are
-// checked again at the first build: the testImplementation, androidTestImplementation and
-// debugImplementation configurations; the testInstrumentationRunner and the two coverage switches
-// in the Kotlin DSL; the kotlin-test dependency resolving to the JUnit 4 variant; the Compose Bill
-// of Materials reaching the androidTest classpath and covering ui-test-junit4; the package of
-// AndroidJUnitRunner; and that the runner runs JUnit 4 tests with this Android Gradle Plugin.
+// Settled by the Android run 52672280037, which passed on `dev`: the testImplementation,
+// androidTestImplementation and debugImplementation configurations, and the instrumentation runner
+// and coverage switches in the Kotlin DSL. Settled by the re-check of ADR-0009 (its note of
+// 2026-12-30): the Compose Bill of Materials reaches the androidTest classpath and gives
+// ui-test-junit4, and Android unit tests get kotlin-test without its JUnit 4 variant, so the tests
+// take @Test from org.junit.
+//
+// open: the package of AndroidJUnitRunner, named below, and that the runner runs JUnit 4 tests
+// with this Android Gradle Plugin. Both wait for a run on a device: CI compiles the device tests
+// and does not run them.
 
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.LibraryExtension

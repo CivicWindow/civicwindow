@@ -83,7 +83,7 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 # libs.androidx.compose.ui (version from the Bill of Materials)
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 # libs.androidx.compose.ui.test.junit4 (version from the Bill of Materials)
-# open: the Compose Bill of Materials' mapping for ui-test-junit4 is confirmed at the first build.
+# The Compose Bill of Materials 2026.09.00 gives ui-test-junit4 1.12.1 (ADR-0009, note of 2026-12-30).
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 # libs.androidx.compose.ui.test.manifest (version from the Bill of Materials)
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
@@ -117,8 +117,8 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 # libs.kotlin.gradle.plugin (for build-logic only)
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 # libs.kotlin.test
-# open: the version follows the Kotlin Gradle plugin and resolves to kotlin-test-junit; confirmed at
-# the first build.
+# The version follows the Kotlin Gradle plugin. Android unit tests get kotlin-test without its
+# JUnit 4 variant, so they take @Test from org.junit (ADR-0009, note of 2026-12-30).
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
 # libs.kotlinx.coroutines.core
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
