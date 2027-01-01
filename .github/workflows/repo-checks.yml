@@ -1,7 +1,7 @@
 # Enforcement: this workflow is the check. The job commit-messages is a required status check
-# on pull requests into dev and main once the repository settings select it. The job
+# on pull requests into dev and main (docs/operations/REQUIRED_CHECKS.md). The job
 # commit-format is advisory: it is not a required check, so a format finding never blocks a
-# merge. Review is the check for this file until its first run in CI.
+# merge.
 # Documentation: GitHub Actions, "Workflow syntax for GitHub Actions" and "Security hardening
 # for GitHub Actions" (a read-only token, actions pinned by full commit id); Conventional
 # Commits 1.0.0; the Commit messages section of CONTRIBUTING.md and the branching policy.
@@ -10,8 +10,8 @@
 #   commit-messages  the closing-keyword rule only (a closing keyword is written only in the
 #                    integration pull request into dev)
 #   commit-format    the format rule (type list, first-line length, body wrapping)
-# open: the commit range of each event, the input names of the actions and the runner image
-# name are confirmed at the first CI run. A push of a new branch, or a manual start, checks
+# The runs of this workflow on GitHub confirm the input names of the actions and the runner image
+# name. open: the commit range of each event. A push of a new branch, or a manual start, checks
 # only the last commit.
 
 name: Repository checks

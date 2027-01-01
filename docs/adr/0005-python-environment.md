@@ -63,3 +63,4 @@ Ruff and the lock file check this decision, wired in with the Python configurati
 
 - [PEP 8](https://peps.python.org/pep-0008/), [PEP 257](https://peps.python.org/pep-0257/), [Ruff](https://docs.astral.sh/ruff/).
 - Related: [ADR-0004](0004-inference-runtime.md), [ADR-0007](0007-module-and-build-structure.md).
+- Note, 2027-01-01: the line in this record that says the `python-checks` job first runs after the repository is published gives the state on the record's date. The job passed at commit `f313b3a` on `dev` (run 52672279963). The decision is unchanged.

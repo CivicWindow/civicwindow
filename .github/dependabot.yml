@@ -5,7 +5,7 @@
 # Majors of the Android Gradle Plugin and Kotlin are updated by hand. Other updates,
 # including the Gradle wrapper, arrive as pull requests and are checked against the
 # pairing in ADR-0002 (docs/adr/0002-build-toolchain.md).
-# The Gradle version catalog and build files this file watches are in the repository; no build has run yet, and the first CI run checks them.
+# The Gradle version catalog and build files this file watches are in the repository, and the Android workflow builds with them.
 # The `uv` entry watches `/ml`, the folder of the Python project. `scripts/` uses the standard library only and has no dependency of its own, so no entry watches it. Which files the `uv` ecosystem reads is checked at the first Dependabot run.
 # The `github-actions` entry watches the workflows in .github/workflows. Each action is pinned by full commit id with its release in a comment on the same line, so that Dependabot can update the comment with the pin; how it reads a pinned action is checked at the first Dependabot run. The `ci(deps)` prefix uses a type from the list in CONTRIBUTING.md.
 # The weekly schedule, the limit of five open pull requests and the grouping are project choices; no standard covers them.
@@ -16,7 +16,7 @@
 # (org.jetbrains.kotlin:kotlin-gradle-plugin and org.jetbrains.kotlin:compose-compiler-gradle-plugin), the Kotlin test library (org.jetbrains.kotlin:kotlin-test), and the Kotlin
 # plugin ids org.jetbrains.kotlin.jvm and org.jetbrains.kotlin.plugin.compose. How Dependabot reads a plugin id is
 # checked at the first Dependabot run (GitHub documentation, "Dependabot options reference", `ignore`).
-# Enforcement: the hosting service reads this file once the repository is published; each update arrives as a pull request and is reviewed like any other.
+# Enforcement: the hosting service reads this file; each update arrives as a pull request and is reviewed like any other.
 version: 2
 updates:
   - package-ecosystem: "gradle"

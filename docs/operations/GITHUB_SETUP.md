@@ -105,7 +105,7 @@ This is a repository step, not a GitHub setting, and it is the owner's.
     The result: nobody pushes directly to `main`, `dev` or a role branch, and nobody force-pushes or deletes one. A pull request into `dev` or `main` needs one approval, and a code owner's approval; only the integrator's team can merge it. A pull request into a role branch is merged by that role's team. The integrator's account (it holds the organization's owner role and belongs to `<team-data-platform>`) is bound for direct pushes: its team's bypass is the For pull requests only kind, and the permanent branches and pull requests rulesets have no bypass at all. Step 18 checks this with that account. The Android/Product lead is the integrator's backup (see ownership), and there is no standing bypass for that team: when the backup must act, the integrator adds `<team-android>` to the integrator ruleset's bypass list for the time it is needed, then removes it. The organization owner can still edit a ruleset, so these rules guard against mistakes and do not replace review.
 13. **Confirm secret scanning and push protection are on** (repository Settings, Advanced Security, Secret Protection). Both are free for a public repository and on by default; if either is off, turn it on there.
 14. **Invite the leads.** A team holds organization members only, so invite each lead as a member of the organization (not as an outside collaborator) with `<username>`, then add them to the team of every role they lead. One person can lead two roles and so belong to two teams. Open `.github/CODEOWNERS` in the repository: it shows no errors once the teams exist and hold Write access.
-15. **Create the labels and milestones** listed under [Labels to create](#labels-to-create-parked) and [Milestones](#milestones-placeholders-parked).
+15. **Create the labels and milestones** listed under [Labels to create](#labels-to-create) and [Milestones](#milestones-placeholders).
 16. **Turn on GitHub Actions and set what it may run.** A new organization can start with Actions off, so the first push may have come before it was on and no workflow has run yet. In the organization's Settings, Actions, General (the repository's Settings, Actions, General shows the same options), set:
 
     - Actions permissions: allow actions created by GitHub, and allow only `astral-sh/setup-uv@*` and `gradle/actions/setup-gradle@*` besides. Nothing else.
@@ -124,7 +124,7 @@ Named, based and sized by the [branching policy](../../governance/BRANCHING_POLI
 
 - **`.github/CODEOWNERS`:** replace `<org>` and each `<team-...>` with the organization's and the teams' slugs (step 3). Each area lists its own role's team first and the backup lead's team second, so a lead's own pull request still gets a code-owner review from the other team. Until the teams exist and hold Write access (steps 11 and 14), GitHub shows the owners as errors in the file's view.
 
-## Labels to create (parked)
+## Labels to create
 
 - `role: ai-ml`, `role: android`, `role: data-platform`, `role: shared`
 - `type: feature`, `type: bug`, `type: research`, `type: documentation`, `type: integration`
@@ -132,7 +132,7 @@ Named, based and sized by the [branching policy](../../governance/BRANCHING_POLI
 
 The issue forms add the `type:` labels, which must exist for that to work.
 
-## Milestones (placeholders) (parked)
+## Milestones (placeholders)
 
 `Month 1` (ends Nov 19, 2026), `Month 2`, `Month 3`, `Month 4`, `SGX` (final delivery). Dates are set as the course confirms them.
 
