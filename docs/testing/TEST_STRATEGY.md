@@ -8,7 +8,7 @@ A green test is evidence only for the property it would actually fail under a pr
 
 ## Test libraries
 
-[ADR-0009](../adr/0009-test-libraries-and-coverage.md) chooses the libraries. Their versions are written once, in `gradle/libs.versions.toml`, and are checked again at the first CI run after publication. A module declares none of them itself: one build plugin applies them.
+[ADR-0009](../adr/0009-test-libraries-and-coverage.md) chooses the libraries. Their versions are written once, in `gradle/libs.versions.toml`, and the re-check of that record (its note of 2026-12-30) found each as written. A module declares none of them itself: one build plugin applies them.
 
 - **Unit tests (Kotlin):** JUnit 4 with Kotlin test assertions. One framework serves unit tests and device tests, because the Android test runner runs JUnit 4 tests.
 - **Controlled substitutes:** MockK. A test that uses a substitute says so in its name or a comment, and substitute-only success cannot qualify a release (see the [definition of done](../../governance/DEFINITION_OF_DONE.md)).
@@ -46,7 +46,7 @@ Three rules follow. The Kotlin rule rests on the [Kotlin coding conventions](htt
 
 Coverage is measured and reported. It has no failing threshold anywhere: no standard covers a threshold, it is the project's choice, and ADR-0009 explains why one waits.
 
-- **Kotlin on Android:** JaCoCo through the Android Gradle Plugin, switched on for the debug build type. The project does not set a JaCoCo version; the first report shows which version the plugin uses. The tasks, run in each Android project, are `createDebugUnitTestCoverageReport` and `createDebugAndroidTestCoverageReport`. The reports are written to `build/reports/coverage/test/debug/index.html` and `build/reports/coverage/androidTest/debug/connected/index.html` in each project. Gradle does not write a report if the tests it covers fail, so the tests run first.
+- **Kotlin on Android:** JaCoCo through the Android Gradle Plugin, switched on for the debug build type. The project does not set a JaCoCo version: the plugin uses its default, 0.8.14 ([ADR-0009](../adr/0009-test-libraries-and-coverage.md), note of 2026-12-30). The tasks, run in each Android project, are `createDebugUnitTestCoverageReport` and `createDebugAndroidTestCoverageReport`. The reports are written to `build/reports/coverage/test/debug/index.html` and `build/reports/coverage/androidTest/debug/connected/index.html` in each project. Gradle does not write a report if the tests it covers fail, so the tests run first.
 - **Kotlin JVM projects:** no coverage is set up. `:modules:data:legistar` is a Kotlin JVM project with sources, and how its coverage is measured is not decided yet.
 - **Python:** `pytest --cov --cov-branch --cov-report=term-missing`, run from `ml/`. The data file `.coverage` and the folder `htmlcov/` are ignored by version control.
 

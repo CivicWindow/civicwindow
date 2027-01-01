@@ -73,7 +73,7 @@ No standard covers a coverage threshold; it is the project's choice.
 
 ## Enforcement
 
-`testDebugUnitTest` fails the build when a unit test fails, and `assembleDebugAndroidTest` fails when the device tests do not compile; the coverage tasks `createDebugUnitTestCoverageReport` and `createDebugAndroidTestCoverageReport` write the reports, and Gradle does not generate a coverage report if the tests it covers fail. `pytest` fails on a failing Python test. The Gradle build fails on a library alias that is not declared in the version catalog. In CI, the `android-unit-tests` job runs `testDebugUnitTest` and `createDebugUnitTestCoverageReport`, the `android-build` job runs `assembleDebugAndroidTest`, and the `python-checks` job runs `pytest`. These jobs run for `dev` and `main`; device tests are run by hand on a physical device. Coverage has no failing threshold.
+`testDebugUnitTest` fails the build when a unit test fails, and `assembleDebugAndroidTest` fails when the device tests do not compile; the coverage tasks `createDebugUnitTestCoverageReport` and `createDebugAndroidTestCoverageReport` write the reports, and Gradle does not generate a coverage report if the tests it covers fail. `pytest` fails on a failing Python test. The Gradle build fails on a library alias that is not declared in the version catalog. In CI, the `android-unit-tests` job runs `testDebugUnitTest` and `createDebugUnitTestCoverageReport`, the `android-build` job runs `assembleDebugAndroidTest`, and the `python-checks` job runs `pytest`. These jobs run for `dev` and `main`, and `python-checks` also on a pull request into `role/ai-ml` or `role/data-platform`; device tests are run by hand on a physical device. Coverage has no failing threshold.
 
 ## More information
 
