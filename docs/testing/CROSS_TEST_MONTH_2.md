@@ -21,7 +21,7 @@ A result is **pass**, **fail** or **not run**.
 | 9 | Vector search refusals (`VectorSearchTest`, 6) | only the asked pair of model and companion files is searched; unusable queries and stored vectors are refused | the same | pass |
 | 10 | Refresh state (`VectorSearchTest`, 2) | each result carries the refresh state of its own source; each fetch event is looked up once in a call | the same | pass |
 
-**What reads a fixture file.** No Kotlin test does. Rows 1 and 2 use copies of the Legistar fixtures written in code; rows 4 to 6 use made-up bills written in code, the same cases as in the Python test. The Python tests P1 and P2 read fixture files, but they test reference models, not the connectors.
+**What reads a fixture file.** No Kotlin test of these rows does. Rows 1 and 2 use copies of the Legistar fixtures written in code; rows 4 to 6 use made-up bills written in code, the same cases as in the Python test. The Python tests P1 and P2 read fixture files, but they test reference models, not the connectors.
 
 Compared by hand at `f313b3a4`, the 11 `expected` blocks of the Legistar fixtures agree with what rows 1 and 2 assert; no test keeps them so.
 
