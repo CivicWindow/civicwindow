@@ -26,12 +26,12 @@ class InterestProfileContractTest {
         val ids = rows.map { it[0] }
         assertEquals("no two ids are equal: $ids", ids.size, ids.toSet().size)
         ids.forEach { id ->
-            assertTrue("id length: $id", id.length in 1..2048)
+            assertTrue("id length: $id", id.codePointCount(0, id.length) in 1..2048)
             assertFalse("whitespace in id: $id", id.any(::isSpace))
         }
 
         rows.map { it[2] }.forEach { text ->
-            assertTrue("text length: $text", text.length in 1..2048)
+            assertTrue("text length: $text", text.codePointCount(0, text.length) in 1..2048)
             assertFalse("space at an end: $text", text.startsWith(' ') || text.endsWith(' '))
             assertFalse("two spaces together: $text", "  " in text)
             assertFalse("other whitespace: $text", text.any { it != ' ' && isSpace(it) })
