@@ -16,8 +16,8 @@ Enforcement: review is the check until the first release; a check that each rele
 
 - The CivicWindow source directory scaffold and initial engineering documentation.
 - Architecture decision records, proposed, and the repository conventions: commit messages, versions and tags, the changelog format, a code of conduct, dependency update automation, ignore rules, and the rules for signing keys and secrets.
-- The test setup, proposed: the test libraries and coverage reporting (ADR-0009), the naming rules and layers in the validation strategy, and two example tests. No test has run yet.
-- The continuous integration workflows, proposed: Android build, unit-test and static-analysis checks, Python checks, a commit-message check and a secret scan. No workflow has run yet.
-- The setup guides and governance standards, proposed: the [development environment guide](docs/operations/DEV_ENVIRONMENT.md) with role onboarding, the [ticket-board guide](docs/operations/TICKET_BOARD_SETUP.md) with the course mapping, and concrete coding standards, style guide, definition of done and documentation standard in [governance](governance/README.md). No command or check in them has run yet.
+- The test setup, proposed: the test libraries and coverage reporting (ADR-0009), the naming rules and layers in the validation strategy, and two example tests. CI runs the unit test; it compiles the device test and does not run it.
+- The continuous integration workflows, proposed: Android build, unit-test and static-analysis checks, Python checks, a commit-message check and a secret scan. All of them have run.
+- The setup guides and governance standards, proposed: the [development environment guide](docs/operations/DEV_ENVIRONMENT.md) with role onboarding, the [ticket-board guide](docs/operations/TICKET_BOARD_SETUP.md) with the course mapping, and concrete coding standards, style guide, definition of done and documentation standard in [governance](governance/README.md). CI runs their build, unit-test, lint and Python checks, but no device test and no role build.
 
-A minimal application screen and the first build files are drafted; no build has run yet, and the first CI run after publication checks them. Git branches, schemas, and releases remain pending.
+A minimal app and the first build files are drafted, and CI builds them. Git branches and draft schemas exist; releases remain pending.
