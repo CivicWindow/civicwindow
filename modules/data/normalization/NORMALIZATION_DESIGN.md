@@ -1,6 +1,6 @@
 # normalization: connector output to stored records (L330, Phase A draft)
 
-**Status:** draft. The Kotlin sources are written and have never been compiled; nothing here has been run. The module is not registered in the build (BL-PRJ-009). **Owner:** Data Integration/Platform lead. It builds on `local-storage` as L333 leaves it (`OUTCOMES_DESIGN.md`).
+**Status:** draft. The Kotlin sources are written; this file records no build or test result for them. The module is registered in the build (`settings.gradle.kts` and `role-configs/data-platform.properties`) as an Android library that depends on `local-storage`; its build file is `build.gradle.kts`. **Owner:** Data Integration/Platform lead. It builds on `local-storage` as its retrieval-outcome design leaves it (`OUTCOMES_DESIGN.md`).
 
 **Reading the sources.** "L327 v0.2" is `schemas/civic_record/civic_record.schema.json`. **[P]** marks a proposal made for this draft.
 
@@ -75,7 +75,7 @@ A supplied hash is kept. Otherwise SHA-256 over `municipality`, `source_id`, `so
 
 | criterion | how | reach |
 |---|---|---|
-| Link and hash unchanged | `normalization_model.py`, its tests and fixtures; `NormalizerTest.kt` | model only. **The Kotlin test is not runnable** |
+| Link and hash unchanged | `normalization_model.py`, its tests and fixtures; `NormalizerTest.kt` | the model, and the module's unit tests, which the CI job `android-unit-tests` runs |
 | Identical inputs give one stored record | the same | model only; the Room query and transaction are not runnable |
 | Failed and empty stored differently; each table row holds | the same, `fixtures/normalization_cases.json` | model only |
 | Records and outcome written together or not at all | the same | model only |

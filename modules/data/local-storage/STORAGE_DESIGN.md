@@ -137,4 +137,4 @@ These are proposals for review, not decisions.
 
 ## What to revisit as the system grows
 
-The remaining SDD tables; a migration path from version 1 at the first release; whether `deleteAll`'s clearing of the full-text table before `agenda_item` leaves the index sound once Room's delete trigger also fires (an open item, [SEARCH_DESIGN.md](SEARCH_DESIGN.md)); and the module manifest: the module's build file, which lands with the build follow-up (BLD-1), sets the namespace, `org.civicwindow.data.localstorage`, and whether a manifest file is also needed is settled by the first build.
+The remaining SDD tables; a migration path from version 1 at the first release; whether `deleteAll`'s clearing of the full-text table before `agenda_item` leaves the index sound once Room's delete trigger also fires (an open item, [SEARCH_DESIGN.md](SEARCH_DESIGN.md)); and the module manifest: the module's build file sets the namespace, `org.civicwindow.data.localstorage`, and whether a manifest file is also needed is settled by the first build.
