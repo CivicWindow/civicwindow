@@ -1,6 +1,6 @@
 // Enforcement: ktlint and Android Lint check this file in `check` and in the
-// `android-static-analysis` job of CI (ADR-0006), which first runs on the first pull request after
-// the repository is published; detekt is added later; review is the check until then.
+// `android-static-analysis` job of CI (ADR-0006), which runs for `dev` and `main`; detekt is
+// added later.
 package org.civicwindow.app
 
 import android.os.Bundle

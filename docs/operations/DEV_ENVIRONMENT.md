@@ -1,6 +1,6 @@
 # Development environment
 
-**Status:** Proposed. This guide sets up a Windows 10 or 11 machine with PowerShell 7 ([ADR-0002](../adr/0002-build-toolchain.md)) so that one lead can build, test and check their own area alone. Every version is a proposed baseline, checked again at the first build. Every command is **not yet run**: the first run is the first build after the repository is published. A value marked "open: confirmed at the first build" is not confirmed by the documentation read for this guide, and the person who sets up the first machine settles it and records it here.
+**Status:** Proposed. This guide sets up a Windows 10 or 11 machine with PowerShell 7 ([ADR-0002](../adr/0002-build-toolchain.md)) so that one lead can build, test and check their own area alone. Every version is a proposed baseline, checked again at the first build. CI runs the check commands on Linux ([CI workflows](../../.github/workflows/README.md)); no run of the install steps on a Windows machine is recorded here. A value marked "open: confirmed at the first build" is not confirmed by the documentation read for this guide, and the person who sets up the first machine settles it and records it here.
 
 The [Software Design Document](../design/SOFTWARE_DESIGN_DOCUMENT.md) (section 5) says that setup records the exact versions of the tools, so any member can reproduce the build. This guide does that in the table under [Check your versions](#check-your-versions).
 
@@ -58,7 +58,7 @@ sdkmanager --licenses
 | Tool | Exact version | Official source | Why the project needs it | Check and what it prints | Roles |
 |---|---|---|---|---|---|
 | uv | 0.13.7 (proposed baseline, checked again at the first build) | Astral uv documentation, ["Installation"](https://docs.astral.sh/uv/getting-started/installation/) | [ADR-0008](../adr/0008-python-lock-tool.md) (the lock tool); [`ml/README.md`](../../ml/README.md) | `uv --version`; open: confirmed at the first build | data-platform, ai-ml |
-| Python 3.12, installed through uv | 3.12 (`uv python install 3.12`); the patch release uv installs is not stated, open: confirmed at the first build (proposed baseline, checked again at the first build) | Astral uv documentation, ["Installing Python"](https://docs.astral.sh/uv/guides/install-python/) | [ADR-0005](../adr/0005-python-environment.md) (`.python-version` and `requires-python`) | `uv run pytest` from the `ml` folder: the environment test `test_interpreter_is_python_3_12` fails on another interpreter (not yet run) | data-platform, ai-ml |
+| Python 3.12, installed through uv | 3.12 (`uv python install 3.12`); the patch release uv installs is not stated, open: confirmed at the first build (proposed baseline, checked again at the first build) | Astral uv documentation, ["Installing Python"](https://docs.astral.sh/uv/guides/install-python/) | [ADR-0005](../adr/0005-python-environment.md) (`.python-version` and `requires-python`) | `uv run pytest` from the `ml` folder: the environment test `test_interpreter_is_python_3_12` fails on another interpreter; the CI job `python-checks` runs it | data-platform, ai-ml |
 
 Install uv, then Python (not yet run):
 
@@ -82,7 +82,7 @@ uv sync --locked
 | Tool | Exact version | Official source | Why the project needs it | Check and what it prints | Roles |
 |---|---|---|---|---|---|
 | The data-platform tools above: uv and Python 3.12 | as listed in the table above (proposed baseline, checked again at the first build) | as listed in the table above | [ADR-0007](../adr/0007-module-and-build-structure.md) (the `ai-ml` role build) | as listed in the table above | ai-ml |
-| The `ml/` dependencies from the lock file | the versions in `ml/uv.lock`, made by the first `uv sync` (proposed baseline, checked again at the first build) | the lock file, `ml/uv.lock` | [ADR-0008](../adr/0008-python-lock-tool.md) | `uv sync --locked` in the `ml` folder (not yet run) | ai-ml |
+| The `ml/` dependencies from the lock file | the versions in `ml/uv.lock`, made by the first `uv sync` (proposed baseline, checked again at the first build) | the lock file, `ml/uv.lock` | [ADR-0008](../adr/0008-python-lock-tool.md) | `uv sync --locked` in the `ml` folder; the CI job `python-checks` runs it | ai-ml |
 
 ## Check your versions
 
@@ -102,6 +102,24 @@ Write the exact installed versions in this table on your machine, in your own no
 | An unavailable artifact or tool | none expected | | |
 
 Record also the operating system version and any tool or artifact that is unavailable to you ([role onboarding](ROLE_ONBOARDING.md)).
+
+### Android lead verification (Windows 11)
+
+Versions on the `android` lead's workstation, recorded 2026-12-30. `./gradlew assembleDebug` and `./gradlew testDebugUnitTest` succeeded there on that date. The "not yet run" marks elsewhere in this guide are not re-checked by this record.
+
+- **Operating system:** Windows 11 Pro for Workstations 10.0.26100
+- **Not recorded:** none
+
+| Tool | Expected version | Installed version | Date |
+|---|---|---|---|
+| Git for Windows | 2.56.1 | 2.56.1.windows.1 | 2026-12-30 |
+| Eclipse Temurin JDK 17 | 17.0.21+9 | 17.0.21+9 (Eclipse Adoptium) | 2026-12-30 |
+| PowerShell 7 | 7.6 or later | 7.7.1 | 2026-12-30 |
+| Android Studio | Rabbit 2 (2026.2.2), or from Quail 2 (2026.1.2) on | 2026.2.3 (build AI-262.10968.63.2623.17261753) | 2026-12-30 |
+| Android SDK Platform | API level 37 | android-37.0 | 2026-12-30 |
+| Android SDK Build-Tools | 36.0.0 | 36.0.0 | 2026-12-30 |
+| Android SDK Platform-Tools (`adb`) | 37.0.1 | 37.0.3-16887417 | 2026-12-30 |
+| Gradle (wrapper) | 9.6.0 | 9.6.0 | 2026-12-30 |
 
 ## First run: the Gradle wrapper
 
@@ -141,7 +159,7 @@ Then run the same command a second time (not yet run). Gradle's ["Gradle Wrapper
 
 ## First build, test and check commands
 
-Run the Gradle commands from the repository root and the Python commands from the `ml` folder. They are the commands that CI runs, so a local run matches CI ([CI workflows](../../.github/workflows/README.md)). All are **not yet run**. The checks that a pull request into `dev` or `main` must pass are listed in [required checks](REQUIRED_CHECKS.md).
+Run the Gradle commands from the repository root and the Python commands from the `ml` folder. They are the commands that CI runs ([CI workflows](../../.github/workflows/README.md)). The lists leave out the steps for `ml/training`, which stand with the other [local commands](../../.github/workflows/README.md#commands-to-run-locally) on that page. The checks that a pull request into `dev` or `main` must pass are listed in [required checks](REQUIRED_CHECKS.md).
 
 First build and unit tests:
 
@@ -153,11 +171,13 @@ The checks of the `android` role, one command for each CI job (`android-build`, 
 
 ```powershell
 ./gradlew assembleDebug assembleDebugAndroidTest
-./gradlew testDebugUnitTest :build-logic:test createDebugUnitTestCoverageReport
+./gradlew testDebugUnitTest :contracts:test :build-logic:test createDebugUnitTestCoverageReport
 ./gradlew ktlintCheck lintDebug
 ```
 
 `assembleDebugAndroidTest` compiles the device tests; they run by hand on a physical device (see [Physical device setup](#physical-device-setup)). ktlint checks the format of Kotlin files and Android Lint checks Android code. detekt is added later, as the [build-logic README](../../build-logic/README.md) says; no command here runs it.
+
+The KDoc check, a step of `python-checks`, from the repository root: `python scripts/validation/check_kdoc.py modules/android/discovery/src/main`.
 
 The Python checks (the job `python-checks`), from the `ml` folder. The job checks `ml/`, which the `ai-ml` role owns, the `data-platform` role's `connectors/` and `modules/data/` folders, and the shared `scripts/` folder:
 

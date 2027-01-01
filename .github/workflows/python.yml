@@ -1,16 +1,17 @@
 # Enforcement: this workflow is the check. The job python-checks is a required status check
-# on pull requests into dev and main once the repository settings select it; review is the
-# check for this file until its first run in CI.
+# on pull requests into dev and main (docs/operations/REQUIRED_CHECKS.md). It also runs on
+# pull requests into role/ai-ml and role/data-platform.
 # Documentation: GitHub Actions, "Workflow syntax for GitHub Actions" and "Security hardening
 # for GitHub Actions" (a read-only token, actions pinned by full commit id); uv, "Locking and
 # syncing"; Ruff; pytest.
 #
 # The Python checks: the lock file is current, Ruff passes on the ML folder and the scripts
-# folder, and pytest passes. Everything is checked again at the first CI run.
+# folder, and pytest passes.
 # The Data role's connectors and modules/data folders are checked by the steps named for the Data role.
+# The KDoc check of the covered Kotlin folders is a step here too: its script is Python.
 # The training project in ml/training has its own lock file; the last three steps decide whether to check it, install it and run its tests.
-# open: the input names of the actions, the runner image name and the uv option names follow
-# their documentation as understood at writing; they are confirmed at the first CI run.
+# The input names of the actions, the runner image name and the uv option names follow their
+# documentation, and the runs of this workflow on GitHub confirm them.
 
 name: Python
 
@@ -75,6 +76,10 @@ jobs:
 
       - name: Tests of the validation scripts
         run: uv run pytest ../scripts/validation/tests
+
+      # The Kotlin folders that pass. The script's docstring names the others.
+      - name: KDoc comments of the covered Kotlin folders
+        run: python ../scripts/validation/check_kdoc.py ../modules/android/discovery/src/main
 
       - name: Tests of the Data role
         run: uv run --locked --extra connectors pytest ../connectors ../modules/data
