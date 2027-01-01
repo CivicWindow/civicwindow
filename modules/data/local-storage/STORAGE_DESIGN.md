@@ -112,10 +112,10 @@ AndroidX Room 2.8.5, the baseline. Room's runtime, its annotation processor (thr
 | Records, a jurisdiction selection and an interest can be stored and read back (R-1) | **NOT RUNNABLE** |
 | Delete-all leaves every table empty (R-2) | **NOT RUNNABLE** (the offline check shows only that `deleteAll` names every table) |
 | Tests create the database, store and read each item (R-3) | **NOT RUNNABLE** (the tests are written and compiled, never run) |
-| A migration test opens a version 1 file (R-4) | **NOT RUNNABLE** (no migration code, no version 1 file) |
-| The schema JSON is committed (R-5) | **NOT PRODUCIBLE** (a build writes it) |
+| A migration test opens a version 1 file (R-4) | **NOT RUNNABLE** (no migration code; the exported schema of version 1 is checked in, see R-5) |
+| The schema JSON is committed (R-5) | **MET:** `schemas/org.civicwindow.data.localstorage.LocalDatabase/1.json` is checked in |
 
-The row's "Done when" is **not met** by anything in this module. A device run, by hand, on a physical device (`docs/testing/TEST_STRATEGY.md` lines 16 and 63), and a build of the module are needed first.
+The row's "Done when" is **not met** as a whole: only R-5 is. The module builds in CI (the job `android-build`). R-1 to R-3 still need a device run, by hand, on a physical device (`docs/testing/TEST_STRATEGY.md` lines 16 and 63). R-4 has no migration code and no test.
 
 ## Trade-offs
 
@@ -137,4 +137,4 @@ These are proposals for review, not decisions.
 
 ## What to revisit as the system grows
 
-The remaining SDD tables; a migration path from version 1 at the first release; whether `deleteAll`'s clearing of the full-text table before `agenda_item` leaves the index sound once Room's delete trigger also fires (an open item, [SEARCH_DESIGN.md](SEARCH_DESIGN.md)); and the module manifest: the module's build file sets the namespace, `org.civicwindow.data.localstorage`, and whether a manifest file is also needed is settled by the first build.
+The remaining SDD tables; a migration path from version 1 at the first release; whether `deleteAll`'s clearing of the full-text table before `agenda_item` leaves the index sound once Room's delete trigger also fires (an open item, [SEARCH_DESIGN.md](SEARCH_DESIGN.md)); and the module manifest: the module's build file sets the namespace, `org.civicwindow.data.localstorage`, and the module builds without a manifest file ([FILTERS_DESIGN.md](FILTERS_DESIGN.md)).
