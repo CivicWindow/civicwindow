@@ -4,7 +4,7 @@
 
 The CivicWindow source root is this repository's root. Its source directories live directly here.
 
-The full shared foundation is `governance/`, `schemas/`, `contracts/`, and `docs/`. Role areas are `modules/ai/` and `ml/` for AI/ML; `app/` and `modules/android/` for Android/Product; `modules/data/` and `connectors/` for Data/Platform. `role-configs/`, `build-logic/`, and `gradle/` provide the shared build support (drafted; no build has run yet, and the first CI run after publication checks it); `tests/` and `scripts/` provide future shared validation support. `dist/` is local generated output.
+The full shared foundation is `governance/`, `schemas/`, `contracts/`, and `docs/`. Role areas are `modules/ai/` and `ml/` for AI/ML; `app/` and `modules/android/` for Android/Product; `modules/data/` and `connectors/` for Data/Platform. `role-configs/`, `build-logic/`, and `gradle/` provide the shared build support (CI builds with `build-logic/` and `gradle/`; it runs no role build); `tests/` and `scripts/` provide future shared validation support. `dist/` is local generated output.
 
 One future Git repository holds the complete source. Its permanent branches are `main`, `dev`, `role/ai-ml`, `role/android`, and `role/data-platform`. Developers use separate local clones or linked worktrees outside this canonical source root, each with a focused sparse view plus the full shared foundation and all declared build prerequisites. These working copies are not separately published products.
 

@@ -1,6 +1,6 @@
 # Build profiles
 
-**Status:** Input contract. Supported tool versions are selected in the [build toolchain record](../adr/0002-build-toolchain.md), and the first role build files (project lists) are in `role-configs/`; no build has run yet, and the first CI run after publication checks them. The full executable profiles (owned source, tools and exact check commands) are not written.
+**Status:** Input contract. Supported tool versions are selected in the [build toolchain record](../adr/0002-build-toolchain.md), and the first role build files (project lists) are in `role-configs/`. CI runs the full build, not a role build. The full executable profiles (owned source, tools and exact check commands) are not written.
 
 A role profile must enumerate owned source, complete shared foundation, root settings/build logic, generators, tests/fixtures/scripts, required accepted packages, toolchain and exact check commands. The role build explicitly selects projects that exist in its sparse view. Missing required source or artifacts fail clearly, rather than silently omitting modules or choosing another version.
 
