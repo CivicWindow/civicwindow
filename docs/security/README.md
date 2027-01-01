@@ -27,4 +27,4 @@ This follows the Android app signing documentation and the OWASP Secrets Managem
 
 **If a secret is committed or shown:** treat it as exposed. Revoke or rotate it first, because removing it from history does not undo the exposure. Then tell the release coordinator, then remove it from the repository history.
 
-Enforcement: the `secret-scan` job scans the commit history and the working tree in continuous integration, and a scan is also made before publication. The job first runs on the first pull request after the repository is published; until then, review is the check. The cleartext rule is set in the app's `network_security_config.xml`, and review is the check on a domain exception.
+Enforcement: the `secret-scan` job scans the commit history and the working tree in continuous integration, and a scan is also made before publication. The [workflows README](../../.github/workflows/README.md#triggers) says when the job runs. The cleartext rule is set in the app's `network_security_config.xml`, and review is the check on a domain exception.

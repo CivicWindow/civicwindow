@@ -1,7 +1,7 @@
 # ADR-0008: Python environment and lock tool
 
-- Status: Proposed
-- Date: 2026-11-10
+- Status: Accepted
+- Date: 2027-01-01
 - Decision-makers: AI/ML lead, Android/Product lead, Data Integration/Platform lead
 - Owner: AI/ML lead (see [ownership and coverage](../operations/OWNERSHIP_AND_COVERAGE.md))
 - Supersedes: none
@@ -41,7 +41,7 @@ pip-tools, Poetry and conda are real candidates, and none is excluded by a faile
 **uv.** It meets three of the four criteria in its own documentation (Windows 10 and later, PEP 621 metadata, one command to reproduce with a failure on a stale lock). On hashes it is partial, and that is stated above; the first time the lock file is made, its entries are checked for hashes. The lock file is made by uv and never edited by hand.
 
 - The environment is described by `ml/pyproject.toml` (PEP 621 `project` table) and locked in **`ml/uv.lock`**, which is checked into version control.
-- Python is 3.12 (ADR-0005). The tool versions are proposed baselines, checked again at the first CI run after publication: uv 0.13.7, Ruff 0.17.4 and pytest 9.2.0 (pytest 9 needs Python 3.10 or later, so 3.12 fits).
+- Python is 3.12 (ADR-0005). The tool versions are proposed baselines, and the `python-checks` job runs with them: uv 0.13.7, Ruff 0.17.4 and pytest 9.2.0 (pytest 9 needs Python 3.10 or later, so 3.12 fits).
 - A member reproduces the environment with `uv sync`. CI uses `uv sync --locked`, so a change to `ml/pyproject.toml` without a new `ml/uv.lock` fails.
 - Ruff keeps one shared configuration at the repository root (`ruff.toml`), read by `ml/` and `scripts/`, with a line length of 88 columns (Ruff's default; [PEP 8](https://peps.python.org/pep-0008/) lets a project's own guide take precedence).
 - **Type checking is not adopted at the boilerplate stage.** ADR-0005 left it open and nothing in the boilerplate needs it. It is revisited, with a new record, when `ml/` holds its first training or conversion code, so that a checker can be tried on real code.
@@ -52,7 +52,7 @@ pip-tools, Poetry and conda are real candidates, and none is excluded by a faile
 - Good: the lock tool reads standard PEP 621 metadata, so a later move to another tool changes the lock file and not the project description.
 - Bad: uv records the hash only in the case its documentation names; the first lock file is checked for hashes, and if some entries lack them a stricter option (such as pip-tools with `--generate-hashes`) is reconsidered in a new record.
 - Bad: uv is young compared with pip-tools and Poetry; its version is pinned in the setup table and checked again at each upgrade.
-- Re-checked: the tool version and the hash point at the first CI run after publication, and the type-checking question when `ml/` holds its first code.
+- Re-checked on 2027-01-01: the `python-checks` job runs uv 0.13.7 (`.github/workflows/python.yml`), and each file that `ml/uv.lock` lists carries a sha256 hash. Still to be re-checked: the type-checking question when `ml/` holds its first code.
 
 ## Affected modules and contracts
 
@@ -60,7 +60,7 @@ pip-tools, Poetry and conda are real candidates, and none is excluded by a faile
 
 ## Enforcement
 
-`uv sync --locked` in the `python-checks` job of CI fails when `ml/uv.lock` is stale, and Dependabot's `uv` ecosystem for `/ml` proposes updates (`.github/dependabot.yml`). Neither has run yet: the job first runs on the first pull request after the repository is published, and no environment has been created, so `ml/uv.lock` must be made and checked in before the job can pass. Until then review is the check, and the first CI run after publication checks the lock file.
+`uv sync --locked` in the `python-checks` job of CI fails when `ml/uv.lock` is stale, and Dependabot's `uv` ecosystem for `/ml` proposes updates (`.github/dependabot.yml`). The job runs, and `ml/uv.lock` is checked in ([required checks](../operations/REQUIRED_CHECKS.md)). Which files the `uv` ecosystem reads is still to be checked at the first Dependabot run.
 
 ## More information
 

@@ -57,7 +57,7 @@ Standard: GitHub Actions, [Secure use reference](https://docs.github.com/en/acti
 | Time limit | `timeout-minutes` on every job: 40 for the three `android-*` jobs, 20 for `python-checks`, 10 for `commit-messages` and `commit-format`, 15 for `secret-scan` (the project's choice; no standard covers the values) |
 | Concurrency | one group per workflow and ref; an earlier run of the same group is cancelled only for pull requests |
 | Pinning | every `uses:` line is pinned by the full 40-character commit id, with the release in a comment on the same line, so that Dependabot can update the comment with the pin |
-| Runner | `ubuntu-latest`, checked again at the first run |
+| Runner | `ubuntu-latest` |
 | Artifacts | only the coverage report of `android-unit-tests` is uploaded, kept for 7 days (the project's choice); it is not a release artifact |
 
 Pinning by commit id is one of the practices GitHub's guidance lists, next to least-privilege token permissions. It does not replace them or the review of an action before it is added. The same guidance describes dependency lockfiles for workflows as a further protection that a repository can adopt; that is a repository setting, and it is not enabled here.
@@ -83,8 +83,8 @@ Windows 10 and 11 with PowerShell 7 ([ADR-0002](../../docs/adr/0002-build-toolch
 | `commit-messages`, `commit-format` | [`scripts/validation/check_commit_messages.py`](../../scripts/validation/check_commit_messages.py), run as `python scripts/validation/check_commit_messages.py --rule closing-keyword <base> <head>` or `python scripts/validation/check_commit_messages.py --rule format <base> <head>`: the rule is `--rule closing-keyword` or `--rule format`, then the commit before the range (`<base>`) and the last commit of the range (`<head>`); the exit code is 0 when every commit passes, 1 when a commit fails, and 2 when the range cannot be read |
 | `secret-scan` | from the repository root, with the same Gitleaks release installed for your system: `gitleaks git --config .gitleaks.toml --redact --no-banner .` and `gitleaks dir --config .gitleaks.toml --redact --no-banner .` |
 
-## Checked again at the first run
+## Confirmed by the runs
 
-These names and forms are not confirmed by the documentation read for this file: the task `:build-logic:test`; the command `uv run pytest ../scripts/validation/tests`; the Gradle task names `testDebugUnitTest`, `createDebugUnitTestCoverageReport`, `ktlintCheck` and `lintDebug`; the input names of each action; the runner image; the Gitleaks download address, subcommands and flags; the keyword list of the closing-keyword rule; the commit range of each event; and the folder of the coverage report.
+The documentation read for this file did not confirm these names and forms; the runs on `dev` do (all but the upload step's `name` and `retention-days`, which a passing run does not show): the task `:build-logic:test`; the command `uv run pytest ../scripts/validation/tests`; the Gradle task names `testDebugUnitTest`, `createDebugUnitTestCoverageReport`, `ktlintCheck` and `lintDebug`; the input names of each action; the runner image; and the Gitleaks download address, subcommands and flags. A passing run does not show three more, which stay open: the keyword list of the closing-keyword rule; the commit range of each event; and the folder of the coverage report.
 
 Enforcement: GitHub runs these workflows on every pull request into `dev` and `main`, and `python.yml` also on every pull request into `role/ai-ml` and `role/data-platform`.
