@@ -1,6 +1,6 @@
 # Interest profile contract, v0.1
 
-**Status:** draft. Not approved. It needs the AI/ML lead's approval on its pull request (issue #65).
+**Status:** approved. The AI/ML lead approved v0.1 on pull request #414 at head `f54986d1`, and the Data Integration/Platform lead read it against the storage (issue #65).
 **Author:** Android/Product lead. **Required reviewers:** Android/Product and AI/ML leads, and the Data Integration/Platform lead as a consumer (`contracts/README.md`, `.github/CODEOWNERS`).
 **Examples:** `contracts/src/test/resources/interest_profile_examples.tsv`. **Test:** `contracts/src/test/kotlin/org/civicwindow/contracts/InterestProfileContractTest.kt`.
 
