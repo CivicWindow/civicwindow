@@ -1,7 +1,7 @@
 # ADR-0011: Item identifier allows single inner spaces
 
-- Status: Proposed
-- Date: 2026-12-18
+- Status: Accepted
+- Date: 2027-01-01
 - Decision-makers: Data Integration/Platform lead, Android/Product lead, AI/ML lead
 - Owner: Data Integration/Platform lead (see [ownership and coverage](../operations/OWNERSHIP_AND_COVERAGE.md))
 - Supersedes: none
@@ -35,7 +35,7 @@ Option 1, with version v0.2.
 - Good: identifiers such as `AB 1` are accepted and kept exactly, by both connector paths and both normalizers.
 - Good: no new field, column or schema keyword.
 - Bad: this is a breaking change. A v0.1 validator refuses `AB 1`.
-- Bad: each consumer named in `contracts/civic_record_contract.md` must update its recorded schema version, through its own reviewed work (`governance/SCHEMA_VERSIONING.md`). No consumer's needs are stated in a source read for this record.
+- Bad: each consumer named in `contracts/civic_record_contract.md` must update its recorded schema version, through its own reviewed work (`governance/SCHEMA_VERSIONING.md`). No consumer's needs are stated in a source read for this record. Adoption: Data Integration/Platform has moved the schema, the civic record contract, the Open States connector, normalization and local storage to v0.2, Android/Product records no version and reads no civic record today, and AI/ML records no version and reads no item identifier, so neither has a version to update.
 - Bad: the Kotlin pattern text differs from the Python one, because the two engines read `\S` differently. A test keeps the two in step on Python's engine only.
 - Migration: no committed data file holds a civic record with an item identifier, so none is migrated. Unknown for records on a device or in a local store outside the repository.
 - Coexistence: none. v0.1 is retired when the change merges.
