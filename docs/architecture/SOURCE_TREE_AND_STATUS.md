@@ -1,4 +1,4 @@
-# Source tree and staging status
+# Source tree and status
 
 **Current root:** This repository's root is the one source tree being constructed. It is published on GitHub with the branches `main`, `dev` and the three role branches (see [GitHub setup](../operations/GITHUB_SETUP.md)).
 

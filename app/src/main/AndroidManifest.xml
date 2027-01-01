@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Enforcement: Android Lint checks this manifest in `check` (task lintDebug) and in the android-static-analysis job of CI, with its configuration in config/lint/lint.xml (ADR-0003, ADR-0006); the job first runs on the first pull request after the repository is published, and review is the check until then.
+  Enforcement: Android Lint checks this manifest in `check` (task lintDebug) and in the android-static-analysis job of CI, with its configuration in config/lint/lint.xml (ADR-0003, ADR-0006); the job runs for `dev` and `main`.
   The app declares no permission. The launcher activity is exported because the platform requires it for an activity with an intent filter.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">

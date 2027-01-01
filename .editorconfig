@@ -27,9 +27,8 @@ end_of_line = lf
 # (https://ktlint.github.io/ktlint/latest/rules/code-styles/), and are checked
 # again at the first build.
 # Column limit: the Android Kotlin style guide says "Code has a column limit of 100 characters."
-# Enforcement: ktlintCheck runs in `check` and in the `android-static-analysis` job of CI, which
-# first runs on the first pull request after the repository is published; review is the check
-# until then.
+# Enforcement: ktlintCheck runs in `check` and in the `android-static-analysis` job of CI, a
+# required check (docs/operations/REQUIRED_CHECKS.md).
 [*.{kt,kts}]
 ktlint_code_style = android_studio
 ktlint_function_naming_ignore_when_annotated_with = Composable

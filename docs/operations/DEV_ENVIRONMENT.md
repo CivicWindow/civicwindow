@@ -103,6 +103,24 @@ Write the exact installed versions in this table on your machine, in your own no
 
 Record also the operating system version and any tool or artifact that is unavailable to you ([role onboarding](ROLE_ONBOARDING.md)).
 
+### Android lead verification (Windows 11)
+
+Versions on the `android` lead's workstation, recorded 2026-12-30. `./gradlew assembleDebug` and `./gradlew testDebugUnitTest` succeeded there on that date. The "not yet run" marks elsewhere in this guide are not re-checked by this record.
+
+- **Operating system:** Windows 11 Pro for Workstations 10.0.26100
+- **Not recorded:** none
+
+| Tool | Expected version | Installed version | Date |
+|---|---|---|---|
+| Git for Windows | 2.56.1 | 2.56.1.windows.1 | 2026-12-30 |
+| Eclipse Temurin JDK 17 | 17.0.21+9 | 17.0.21+9 (Eclipse Adoptium) | 2026-12-30 |
+| PowerShell 7 | 7.6 or later | 7.7.1 | 2026-12-30 |
+| Android Studio | Rabbit 2 (2026.2.2), or from Quail 2 (2026.1.2) on | 2026.2.3 (build AI-262.10968.63.2623.17261753) | 2026-12-30 |
+| Android SDK Platform | API level 37 | android-37.0 | 2026-12-30 |
+| Android SDK Build-Tools | 36.0.0 | 36.0.0 | 2026-12-30 |
+| Android SDK Platform-Tools (`adb`) | 37.0.1 | 37.0.3-16887417 | 2026-12-30 |
+| Gradle (wrapper) | 9.6.0 | 9.6.0 | 2026-12-30 |
+
 ## First run: the Gradle wrapper
 
 The wrapper scripts and the wrapper jar are made by a tool, checked in and never written by hand. The repository has them: `gradlew`, `gradlew.bat` and `gradle/wrapper/gradle-wrapper.jar`. Everyone uses `gradlew` and `gradlew.bat`, and no installed Gradle is needed.
@@ -158,6 +176,8 @@ The checks of the `android` role, one command for each CI job (`android-build`, 
 ```
 
 `assembleDebugAndroidTest` compiles the device tests; they run by hand on a physical device (see [Physical device setup](#physical-device-setup)). ktlint checks the format of Kotlin files and Android Lint checks Android code. detekt is added later, as the [build-logic README](../../build-logic/README.md) says; no command here runs it.
+
+The KDoc check, a step of `python-checks`, from the repository root: `python scripts/validation/check_kdoc.py modules/android/discovery/src/main`.
 
 The Python checks (the job `python-checks`), from the `ml` folder. The job checks `ml/`, which the `ai-ml` role owns, the `data-platform` role's `connectors/` and `modules/data/` folders, and the shared `scripts/` folder:
 
