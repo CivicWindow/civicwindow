@@ -8,4 +8,4 @@ Formatting tools and language-specific naming rules are set by decision records,
 
 The rules, the line lengths and the commands are in the [coding standards](CODING_STANDARDS.md). A style choice beyond those records is made only after the tool that checks it has run. This document does not make an untested Kotlin, Python or Android style choice on behalf of the team.
 
-Enforcement: ktlint and Android Lint check Kotlin and Android code, and Ruff checks Python, in the CI jobs named in the coding standards. None has run yet; the first run is the first CI run after the repository is published, and until then review is the check.
+Enforcement: ktlint and Android Lint check Kotlin and Android code, and Ruff checks Python, in the CI jobs named in the coding standards. They run on pull requests into `dev` and `main` ([required checks](../docs/operations/REQUIRED_CHECKS.md)).

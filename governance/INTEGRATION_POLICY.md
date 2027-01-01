@@ -1,6 +1,6 @@
 # Integration policy
 
-**State:** Design rule; no candidates, CI or PR protections exist yet.
+**State:** Design rule; no candidate exists yet. CI and the protections of `dev` and `main` are active ([required checks](../docs/operations/REQUIRED_CHECKS.md)).
 
 Select completed tickets with their complete prerequisite set. A candidate identifies the exact source revision/selection, included tickets, contract versions, direct and transitive dependencies, external model/assets, artifact digest, checks and reviewer disposition. A package built from a branch containing tickets A and B cannot be called A-only unless its actual source and contents exclude B.
 
