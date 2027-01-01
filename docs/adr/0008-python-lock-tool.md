@@ -1,7 +1,7 @@
 # ADR-0008: Python environment and lock tool
 
-- Status: Proposed
-- Date: 2026-11-10
+- Status: Accepted
+- Date: 2027-01-01
 - Decision-makers: AI/ML lead, Android/Product lead, Data Integration/Platform lead
 - Owner: AI/ML lead (see [ownership and coverage](../operations/OWNERSHIP_AND_COVERAGE.md))
 - Supersedes: none
