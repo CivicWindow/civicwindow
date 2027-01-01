@@ -13,8 +13,8 @@
 | **MAIN** | 4 | `Discovery` | `discovery` | Primary discovery feed (`DiscoveryHome`) and hub to other screens |
 | **MAIN** | 5 | `RecordAndEvidence` | `record_and_evidence` | Record detail & source evidence view |
 | **MAIN** | 6 | `RefreshStatus` | `refresh_status` | Refresh status screen (5 distinct states) |
-| **MAIN** | 7 | `EvidencePack` | `evidence_pack` | Evidence pack view |
-| **SETTINGS** | 8 | `Notifications` | `notifications` | Notification settings and preferences |
+| **SETTINGS** | 7 | `Notifications` | `notifications` | Notification settings and preferences |
+| **MAIN** | 8 | `EvidencePack` | `evidence_pack` | Evidence pack view |
 | **SETTINGS** | 9 | `LocalData` | `local_data` | Local data management with delete-all |
 
 ## Flow Rules (Current Scaffold)
