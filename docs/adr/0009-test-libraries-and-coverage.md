@@ -1,7 +1,7 @@
 # ADR-0009: Test libraries and coverage
 
-- Status: Proposed
-- Date: 2026-11-11
+- Status: Accepted
+- Date: 2026-12-31
 - Decision-makers: AI/ML lead, Android/Product lead, Data Integration/Platform lead
 - Owner: Android/Product lead (see [ownership and coverage](../operations/OWNERSHIP_AND_COVERAGE.md))
 - Supersedes: none
