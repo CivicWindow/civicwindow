@@ -76,10 +76,10 @@ A supplied hash is kept. Otherwise SHA-256 over `municipality`, `source_id`, `so
 | criterion | how | reach |
 |---|---|---|
 | Link and hash unchanged | `normalization_model.py`, its tests and fixtures; `NormalizerTest.kt` | the model, and the module's unit tests, which the CI job `android-unit-tests` runs |
-| Identical inputs give one stored record | the same | model only; the Room query and transaction are not runnable |
-| Failed and empty stored differently; each table row holds | the same, `fixtures/normalization_cases.json` | model only |
-| Records and outcome written together or not at all | the same | model only |
-| Version 1; existing checks pass | the module checks of `local-storage` | to be run in Phase B |
+| Identical inputs give one stored record | the same | the model, and the module's unit tests with a stand-in for the storage, which the CI job `android-unit-tests` runs; the Room query and transaction need a device and have no recorded run |
+| Failed and empty stored differently; each table row holds | the same, `fixtures/normalization_cases.json` | the model, and the module's unit tests, which the CI job `android-unit-tests` runs: rows 1 and 2 with a stand-in for the storage, rows 3 to 5 at the planning step |
+| Records and outcome written together or not at all | the same | the model, and the module's unit tests with a stand-in for the storage, which the CI job `android-unit-tests` runs; the Room transaction needs a device and has no recorded run |
+| Version 1; existing checks pass | the module checks of `local-storage` | the CI job `python-checks` runs them, through the tests in `local-storage/tests` |
 
 A model tests no SQL and no Kotlin. Two tests compare text: the patterns with the L327 schema and with `Normalizer.kt`. The row's "Done when" is **not claimed**.
 

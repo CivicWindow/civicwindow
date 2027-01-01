@@ -35,7 +35,7 @@ KeyProvider -> ApiClient --(limited)--> BulkReader -> mapper -> L327 records -> 
 
 **Non-functional:**
 
-- No network code in the module: the transport is injected. No HTTP library is in the catalog (the build plan keeps HTTP out).
+- No network code in `src/main`: the transport is injected. `src/test` has some, for the real-data check (`livecheck/LiveTransport.kt`). No HTTP library is in the catalog.
 - No retry or back-off of any kind [P]. The ticket names no retry rule other than "no retry of 429", so a timeout or a 5xx ends the run with its class.
 
 **Constraints:**
