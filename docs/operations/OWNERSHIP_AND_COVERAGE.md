@@ -22,7 +22,7 @@ Primary responsibility of each lead, from the blueprint (v0.7 §1.2):
 | Android/Product lead | Application composition, interface, user flows, accessibility and Android behavior |
 | Data Integration/Platform lead | Connectors, normalization, persistence, retrieval reliability and platform tooling |
 
-One lead holds two roles here, as the first table shows. For a three-person team, the pitch (v1.3) combines data integration and platform into one role, and says: "All three share testing, code review, and release work." Every member contributes code each week.
+One lead holds more than one role here, as the first table shows. For a three-person team, the pitch (v1.3) combines data integration and platform into one role, and says: "All three share testing, code review, and release work." Every member contributes code each week.
 
 **Integration coordination** (the integrator): the Data Integration/Platform lead, for now, with the Android/Product lead as backup (see the table above). The integrator merges each role branch into `dev` and `dev` into `main`, and every one of those pull requests carries the other lead's approval ([GitHub setup](GITHUB_SETUP.md)). The team can change it.
 
