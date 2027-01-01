@@ -1,6 +1,6 @@
 # ML result contract (classifier and matcher), v0.1
 
-**Status:** draft. Not approved, not built, not run. It needs both leads' approval on its pull request (#31), and the Android/Product lead's review as consumer before the modules that use it merge.
+**Status:** draft. Not approved, not built. It needs both leads' approval on its pull request (#31), and the Android/Product lead's review as consumer before the modules that use it merge.
 **Author:** AI/ML lead. **Required reviewers:** Android/Product and AI/ML leads; `contracts/` is reviewed by all three teams (`.github/CODEOWNERS`).
 **Builds on:** the civic record contract (`contracts/civic_record_contract.md`), itself a draft.
 
@@ -14,7 +14,7 @@ Producers: `modules/ai/civic-classifier` and `modules/ai/semantic-matcher`. Cons
 - A result holds ids and model output only: no title, record text or interest text (AC S2, C12).
 - Limits: a text at most 2048 characters, a record id 1 to 256, `labels` at most 64, `matches` at most 1000.
 
-**`record`** (AC C11; PM ruling `handoff/pm_rulings/PM_RULINGS_AI_L114_record_shape.md` items 1, 4 and 5, option B): `{"id": "<the L327 record id>"}`, exactly: `{"type": "object", "required": ["id"], "additionalProperties": false, "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 256}}}`. `id` is required and opaque: no pattern, no parsing, no case folding, no trimming (RS item 5). **The 256 is ours, not L327's:** L327's schema at dev d048ed4 has no record-id field and sets no `maxLength` on any field (`schemas/civic_record/civic_record.schema.json:16-21`, `source_id`, a pattern only; T-020 r3 R4-1). An empty id is `too_short` (AC S4). No other record field travels in a result: a field that must is named, with its reason, in T-021, and the PM rules on it. A record's own fields come from the storage layer by id, at the use site. A record appears once in `matches`.
+**`record`** (AC C11): `{"id": "<the L327 record id>"}`, exactly: `{"type": "object", "required": ["id"], "additionalProperties": false, "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 256}}}`. `id` is required and opaque: no pattern, no parsing, no case folding, no trimming. **The 256 is ours, not L327's:** L327's schema at dev d048ed4 has no record-id field and sets no `maxLength` on any field (`schemas/civic_record/civic_record.schema.json:16-21`, `source_id`, a pattern only). An empty id is `too_short` (AC S4). No other record field travels in a result. A record's own fields come from the storage layer by id, at the use site. A record appears once in `matches`.
 
 **`model`** (AC C8):
 | field | rule |
@@ -64,7 +64,7 @@ Producers: `modules/ai/civic-classifier` and `modules/ai/semantic-matcher`. Cons
 
 An uncertain label is shown as uncertain or withheld from automated topic claims, and the source record stays inspectable. No screen recomputes `uncertain`. `labels: []` with `ok` means the model ran and reports no topic.
 
-**Waiting:** the label set is a parameter until the taxonomy exists (#28); the examples' `topic_a`, `topic_b`, `topic_c` and `pending-L111` are placeholders. **No threshold value is fixed:** it comes from evaluation (#34); `0.5` in the examples is a placeholder (AC A5).
+**Label set and threshold:** the label set is the one of the taxonomy version in `taxonomy_version`; [version v1](../ml/taxonomy/civic-topics-v1.md) has thirteen topics. The examples' `topic_a`, `topic_b`, `topic_c` and `pending-L111` are placeholders. **This contract fixes no threshold value:** it comes from evaluation (#34); `0.5` in the examples is a placeholder (AC A5).
 
 Example:
 ```json
@@ -93,9 +93,9 @@ One result answers one interest.
 | `matches[].threshold` | number | no | -1 to 1; only together with `uncertain` |
 | `matches[].uncertain` | boolean | no | only with `threshold`; `true` exactly when `score < threshold`; equal is not uncertain (AC A4, C7) |
 | `matches[].chunk_index` | integer | no | as in section 4 |
-| `unranked_count` | integer | no | **CH-10, proposed.** 0 or more: records asked for but not ranked for want of a vector from the loaded model. Absent means zero, and appears only with `status` `ok` (`count_on_failure`; T-020 r3 R4-6) |
+| `unranked_count` | integer | no | **Proposed.** 0 or more: records asked for but not ranked for want of a vector from the loaded model. Absent means zero, and appears only with `status` `ok` (`count_on_failure`) |
 
-- **Order:** score descending; equal scores by `record.id`, ascending in **UTF-16 code-unit order**, Kotlin's `String.compareTo` (the PM's "ordinal", RS item 5 as amended by `PM_RULINGS_AI_L114_record_shape_a1.md`:6-7; code-point order is not used). The checker's key is the id's UTF-16BE bytes. The checker refuses, as `id_not_scalar`, any string at a path in its `SCALAR_ID_PATHS` list that holds an unpaired UTF-16 surrogate. The list names every record id and every label id; a test keeps it equal to the schemas. A deterministic tiebreak only: no seat parses an id or reads meaning into its order. Ranks stay distinct.
+- **Order:** score descending; equal scores by `record.id`, ascending in **UTF-16 code-unit order**, Kotlin's `String.compareTo` (code-point order is not used). The checker's key is the id's UTF-16BE bytes. The checker refuses, as `id_not_scalar`, any string at a path in its `SCALAR_ID_PATHS` list that holds an unpaired UTF-16 surrogate. The list names every record id and every label id; a test keeps it equal to the schemas. A deterministic tiebreak only: nothing parses an id or reads meaning into its order. Ranks stay distinct.
 - **Uncertain match:** possible in the shape. No cut is measured yet, so a producer leaves both fields out. **Absent means "not assessed", not confident.**
 - **Clamp (producer rule):** a score within **1e-4** outside [-1, 1] is set to the bound; further out is `inference_failed`. A written score is always inside [-1, 1].
 - **Vectors (producer rule):** each stored record vector carries both `sha256` and `companions_sha256` of what made it. Only vectors whose pair equals the loaded model's pair are ranked; others are re-embedded or left unranked, never ranked under the new hashes. The schema cannot check this; the matcher's and the index's tests do.
@@ -118,7 +118,7 @@ The checker's first layer supports `type`, `properties`, `required`, `additional
 A breaking change needs affected-role review, an ADR and an adoption plan (`governance/SCHEMA_VERSIONING.md`). Because unknown fields are rejected, producer and consumer move together.
 
 ## 8. Open
-Whether `labels` holds every scored label or only those over a floor; how chunk scores combine; the record key; the form of `interest_id`; whether `unranked_count` (CH-10) is what the app needs. **Closed by T-020 r3 R4-6:** `unranked_count` appears only with `status` `ok` (:96); the checker names any other as `count_on_failure`.
+Whether `labels` holds every scored label or only those over a floor; how chunk scores combine; the record key; the form of `interest_id`; whether `unranked_count` is what the app needs. **Closed:** `unranked_count` appears only with `status` `ok` (:96); the checker names any other as `count_on_failure`.
 
 ## 9. Run state (AC T5, T6)
-**Nothing has been run.** Into role/ai-ml, this test's proof is exec_1's local pytest and Ruff logs on Windows and WSL, cited in the PR (PM ruling BR row 1). CI runs it first at the integration PR from role/ai-ml into dev. T5 and T6 are NOT SHOWN by CI until then.
+The contract's test, `ml/tests/test_ml_result_contract.py`, runs with pytest in the Python job of CI.
