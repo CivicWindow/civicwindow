@@ -1,6 +1,6 @@
 # Role onboarding
 
-**Status:** Procedure design. The Git repository is created where the owner places this folder, after the checks in [Placing the repository](GITHUB_SETUP.md#placing-the-repository-and-the-first-branch) (see also [GitHub setup](GITHUB_SETUP.md)); the role build files (project lists) are in [`role-configs/`](../../role-configs/README.md), CI runs the full build and no role build, and no runnable setup script exists yet.
+**Status:** Procedure design. The repository is published on GitHub (see [GitHub setup](GITHUB_SETUP.md)); the role build files (project lists) are in [`role-configs/`](../../role-configs/README.md), CI runs the full build and no role build, and no runnable setup script exists yet.
 
 Select AI/ML, Android/Product or Data Integration/Platform. Obtain access to the single CivicWindow source repository by joining your role's organization team (the integrator invites you, [GitHub setup](GITHUB_SETUP.md), step 14) and to the declared artifact source. Check out the assigned `role/...` branch in a separate clone or linked worktree. The commands are in [Clones, worktrees and source views](WORKTREE_GUIDE.md). Cut each ticket from a recorded `dev` baseline, not from the role branch's tip ([branching policy](../../governance/BRANCHING_POLICY.md)). Apply the role manifest to include the complete shared foundation, owned source, root build files, required scripts/tests/fixtures and approved dependency inputs. Run the documented environment and role checks from a clean cache.
 

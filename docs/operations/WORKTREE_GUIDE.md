@@ -2,7 +2,7 @@
 
 **Current mapping:** This repository's root is the canonical source root. Each lead works in their own clone of the published repository.
 
-One future Git repository contains `main`, `dev` and the three role branches. Each developer uses a separate local clone or a linked worktree outside this canonical source tree. Sparse checkout selects a focused working view; it does not make a separate repository or enforce authorization. Every role view retains the complete shared foundation and all declared build prerequisites.
+One Git repository contains `main`, `dev` and the three role branches. Each developer uses a separate local clone or a linked worktree outside this canonical source tree. Sparse checkout selects a focused working view; it does not make a separate repository or enforce authorization. Every role view retains the complete shared foundation and all declared build prerequisites.
 
 Never manually copy and maintain five divergent source trees to imitate branches. Before registering a linked worktree, inspect existing paths and branch occupancy. Before baseline updates, preserve dirty work and stop on conflicts. The role build files (project lists) are in `role-configs/`; the sparse checkout paths of each role are not yet recorded. CI runs the full build, which doesn't read the role build files. The Git commands are these:
 
