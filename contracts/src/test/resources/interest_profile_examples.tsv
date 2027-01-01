@@ -1,0 +1,9 @@
+# Examples of contracts/interest_profile_contract.md, version v0.1, one for each kind.
+# Every name, place and address below is made up. Plain ASCII.
+# A line: interest_id, kind, text, separated by one TAB character.
+# Lines that start with a hash sign, and empty lines, are skipped.
+interest-example-1	topic	Changes to bus routes and timetables
+interest-example-2	organization	Sample Neighbors Association
+interest-example-3	project	Sample Creek Library renovation
+interest-example-4	address	100 Example Avenue, Sampletown
+interest-example-5	radius	Within 2 miles of 100 Example Avenue, Sampletown
