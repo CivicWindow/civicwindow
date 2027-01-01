@@ -75,3 +75,4 @@ Every version is written once, in the version catalog ([ADR-0007](0007-module-an
 
 - Kotlin, Jetpack Compose, Room and WorkManager official documentation.
 - Related: [ADR-0002](0002-build-toolchain.md), [ADR-0003](0003-android-sdk-levels.md), [ADR-0007](0007-module-and-build-structure.md).
+- Note, 2026-12-31: lines in this record that say no build has run give the state on the record's date. The `android-build` job passed on 2026-12-30 at commit `f313b3a4` (run 52672280037, #407). No project declared WorkManager at that commit, so the run did not check its baseline. The decision is unchanged.

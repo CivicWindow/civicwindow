@@ -1,5 +1,5 @@
-# Enforcement: The hosting service runs this file on every pull request; branch protection makes the
-# three jobs required once it is turned on when the repository is published.
+# Enforcement: the pull-requests ruleset requires the three jobs of this file on a pull request into
+# dev or main. docs/operations/REQUIRED_CHECKS.md says when the workflow runs.
 #
 # Standard: GitHub Actions workflow syntax and "Security hardening for GitHub Actions" (GitHub
 # documentation): the token is limited to read access to repository contents, each action is

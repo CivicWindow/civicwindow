@@ -63,3 +63,4 @@ ktlint and Android Lint run in the build and in the `android-static-analysis` jo
 
 - [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html), [Android Kotlin style guide](https://developer.android.com/kotlin/style-guide), [ktlint](https://ktlint.github.io/ktlint/latest/install/integrations/), [detekt](https://detekt.dev/), [Android Lint](https://developer.android.com/studio/write/lint), [EditorConfig](https://editorconfig.org/).
 - Related: [ADR-0003](0003-android-sdk-levels.md), [ADR-0005](0005-python-environment.md), [ADR-0007](0007-module-and-build-structure.md).
+- Note, 2026-12-31: lines in this record that say no build has run, or that a job first runs after publication, give the state on the record's date. The `android-build` and `android-static-analysis` jobs passed on 2026-12-30 at commit `f313b3a4` (run 52672280037, #407). The decision is unchanged.

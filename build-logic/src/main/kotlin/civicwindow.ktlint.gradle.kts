@@ -13,9 +13,10 @@
 // and ktlint 1.8.0 and plugin 14.2.0 with Kotlin 2.4.21 and AGP 9.3.3, are checked again at the
 // first build.
 //
-// Coverage: this plugin is applied to :app, :modules:android:discovery and :contracts through
-// civicwindow.base. The root build files and build-logic itself are not covered by it; review is
-// the check for those until the root build and build-logic apply this plugin.
+// Coverage: civicwindow.base applies this plugin, and the civicwindow.android-application,
+// civicwindow.android-library and civicwindow.kotlin-library plugins apply civicwindow.base. The
+// root build files and build-logic itself are not covered by it; review is the check for those
+// until the root build and build-logic apply this plugin.
 
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
