@@ -13,7 +13,7 @@ Every AI/ML, Android/Product and Data/Platform working copy receives this entire
 | `SECURITY_POLICY.md` | Credentials, data and authority | See the document's own state line |
 | [`CODING_STANDARDS.md`](CODING_STANDARDS.md) | Shared coding rules, each paired with its check; adding a tool, package or dependency | Concrete: the decision record, tool and command for Kotlin, Android, Python and Gradle. Checks Proposed, not yet run |
 | [`STYLE_GUIDE.md`](STYLE_GUIDE.md) | Shared conventions and naming | Concrete: it links the formatter and naming decisions. Checks Proposed, not yet run |
-| `DOCUMENTATION_STANDARD.md` | Shared conventions for maintained documents | Concrete: the code-comment rule and the model and dataset record lists are added; the Python docstring check is Proposed and has not run, and the Kotlin comment rule has no check except review |
+| `DOCUMENTATION_STANDARD.md` | Shared conventions for maintained documents | Concrete: the code-comment rule and the model and dataset record lists are added; the Python docstring check is Proposed and has not run, and the Kotlin comment rule has a check for the folders CI gives it, and review for the rest |
 
 Shared changes later enter a reviewed integration baseline and reach roles through explicit updates that preserve unfinished work. Keep one authoritative copy of each rule.
 
