@@ -11,7 +11,7 @@ CivicWindow is a proposed native Android app for discovering municipal and state
 
 **License:** MIT, see [LICENSE](LICENSE). Third-party models, libraries and civic data keep their own terms.
 
-The engineering design uses **one** future Git repository containing the complete product. Planned branches are `main` (production source), `dev` (integration), `role/ai-ml`, `role/android`, and `role/data-platform`. Each lead later works in an independent clone or linked worktree with a focused source view. Every role receives complete `governance/`, `schemas/`, `contracts/`, and `docs/` plus declared build inputs, tests and accepted dependencies.
+The engineering design uses **one** Git repository containing the complete product. Its permanent branches are `main` (production source), `dev` (integration), `role/ai-ml`, `role/android`, and `role/data-platform`. Each lead works in an independent clone or linked worktree; the sparse checkout paths for a role's focused view are not yet recorded ([worktree guide](docs/operations/WORKTREE_GUIDE.md)). Every role receives complete `governance/`, `schemas/`, `contracts/`, and `docs/` plus declared build inputs, tests and accepted dependencies.
 
 | Area | Purpose |
 |---|---|
@@ -22,14 +22,14 @@ The engineering design uses **one** future Git repository containing the complet
 | `app/`, `modules/android/` | Android application and features |
 | `modules/ai/`, `ml/` | On-device AI integration and development-time model work |
 | `modules/data/`, `connectors/` | Source retrieval and local data handling |
-| `tests/`, `scripts/`, `build-logic/`, `gradle/` | Validation support (`tests/`, `scripts/`) when implemented; build support (`build-logic/`, `gradle/`), which CI builds with |
-| `dist/` | Local generated output, excluded from future source history |
+| `tests/`, `scripts/`, `build-logic/`, `gradle/` | Validation support (`tests/` when implemented; `scripts/` holds the commit message check, which CI runs); build support (`build-logic/`, `gradle/`), which CI builds with |
+| `dist/` | Local generated output, excluded from source history |
 
 ## Technical overview
 
-CivicWindow is planned as **one source repository**, with GitHub as the intended collaboration surface, and three lead lanes: AI/ML, Android/Product and Data Integration/Platform. `main` holds approved production source, `dev` holds validated integration, and `role/ai-ml`, `role/android` and `role/data-platform` hold reviewed work for each lead. An engineer works from a recorded baseline on an isolated ticket branch. Completed work is selected with its actual prerequisites for a PR to `dev`; a blocked unrelated ticket stays out of that candidate. A fixed, separately validated composition later supplies `main`. Each role has a focused working copy but receives the complete shared foundation and all declared inputs.
+CivicWindow is **one source repository**, with GitHub as the collaboration surface, and three lead lanes: AI/ML, Android/Product and Data Integration/Platform. `main` holds approved production source, `dev` holds validated integration, and `role/ai-ml`, `role/android` and `role/data-platform` hold reviewed work for each lead. An engineer works from a recorded baseline on an isolated ticket branch. Completed work is selected with its actual prerequisites for a PR to `dev`; a blocked unrelated ticket stays out of that candidate. A fixed, separately validated composition later supplies `main`. Each role's working copy holds the complete shared foundation and all declared inputs; the paths of a focused view are not yet recorded.
 
-Read the [repository technical overview](docs/architecture/REPOSITORY_TECHNICAL_OVERVIEW.md) for the ownership map, proposed GitHub route, evidence boundaries and open decisions. The overview describes a planned workflow. The repository, its role branches and CI exist. No release exists yet.
+Read the [repository technical overview](docs/architecture/REPOSITORY_TECHNICAL_OVERVIEW.md) for the ownership map, GitHub route, evidence boundaries and open decisions. The repository, its role branches and CI exist. No release exists yet.
 
 The [application build plan](docs/architecture/APPLICATION_BUILD_PLAN.md) maps pitch v1.3 core features to proposed source areas, product evidence and unresolved implementation choices.
 

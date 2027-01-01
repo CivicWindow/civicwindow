@@ -60,3 +60,4 @@ The levels are declared once in the build files (the version catalog); no build 
 
 - Google Play target API level requirement; Android API level documentation.
 - Related: [ADR-0001](0001-application-stack.md), [ADR-0006](0006-kotlin-android-style.md).
+- Note, 2026-12-31: lines in this record that say no build has run, or speak of a first run or build after publication, give the state on the record's date. The `android-build` and `android-static-analysis` jobs passed on 2026-12-30 at commit `f313b3a4` (run 52672280037, #403). Whether the target-SDK checks fire is still open, as a passed run does not show it. The decision is unchanged.
