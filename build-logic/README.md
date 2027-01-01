@@ -1,6 +1,6 @@
 # Shared build logic
 
-**Status:** Proposed. The convention plugins below are written, but no build has run, so none of them is claimed to work yet. The first run is the first CI run after the repository is published.
+**Status:** Proposed. The convention plugins below are written, and CI builds with them for `dev` and `main`.
 
 Gradle conventions and project selection belong here. Focused role builds must explicitly select required projects; absent source cannot silently disappear (project selection itself is in `settings.gradle.kts` at the repository root, see [role-configs](../role-configs/README.md)).
 
@@ -34,4 +34,4 @@ The plugins for ktlint, Android Lint and the tests are in this folder, each in i
 
 Standards: Gradle documentation on [convention plugins in an included build](https://docs.gradle.org/current/userguide/sharing_build_logic_between_subprojects.html), [precompiled script plugins](https://docs.gradle.org/current/userguide/custom_plugins.html#sec:precompile_script_plugin) and [dependency locking](https://docs.gradle.org/current/userguide/dependency_locking.html); Android Gradle Plugin documentation on [built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin); Kotlin Gradle plugin documentation on [compiler options](https://kotlinlang.org/docs/gradle-compiler-options.html).
 
-Enforcement: the Gradle build applies these plugins and fails on the behavior above. The ktlint, Android Lint and test plugins run in `check`; the `android-static-analysis`, `android-unit-tests` and `android-build` jobs of CI run them, and each job first runs on the first pull request after the repository is published. The plugin for detekt is added later. Review is the check until then.
+Enforcement: the Gradle build applies these plugins and fails on the behavior above. The ktlint, Android Lint and test plugins run in `check`; the `android-static-analysis`, `android-unit-tests` and `android-build` jobs of CI run them, and each job runs for `dev` and `main`. The plugin for detekt is added later.
