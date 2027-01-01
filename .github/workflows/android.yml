@@ -9,8 +9,8 @@
 #
 # Debug builds only. No secret is used and nothing is signed or published. There is no path filter
 # and no branch-ignore filter, because a required check whose workflow is skipped stays pending and
-# blocks merging. The commands have not been run yet; the first run is the first run on the hosting
-# service, which also checks the action inputs, the task names and the runner image name.
+# blocks merging. The commands have run on the hosting service: run 52672280037 on dev passed with
+# these action inputs, task names and runner image name.
 
 name: Android
 

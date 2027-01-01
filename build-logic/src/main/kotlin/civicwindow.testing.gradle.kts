@@ -1,8 +1,8 @@
 // Enforcement: `check` runs the unit tests of every project that applies this plugin. In CI, the
 // `android-unit-tests` job runs testDebugUnitTest, the build-logic tests (:build-logic:test, open)
 // and the unit-test coverage report, and the `android-build` job compiles the device tests
-// (assembleDebugAndroidTest); the device tests run by hand on a physical device. Each job first
-// runs on the first pull request after the repository is published; review is the check until then.
+// (assembleDebugAndroidTest); the device tests run by hand on a physical device. Each job runs
+// for `dev` and `main`.
 // Documentation: JUnit 4; Kotlin, "Test code using JUnit in Kotlin/JVM" and the kotlin-test
 // library; MockK; Turbine; kotlinx-coroutines-test; AndroidX Test, "AndroidJUnitRunner"; Jetpack
 // Compose, "Test your Compose layout"; Android Gradle Plugin, "Code coverage"
