@@ -1,19 +1,22 @@
 # Cross-test of Month 1
 
-**Status:** Draft. Two of the three proofs have not been run. Issue #97 stays open until all three are recorded as reproduced or not. Source read: `dev` at `f313b3a4f4ed1877c5aceb3a495a09e6e0d81432`.
+**Status:** Draft. One of the three proofs has not been run. Issue #97 stays open until all three are recorded as reproduced or not. Source read: `dev` at `f313b3a4f4ed1877c5aceb3a495a09e6e0d81432`.
 
 | Proof | How it is tested | Result |
 |---|---|---|
-| 1. Legistar retrieval (issue #112) | the script run twice, from a fresh clone | **Not run** |
+| 1. Legistar retrieval (issue #112) | the script run twice, from a fresh clone | **Reproduced** |
 | 2. Model conversion (issue #27) | the command run once, from a fresh clone | **Not run** |
 | 3. Topic taxonomy (issue #28) | read against its criteria | **Read:** met; the comparison with the record titles is the AI/ML team's own |
 
-## 1. Legistar retrieval: not run
+## 1. Legistar retrieval: reproduced
 
-- **Needs:** a person to start it after reviewing the script; network; Python (standard library only). The project's interpreter is 3.12 (a proposed rule); the earlier run used 3.13.17.
+A person started the script twice on 2027-01-01 (UTC), from a fresh clone of `dev` at `f313b3a4f4ed1877c5aceb3a495a09e6e0d81432`, with Python 3.13.17 (the project's interpreter is 3.12, a proposed rule). **Reproduced** means here that both runs gave the record IDs of [the run of 2026-12-01](../data/L323_run/20261201T033943Z/) and handled the timeout.
+
 - **Command,** from the clone's root, twice: `python -I -B connectors/validate_legistar.py --pages-dir <folder outside the repository>`
-- **Compare:** the record IDs of both runs with each other and with [the run of 2026-12-01](../data/L323_run/20261201T033943Z/) (Madison and Seattle, 50 each). The script has changed since that run.
-- **Also look at:** the exit code (0 means every check passed) and the deliberate timeout. On 2026-12-11 it gave `network_error` instead of `timeout` in 2 of 2 runs, which made each run a failure ([source terms](../data/LEGISTAR_SOURCE_TERMS.md)).
+- **Record IDs:** for Madison and for Seattle, the same 50 in the same order in both runs and in the run of 2026-12-01.
+- **Checks:** both runs ended with exit code 0. In each, the steps `pages_dir`, `probe`, `pages`, `retrieval` and `failure_case` succeeded, each city's two retrievals gave equal ID sets, and one stored link per city led to the same matter.
+- **Deliberate timeout:** class `timeout`, handled, in both runs. On 2026-12-11 it had given `network_error` in 2 of 2 runs ([source terms](../data/LEGISTAR_SOURCE_TERMS.md)).
+- **Limits:** the script has changed since the run of 2026-12-01. It takes the lowest record IDs, so equal IDs don't show that the records' contents are unchanged. The reports of the two new runs are not in the repository.
 
 ## 2. Model conversion: not run
 
