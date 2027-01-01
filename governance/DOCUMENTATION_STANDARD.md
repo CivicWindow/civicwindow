@@ -11,7 +11,7 @@ An empty file or generic template does not count as completed documentation. A p
 Every public function is commented, and each comment says what the function does and what it returns. A short comment is added wherever the reason for the code is not obvious.
 
 - **Kotlin:** a KDoc comment on every public class and function ([ADR-0006](../docs/adr/0006-kotlin-android-style.md)). No tool checks this rule yet; review is the check until one is added under the "Adding a tool, package or dependency" rule in the [coding standards](CODING_STANDARDS.md#adding-a-tool-package-or-dependency).
-- **Python:** a docstring on every public function, in the PEP 257 style ([ADR-0005](../docs/adr/0005-python-environment.md)). Ruff checks it with the pydocstyle rules selected in `ruff.toml`, through `ruff check` in the `python-checks` CI job. Proposed; check not yet run.
+- **Python:** a docstring on every public function, in the PEP 257 style ([ADR-0005](../docs/adr/0005-python-environment.md)). Ruff checks it with the pydocstyle rules selected in `ruff.toml`, through `ruff check` in the `python-checks` CI job.
 
 ## The record of a model and of a dataset
 
@@ -22,4 +22,4 @@ The record of a model, and the record of a dataset, are checked against a publis
 
 No tool checks that a record lists these sections; review is the check.
 
-Enforcement: Ruff for the Python docstring rule, once the `python-checks` job has run; review is the check for every other rule in this file.
+Enforcement: Ruff for the Python docstring rule, in the `python-checks` job; review is the check for every other rule in this file.
