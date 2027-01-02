@@ -7,7 +7,7 @@ package org.civicwindow.discovery
  * The outcome of the retrieval a record came from.
  *
  * The names are the outcomes of the storage design's fetch event. The caller passes the state in;
- * this module imports no type of the storage module.
+ * the list takes no type from the storage module.
  */
 enum class SourceState {
     SUCCESS,
