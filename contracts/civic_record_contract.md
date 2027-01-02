@@ -1,6 +1,6 @@
-# Civic record contract (specification, v0.2 draft)
+# Civic record contract (specification, v0.2)
 
-**Status:** Draft. Not approved until the Android/Product and AI/ML leads review it. This is a written specification; no Kotlin is written (ruling OI-3, PM). Kotlin types wait for BL-PRJ-007, once a Gradle form or CI exists.
+**Status:** Approved as v0.2. The Android/Product lead and the AI/ML lead each reviewed v0.2 at `dev` fd80fee38723eb8614b921fcaff68a3013ac504a (both reviews are on #470). The Android/Product lead set three conditions; "What reaches the screens today" below meets them.
 
 **Author:** Data Integration/Platform. **Required reviewers:** the Android/Product and AI/ML leads (`docs/operations/OWNERSHIP_AND_COVERAGE.md` line 13). No person is named here.
 
@@ -38,6 +38,15 @@ L323's link is an API record address, not a public web page: the link for ID 556
 - A consumer reads a field only if the schema lists it. A name not in the schema never appears: `additionalProperties` is false.
 - A consumer treats every optional field as possibly absent.
 
+## What reaches the screens today
+
+- **No record has a text, an official link, an official body or a meeting date today.** The city records hold the four required fields only (`LegistarRecord.kt`). The state connector's mapping has no text, body or meeting date, and it never writes `official_page_link` (`modules/data/state-legislative/CONNECTOR_DESIGN.md`, section 4).
+- **Official link:** the API link doesn't stand in for it ("The link rule" above). The storage has no column for the official link: `official_page_link` is checked and then not stored (`modules/data/normalization/NORMALIZATION_DESIGN.md`, `modules/data/local-storage/STORAGE_DESIGN.md`). So a screen can't show it even where a source gives one. What screen 5 does when a record has no official link is to be settled on #70.
+- **Official body and meeting date:** both belong on the screens (SDD lines 192, 193 and 683). The storage has no column for them: `body_name` and `meeting_date` are checked and then not stored (`modules/data/normalization/NORMALIZATION_DESIGN.md`, `modules/data/local-storage/STORAGE_DESIGN.md`). The ticket for that code is #495, which covers the official link too.
+- **Dates are checked for their form only,** `meeting_date` and `retrieved_at` alike. So 2026-02-31 passes (`connectors/check_civic_record.py`, `Normalizer.kt`).
+- **`content_hash`** is the value the source gives. When it gives none, the normalization step computes one over selected fields of the record, "not of the source content" (`NORMALIZATION_DESIGN.md`, "Content hash"). The Evidence Pack writes the value out (the Android/Product review on #470).
+- **A screen is to read the stored record,** not the object a producer hands over. "Output behavior" above is about that hand-over.
+
 ## Nullability
 
 - Required fields are present and never null.
@@ -64,7 +73,7 @@ A consumer that receives a record failing the check rejects it and records the n
 
 ## Versioning
 
-- Declared version: v0.2. Known producers: connectors under Data Integration/Platform (L323's Legistar source was seen with all four required fields; real Open States bills were seen in L325). Known consumers: the tickets the row says L327 blocks: L114, L231, L328, L329 and L330 (`DATA_WORK_MAP.csv`, row L327), and the two reviewing leads' roles. **No consumer's needs are stated in a source I read; the field list is the row's only.**
+- Declared version: v0.2. Known producers: connectors under Data Integration/Platform (L323's Legistar source was seen with all four required fields; real Open States bills were seen in L325). Known consumers: the tickets the row says L327 blocks: L114, L231, L328, L329 and L330 (`DATA_WORK_MAP.csv`, row L327), and the two reviewing leads' roles. **The two reviews on #470 ask for no further field in v0.2; the field list is the row's only.**
 - Adding an optional field raises the minor number [P]. Any other change is breaking: it needs affected-role review, an ADR and an adoption plan (`governance/SCHEMA_VERSIONING.md` line 5).
 - Publishing this as a role candidate does not make it authoritative (`governance/SCHEMA_VERSIONING.md` line 7).
 
