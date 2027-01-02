@@ -1,10 +1,10 @@
 # interests
 
-**Owner:** Android/Product lead. **Status:** A build file exists; no source, no test and no module manifest yet. The first code comes with [issue #464](https://github.com/CivicWindow/civicwindow/issues/464).
+**Owner:** Android/Product lead. **Status:** The interest list, its rules and their unit tests exist; no screen uses them, nothing is stored yet, and no module manifest exists yet.
 
 **Purpose:** Maintains local user interest profiles and their editing behavior.
 
-**What the module takes, gives and depends on.** None of it is built yet; it comes with #464.
+**What the module takes, gives and depends on.**
 
 - **Inputs:** an interest's `kind` and `text`, as the user enters them.
 - **Outputs:** the list of interests, each with its id, and a named reason when one is refused.
@@ -12,6 +12,6 @@
 - **Dependencies:** no other project, and no library but the test libraries. The storage is reached through an interface of this module; the wiring to it is #68.
 - **Failure behavior:** a kind or text that breaks a rule of section 2 of the contract is refused, the list stays as it was, and no reason holds any part of the text.
 - **Checks:** `./gradlew :modules:android:interests:testDebugUnitTest :modules:android:interests:ktlintCheck :modules:android:interests:lintDebug`. CI runs the full build for `dev` and `main`; its KDoc check does not cover this module yet (#100).
-- **Evidence:** none yet.
+- **Evidence:** unit tests with a stand-in for the storage; no device run.
 
-The `src/` subfolders are reserved locations until the code comes. Build boundaries follow the actual dependency graph rather than the number of folders.
+`src/main` holds the list and `src/test` its tests; `src/androidTest` is a reserved location. Build boundaries follow the actual dependency graph rather than the number of folders.

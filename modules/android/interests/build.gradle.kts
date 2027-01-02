@@ -12,3 +12,12 @@ plugins {
 android {
     namespace = "org.civicwindow.interests"
 }
+
+// The unit tests read the contract's examples. As a declared input, a change of that file alone
+// runs them again.
+tasks.withType<Test>().configureEach {
+    inputs
+        .file(rootProject.file("contracts/src/test/resources/interest_profile_examples.tsv"))
+        .withPropertyName("interestExamples")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
