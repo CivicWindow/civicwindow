@@ -3,8 +3,8 @@ package org.civicwindow.data.localstorage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-// DRAFT (L340 Phase A, part J; L333 adds the retrieval log). Written, never compiled. No migration
-// code (version 1).
+// L340, part J; L333 adds the retrieval log, L311 the chosen places. STORAGE_DESIGN.md says what
+// is tested and what isn't. No migration code (version 1).
 //
 // L333: the constructor takes a third parameter, the FetchEventDao, and the class also implements
 // RetrievalLog. LocalStorageTest.kt and RecordFilterTest.kt are changed to match. See
@@ -23,6 +23,13 @@ class RoomLocalStorage(
 
     override suspend fun listJurisdictions(): List<Jurisdiction> =
         dao.listJurisdictions().map { Jurisdiction(name = it.name, kind = it.kind) }
+
+    override suspend fun choosePlace(place: Jurisdiction) {
+        dao.storeChosenPlaceRow(ChosenPlaceEntity(name = place.name, kind = place.kind))
+    }
+
+    override suspend fun listChosenPlaces(): List<Jurisdiction> =
+        dao.listChosenPlaces().map { Jurisdiction(name = it.name, kind = it.kind) }
 
     override suspend fun storeInterest(interest: Interest): String {
         validateInterest(interest)

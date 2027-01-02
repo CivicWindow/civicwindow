@@ -118,7 +118,7 @@ class InterestStorageTest {
         assertEquals(examples, storage.listInterests().map { Interest(it.kind, it.text) })
     }
 
-    /** What the interest queries of [LocalStorageDao] would do, over a list. */
+    /** What the queries of [LocalStorageDao] that the unit tests need would do, over lists. */
     internal class ListStorageDao : LocalStorageDao() {
         private val rows = mutableListOf<InterestProfileEntity>()
         private var lastId = 0L
@@ -142,13 +142,35 @@ class InterestStorageTest {
         override suspend fun deleteInterest(id: Long): Int =
             if (rows.removeAll { it.id == id }) 1 else 0
 
-        override suspend fun insertJurisdiction(row: JurisdictionEntity) = error("not used")
+        private val jurisdictions = mutableListOf<JurisdictionEntity>()
+        private val chosen = mutableListOf<ChosenPlaceEntity>()
 
-        override suspend fun findJurisdictionByName(name: String) = error("not used")
+        override suspend fun insertJurisdiction(row: JurisdictionEntity): Long {
+            val id = jurisdictions.size + 1L
+            jurisdictions += row.copy(id = id)
+            return id
+        }
 
-        override suspend fun listJurisdictions() = error("not used")
+        override suspend fun findJurisdictionByName(name: String): JurisdictionEntity? =
+            jurisdictions.find { it.name == name }
 
-        override suspend fun insertSourceArtifact(row: SourceArtifactEntity) = error("not used")
+        override suspend fun listJurisdictions(): List<JurisdictionEntity> =
+            jurisdictions.sortedBy { it.name }
+
+        // No unit test reads an artifact back.
+        override suspend fun insertSourceArtifact(row: SourceArtifactEntity): Long = 1
+
+        override suspend fun insertChosenPlace(row: ChosenPlaceEntity) {
+            chosen += row
+        }
+
+        override suspend fun findChosenPlace(name: String): ChosenPlaceEntity? =
+            chosen.find { it.name == name }
+
+        override suspend fun listChosenPlaces(): List<ChosenPlaceEntity> =
+            chosen.sortedBy { it.name }
+
+        override suspend fun deleteChosenPlaces() = error("not used")
 
         override suspend fun listSourceArtifacts() = error("not used")
 
@@ -183,7 +205,7 @@ class InterestStorageTest {
         override suspend fun filterByJurisdiction(jurisdictionName: String?) = error("not used")
     }
 
-    private class UnusedFetchEventDao : FetchEventDao() {
+    internal class UnusedFetchEventDao : FetchEventDao() {
         override suspend fun listForSource(sourceKey: String) = error("not used")
 
         override suspend fun listAll() = error("not used")

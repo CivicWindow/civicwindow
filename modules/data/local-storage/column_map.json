@@ -77,6 +77,14 @@
         {"column": "dimension", "kotlin_type": "Int", "schema_property": null, "reason": "number of values in the vector; derived data, not a connector record field"},
         {"column": "vector", "kotlin_type": "ByteArray", "schema_property": null, "reason": "32-bit floats, little-endian, dimension x 4 bytes; derived data, not a connector record field"}
       ]
+    },
+    {
+      "table": "chosen_place",
+      "sdd": "a proposal (L311): the SDD names no mark for a selection",
+      "columns": [
+        {"column": "name", "kotlin_type": "String", "schema_property": null, "reason": "user data, not a connector record field: the name of a place the user chose (issue 492)"},
+        {"column": "kind", "kotlin_type": "String?", "schema_property": null, "reason": "user data, not a connector record field: the kind handed over with the choice (issue 492)"}
+      ]
     }
   ],
   "unmapped_properties": {
