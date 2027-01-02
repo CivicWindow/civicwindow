@@ -46,3 +46,4 @@ pluginManager.apply("civicwindow.lint")
 // Testing: the test libraries, the instrumentation runner and unit-test coverage (the
 // civicwindow.testing plugin).
 pluginManager.apply("civicwindow.testing")
+// LATER: coverage of the Kotlin JVM projects is configured here.
