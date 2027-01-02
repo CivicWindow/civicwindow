@@ -105,7 +105,9 @@ private fun modelJson(model: PackModel): JsonObject = buildJsonObject {
 private fun classificationJson(result: PackClassification?): JsonObject = buildJsonObject {
     when (result) {
         null -> put("status", "no_result")
+
         is PackClassification.Failed -> put("status", result.status.wireName)
+
         is PackClassification.Done -> {
             put("status", "ok")
             put("model", modelJson(result.model))
@@ -127,7 +129,9 @@ private fun classificationJson(result: PackClassification?): JsonObject = buildJ
 private fun matchJson(result: PackMatch?): JsonObject = buildJsonObject {
     when (result) {
         null -> put("status", "no_result")
+
         is PackMatch.Failed -> put("status", result.status.wireName)
+
         is PackMatch.Done -> {
             put("status", "ok")
             put("model", modelJson(result.model))
@@ -206,7 +210,9 @@ private fun classificationLines(result: PackClassification?): List<String> {
     val head = "- ${DraftWording.TOPIC_LABELS}:"
     return when (result) {
         null -> listOf("$head ${DraftWording.NO_MODEL_RESULT}")
+
         is PackClassification.Failed -> listOf("$head ${failed(result.status)}")
+
         is PackClassification.Done -> {
             val topics = result.labels.joinToString("; ", transform = ::labelText)
             listOf(
@@ -222,7 +228,9 @@ private fun matchLines(result: PackMatch?): List<String> {
     val head = "- ${DraftWording.MATCH}:"
     return when (result) {
         null -> listOf("$head ${DraftWording.NO_MODEL_RESULT}")
+
         is PackMatch.Failed -> listOf("$head ${failed(result.status)}")
+
         is PackMatch.Done -> {
             val mark = when (result.uncertain) {
                 true -> DraftWording.UNCERTAIN
