@@ -1,7 +1,7 @@
 package org.civicwindow.notifications
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import org.junit.Test
 
 // The rule that says when a notification is due. Every id is made up.
@@ -110,7 +110,7 @@ class NotificationDueTest {
 
     @Test
     fun `refuses a result of records without a record`() {
-        assertThrows(IllegalArgumentException::class.java) {
+        assertFailsWith<IllegalArgumentException> {
             NotificationDue.Records(emptyList())
         }
     }
