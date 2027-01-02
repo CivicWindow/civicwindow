@@ -1,12 +1,12 @@
 # Legistar registry entry format (draft, ticket L328)
 
-**Status:** Draft, version v0.1 of the entry format. Not approved. The approved list holds the supported Legistar rows of [ADR 0010](../../docs/adr/0010-supported-jurisdiction-set.md) and is not final until ADR 0010 is Accepted. The one example, `legistar_registry_example.json`, is synthetic.
+**Status:** Draft, version v0.1 of the entry format. Not approved. The approved list holds the supported Legistar rows of [ADR 0010](../../docs/adr/0010-supported-jurisdiction-set.md). The one example, `legistar_registry_example.json`, is synthetic.
 
 **Where it comes from.** `connectors/registry/README.md` says what the registry records: "source identity, authority, jurisdiction coverage, access method, version, owner and health policy for approved connectors" (at commit `93babca`). This format gives each of those a key. A fact with a source line comes from it; **[P]** is the drafter's proposal.
 
 ## The approved list
 
-`legistar_approved_municipalities.json` holds one value, `approved_municipalities`: a list [P]. **It is the one place that names the municipalities for the connector. It holds the supported Legistar rows of ADR 0010 and is not final until ADR 0010 is Accepted.** A test compares the two. Each element is one registry entry in the format below and must pass the model's `check_entry`. The connector's code names no municipality. An entry written in a test is not an approval.
+`legistar_approved_municipalities.json` holds one value, `approved_municipalities`: a list [P]. **It is the one place that names the municipalities for the connector. It holds the supported Legistar rows of ADR 0010.** A test compares the two. Each element is one registry entry in the format below and must pass the model's `check_entry`. The connector's code names no municipality. An entry written in a test is not an approval.
 
 ## One entry
 

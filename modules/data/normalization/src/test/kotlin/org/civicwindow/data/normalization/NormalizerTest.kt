@@ -1,5 +1,6 @@
 package org.civicwindow.data.normalization
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.runBlocking
 import org.civicwindow.data.localstorage.FetchEvent
 import org.civicwindow.data.localstorage.Interest
@@ -73,6 +74,11 @@ private class FakeStorage :
         staleAfterSeconds: Long
     ): SourceStatus =
         computeSourceStatus(sourceKey, listOutcomes(sourceKey), now, staleAfterSeconds)
+
+    override suspend fun listSourceStatuses(now: String, staleAfterSeconds: Long) =
+        error("not used")
+
+    override fun newestEvent(): Flow<Long?> = error("not used")
 
     override suspend fun lastSuccess(sourceKey: String): String? =
         sourceStatus(sourceKey, "2000-01-01T00:00:00Z", 0).lastSuccessAt
