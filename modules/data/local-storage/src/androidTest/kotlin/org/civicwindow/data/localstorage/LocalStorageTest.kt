@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -48,8 +49,40 @@ class LocalStorageTest {
 
     @Test
     fun interestIsStoredAndReadBack() = runBlocking {
-        storage.storeInterest(Interest(kind = "topic", text = "bus routes"))
-        assertEquals(listOf(Interest("topic", "bus routes")), storage.listInterests())
+        val id = storage.storeInterest(Interest(kind = "topic", text = "bus routes"))
+        assertEquals(listOf(StoredInterest(id, "topic", "bus routes")), storage.listInterests())
+    }
+
+    @Test
+    fun interestIsChangedAndKeepsItsId() = runBlocking {
+        val id = storage.storeInterest(Interest(kind = "topic", text = "bus routes"))
+        val other = storage.storeInterest(Interest(kind = "topic", text = "bus routes"))
+        assertTrue(storage.changeInterest(id, Interest(kind = "project", text = "new library")))
+        val expected = listOf(
+            StoredInterest(id, "project", "new library"),
+            StoredInterest(other, "topic", "bus routes")
+        )
+        assertEquals(expected, storage.listInterests())
+    }
+
+    @Test
+    fun interestIsRemovedAndNoOther() = runBlocking {
+        val id = storage.storeInterest(Interest(kind = "topic", text = "bus routes"))
+        val other = storage.storeInterest(Interest(kind = "topic", text = "bus routes"))
+        assertTrue(storage.removeInterest(id))
+        assertFalse(storage.removeInterest(id))
+        assertEquals(listOf(other), storage.listInterests().map { it.id })
+    }
+
+    // Without AUTOINCREMENT, SQLite would give the number of the last row again.
+    @Test
+    fun interestIdIsNotUsedAgain() = runBlocking {
+        val removed = storage.storeInterest(Interest(kind = "topic", text = "bus routes"))
+        storage.removeInterest(removed)
+        val deleted = storage.storeInterest(Interest(kind = "topic", text = "bus routes"))
+        storage.deleteAll()
+        val last = storage.storeInterest(Interest(kind = "topic", text = "bus routes"))
+        assertEquals(3, setOf(removed, deleted, last).size)
     }
 
     @Test

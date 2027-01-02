@@ -27,7 +27,7 @@ Constraints: Room 2.8.5 is the baseline and Room 3.0 is not proposed (ADR-0001 l
 ## Inputs and outputs
 
 - **Inputs:** a `Jurisdiction` (name, optional kind), an `Interest` (kind, text) and a `StoredRecord` (the L327 v0.2 fields that have a column, below).
-- **Outputs:** the same objects read back, in the order of their row identifiers (jurisdictions by name).
+- **Outputs:** the same objects read back, an interest as a `StoredInterest` with its identifier, in the order of their row identifiers (jurisdictions by name).
 - **The caller maps** a connector's civic record to a `StoredRecord`. This module does not parse connector output.
 
 ## Contract versions
@@ -67,10 +67,11 @@ Column types are [P]: text for strings and for the time and hash fields (the L32
 
 ## The interface
 
-`LocalStorage` (suspend functions): `storeJurisdiction`, `listJurisdictions`, `storeInterest`, `listInterests`, `storeRecord`, `storeRetrieval`, `listRecords`, and **one** `deleteAll`. The retrieval log, `RetrievalLog`, and the rules of `storeRetrieval` are in [OUTCOMES_DESIGN.md](OUTCOMES_DESIGN.md).
+`LocalStorage` (suspend functions): `storeJurisdiction`, `listJurisdictions`, `storeInterest`, `listInterests`, `changeInterest`, `removeInterest`, `storeRecord`, `storeRetrieval`, `listRecords`, `filterRecords` ([FILTERS_DESIGN.md](FILTERS_DESIGN.md)), and **one** `deleteAll`. The retrieval log, `RetrievalLog`, and the rules of `storeRetrieval` are in [OUTCOMES_DESIGN.md](OUTCOMES_DESIGN.md).
 
 - **A record** is one `source_artifact` row, plus one `agenda_item` row when any of `item_identifier`, `title` or `text` is present. The record's jurisdiction is found by name or created. **`storeRecord` is one transaction** (`LocalStorageDao.storeRecordRows`): the jurisdiction, the artifact row and the item row are all written or none is, and the find-or-create of the jurisdiction runs inside that transaction, so two stores cannot both create the same name. `storeJurisdiction` uses the same path (`storeJurisdictionRow`). The unique index on `jurisdiction.name` backs the "same name changes nothing" rule. A record read back carries `fetchEventId`, which is null when it was stored outside a retrieval.
 - **A jurisdiction selection** is a stored `jurisdiction` row. No column marks "selected"; the SDD names none (see Open questions).
+- **An interest** is one `interest_profile` row. Its identifier is the row's `id` as text: `storeInterest` returns it, and `listInterests` gives it with each interest. `changeInterest` replaces the kind and text of one interest and keeps the identifier; `removeInterest` deletes one interest and no other. Both return `false`, and change nothing, when no stored interest has the identifier. The key is `AUTOINCREMENT`, so an identifier isn't given to a second interest, also not after `deleteAll`. An interest whose kind or text breaks a rule of section 2 of the [interest profile contract](../../../contracts/interest_profile_contract.md) is refused before anything is written, on storing and on changing: `InterestRefusedException` names the rule and holds no part of the kind or the text.
 - **`deleteAll`** runs one `DELETE FROM <table>` query for each of the seven tables in one transaction, children first (`record_embedding`, `agenda_item_fts`, `agenda_item`, `source_artifact`, `fetch_event`, `interest_profile`, `jurisdiction`). The two search tables come before `agenda_item` (L332): the vectors are its children, and the full-text table reads its content rows to remove an entry [GK]. **Rule:** every entity has a delete line. The offline check compares the two sets and fails when a table has none, so a table added later cannot be left out.
 
 ## Versioning

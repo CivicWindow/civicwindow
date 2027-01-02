@@ -88,7 +88,11 @@ private class FakeStorage :
 
     override suspend fun storeInterest(interest: Interest) = error("not used")
 
-    override suspend fun listInterests(): List<Interest> = error("not used")
+    override suspend fun listInterests() = error("not used")
+
+    override suspend fun changeInterest(id: String, interest: Interest) = error("not used")
+
+    override suspend fun removeInterest(id: String) = error("not used")
 
     override suspend fun deleteAll() = error("not used")
 }
