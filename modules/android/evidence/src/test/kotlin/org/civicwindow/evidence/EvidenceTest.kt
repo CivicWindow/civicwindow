@@ -45,6 +45,9 @@ class EvidenceTest {
         assertEquals(mismatched, compare("library  plan"))
         assertEquals(mismatched, compare(" The council"))
         assertEquals(mismatched, compare("Tuesday. "))
+        assertEquals(mismatched, compare("One line, another", text = "One line,\nanother"))
+        assertEquals(mismatched, compare("One line, another", text = "One line,\u00A0another"))
+        assertEquals(mismatched, compare("library\u00A0plan"))
         assertEquals(mismatched, compare("Cafe\u0301", text = "Sample Caf\u00E9"))
     }
 
