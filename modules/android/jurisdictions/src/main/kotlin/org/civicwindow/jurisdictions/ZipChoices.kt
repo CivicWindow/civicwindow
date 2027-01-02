@@ -24,7 +24,9 @@ sealed interface ZipAnswer {
     data object Unusable : ZipAnswer
 }
 
-/** The match of a typed ZIP code, as this module takes it. Data's lookup is connected to it later. */
+/**
+ * The match of a typed ZIP code, as this module takes it. Data's lookup is connected to it later.
+ */
 fun interface ZipMatcher {
     /** Returns the lookup's answer for [typed]. */
     fun match(typed: String): ZipAnswer
@@ -59,8 +61,8 @@ sealed interface ZipChoices {
 
 /**
  * Returns what [typed] gives: the places of [places] that [matcher] names. One candidate that no
- * place has makes the whole result [ZipChoices.LookupUnusable]: the lookup and the list don't agree,
- * and dropping it in silence could wrongly say that there is no supported place.
+ * place has makes the whole result [ZipChoices.LookupUnusable]: the lookup and the list don't
+ * agree, and dropping it in silence could wrongly say that there is no supported place.
  */
 fun zipChoices(typed: String, places: List<Place>, matcher: ZipMatcher): ZipChoices =
     when (val answer = matcher.match(typed)) {

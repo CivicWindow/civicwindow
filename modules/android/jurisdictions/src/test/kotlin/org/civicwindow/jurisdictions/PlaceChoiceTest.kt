@@ -5,7 +5,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import org.junit.Test
 
-/** The fixture list of the supported places and the choice among them. No test uses a substitute. */
+/**
+ * The fixture list of the supported places and the choice among them. No test uses a substitute.
+ */
 class PlaceChoiceTest {
     /** Checks that the fixture list is the jurisdictions of the lookup file, in its order. */
     @Test
