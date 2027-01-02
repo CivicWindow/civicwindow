@@ -1,6 +1,6 @@
 # Shared test fixtures
 
-**Status:** Planned; no implementation or executable check exists here yet.
+**Status:** `discovery/` holds made-up records and model results for the discovery module; `scripts/validation/tests/test_discovery_fixtures.py` checks them.
 
 Store small, permitted, versioned civic-record and evidence examples with provenance and expected behavior.
 

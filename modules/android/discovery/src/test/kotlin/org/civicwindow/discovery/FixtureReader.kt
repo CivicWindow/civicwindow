@@ -18,22 +18,21 @@ private const val FIXTURES = "../../../tests/fixtures/discovery/"
 /** Reads the shared discovery fixtures into the input values of the module. */
 internal object FixtureReader {
     /** Returns the records of `records.json`, in the order of the file. */
-    fun records(): List<DiscoveryRecord> =
-        objects("records.json").map { entry ->
-            val record = entry.getValue("record").jsonObject
-            DiscoveryRecord(
-                id = entry.text("id"),
-                sourceState = entry.optional("source_state")?.let(SourceState::valueOf),
-                municipality = record.text("municipality"),
-                retrievedAt = record.text("retrieved_at"),
-                jurisdictionKind = record.optional("jurisdiction_kind"),
-                bodyName = record.optional("body_name"),
-                itemIdentifier = record.optional("item_identifier"),
-                title = record.optional("title"),
-                meetingDate = record.optional("meeting_date"),
-                text = record.optional("text")
-            )
-        }
+    fun records(): List<DiscoveryRecord> = objects("records.json").map { entry ->
+        val record = entry.getValue("record").jsonObject
+        DiscoveryRecord(
+            id = entry.text("id"),
+            sourceState = entry.optional("source_state")?.let(SourceState::valueOf),
+            municipality = record.text("municipality"),
+            retrievedAt = record.text("retrieved_at"),
+            jurisdictionKind = record.optional("jurisdiction_kind"),
+            bodyName = record.optional("body_name"),
+            itemIdentifier = record.optional("item_identifier"),
+            title = record.optional("title"),
+            meetingDate = record.optional("meeting_date"),
+            text = record.optional("text")
+        )
+    }
 
     /** Returns the results of `classifier_results.json`, in the order of the file. */
     fun classifierResults(): List<ClassifierOutput> =
@@ -69,20 +68,18 @@ internal object FixtureReader {
 
     private fun objects(name: String): List<JsonObject> = read(name).jsonArray.map { it.jsonObject }
 
-    private fun label(label: JsonObject): TopicLabel =
-        TopicLabel(
-            labelId = label.text("label_id"),
-            confidence = label.getValue("confidence").jsonPrimitive.double,
-            uncertain = label.getValue("uncertain").jsonPrimitive.boolean
-        )
+    private fun label(label: JsonObject): TopicLabel = TopicLabel(
+        labelId = label.text("label_id"),
+        confidence = label.getValue("confidence").jsonPrimitive.double,
+        uncertain = label.getValue("uncertain").jsonPrimitive.boolean
+    )
 
-    private fun match(match: JsonObject): RankedMatch =
-        RankedMatch(
-            recordId = match.recordId(),
-            score = match.getValue("score").jsonPrimitive.double,
-            rank = match.getValue("rank").jsonPrimitive.int,
-            uncertain = match["uncertain"]?.jsonPrimitive?.boolean
-        )
+    private fun match(match: JsonObject): RankedMatch = RankedMatch(
+        recordId = match.recordId(),
+        score = match.getValue("score").jsonPrimitive.double,
+        rank = match.getValue("rank").jsonPrimitive.int,
+        uncertain = match["uncertain"]?.jsonPrimitive?.boolean
+    )
 
     private fun JsonObject.text(name: String): String = getValue(name).jsonPrimitive.content
 

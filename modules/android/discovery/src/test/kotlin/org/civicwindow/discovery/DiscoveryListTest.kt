@@ -167,8 +167,7 @@ class DiscoveryListTest {
         return list.items
     }
 
-    private fun item(number: Int): DiscoveryItem =
-        items().single { it.recordId == fixture(number) }
+    private fun item(number: Int): DiscoveryItem = items().single { it.recordId == fixture(number) }
 
     private fun sure(labelId: String): TopicLabel = TopicLabel(labelId, 0.91, false)
 
