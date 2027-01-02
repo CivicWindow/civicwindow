@@ -1,6 +1,6 @@
 package org.civicwindow.data.localstorage
 
-private const val LOOKUP_UNAVAILABLE = "lookup_unavailable"
+internal const val LOOKUP_UNAVAILABLE = "lookup_unavailable"
 private const val MIN_SHARE = 0.01
 private const val PARTIAL_BELOW = 0.99
 private const val ZIP_LENGTH = 5
@@ -14,7 +14,7 @@ private val SHOWN_ORDER = compareBy<ZipMatch>(
     { it.name }
 )
 
-private fun requireUsable(usable: Boolean) = require(usable) { LOOKUP_UNAVAILABLE }
+internal fun requireUsable(usable: Boolean) = require(usable) { LOOKUP_UNAVAILABLE }
 
 /** The kind of a supported place. [text] is the word in the lookup file and in the store. */
 enum class PlaceKind(val text: String) {
@@ -63,9 +63,10 @@ sealed interface ZipResult {
  * The match is approximate. The lookup file holds the sentence that says so, and its sources; a
  * match holds neither, so the screen shows them once from the file.
  *
- * This class opens no file, makes no network call and writes no log.
+ * This class opens no file, makes no network call and writes no log. [readZipLookup] reads the
+ * lookup file and gives this class its values.
  *
- * Version 1. Used by: nobody yet. A change of the rule raises the version and is agreed with
+ * Version 1. Used by: [readZipLookup]. A change of the rule raises the version and is agreed with
  * every user named here.
  *
  * @throws IllegalArgumentException with the text `lookup_unavailable` if the values are empty or

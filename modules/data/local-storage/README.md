@@ -11,3 +11,5 @@ The record of each source's retrieval outcomes also exists as written sources; s
 The app opens the storage with `openLocalStorage(context)`, which gives `LocalStorage`, `RetrievalLog` and `RecordSearch` over one database file; see "The interface" in [STORAGE_DESIGN.md](STORAGE_DESIGN.md).
 
 Offline search over stored records, by words through a full-text index and by similarity over one model-and-companions pair's vectors, also exists as written sources, with a Python model of its queries; see [SEARCH_DESIGN.md](SEARCH_DESIGN.md). The class that implements the contracts' vector index is not part of L332; a later Data ticket writes it.
+
+The module packs the ZIP lookup file, `connectors/registry/zip_lookup.json`, and reads it with `readZipLookup`; see the [format note](../../../connectors/registry/zip_lookup_format.md). A build with this module needs the folder `connectors/registry`.
