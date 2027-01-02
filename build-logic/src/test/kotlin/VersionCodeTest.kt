@@ -13,11 +13,13 @@ import kotlin.test.assertFailsWith
  * docs/operations/RELEASE_PROCESS.md. No test uses a substitute.
  */
 class VersionCodeTest {
+    /** Checks that the code of version 1.2.3, build 4, is 1,020,304. */
     @Test
     fun `computes the code from the parts`() {
         assertEquals(1_020_304, computeVersionCode(major = 1, minor = 2, patch = 3, build = 4))
     }
 
+    /** Checks that the largest allowed parts give 2,099,999,999. */
     @Test
     fun `accepts the largest allowed parts`() {
         assertEquals(
@@ -26,6 +28,7 @@ class VersionCodeTest {
         )
     }
 
+    /** Checks that a part outside its range is rejected with a message that names the part. */
     @Test
     fun `rejects a part that is out of range`() {
         val major = assertFailsWith<IllegalArgumentException> {

@@ -21,8 +21,10 @@ plugins {
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
+/** Returns the catalog version [name] as an integer; a missing or non-numeric one fails. */
 fun catalogInt(name: String): Int = libs.findVersion(name).get().requiredVersion.toInt()
 
+/** Returns the Gradle property [key] as an integer, or fails with a message naming [key]. */
 fun versionPart(key: String): Int {
     val raw = providers.gradleProperty(key).orNull
         ?: throw GradleException(

@@ -1,5 +1,4 @@
-# Enforcement: pytest runs this file and Ruff checks it, both in the Python job of CI;
-# review is the check until the first run.
+# Enforcement: pytest runs this file and Ruff checks it, both in the Python job of CI.
 """Tests for the KDoc check in ``scripts/validation``.
 
 Each test fails under the defect it names: a public class or function without KDoc

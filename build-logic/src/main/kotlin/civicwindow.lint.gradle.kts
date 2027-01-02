@@ -26,6 +26,10 @@ import com.android.build.api.dsl.Lint
 val lintConfigFile = rootProject.file("config/lint/lint.xml")
 val lintBaselineFile = rootProject.file("config/lint/lint-baseline.xml")
 
+/**
+ * Sets [lint] to abort on errors, count warnings as errors and use config/lint/lint.xml. The
+ * baseline is set only when its file exists.
+ */
 fun applyLintOptions(lint: Lint) {
     lint.abortOnError = true
     lint.warningsAsErrors = true
