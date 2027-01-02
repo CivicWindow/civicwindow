@@ -52,8 +52,10 @@ A record read back and stored again must first drop its identifier (`copy(fetchE
 
 ## The interface
 
-`RetrievalLog` (suspend functions): `recordOutcome`, `sourceStatus(sourceKey, now, staleAfterSeconds)`, `lastSuccess(sourceKey)`, `listOutcomes(sourceKey)`, `sourceKeyOfEvent(fetchEventId)`. `LocalStorage` gains `storeRetrieval(event, records)`. `RoomLocalStorage` implements both and takes a third constructor parameter, the `FetchEventDao`.
+`RetrievalLog` (suspend functions): `recordOutcome`, `sourceStatus(sourceKey, now, staleAfterSeconds)`, `listSourceStatuses(now, staleAfterSeconds)`, `newestEvent()`, `lastSuccess(sourceKey)`, `listOutcomes(sourceKey)`, `sourceKeyOfEvent(fetchEventId)`. `LocalStorage` gains `storeRetrieval(event, records)`. `RoomLocalStorage` implements both and takes a third constructor parameter, the `FetchEventDao`.
 
+- **All sources in one call (L397):** `listSourceStatuses` gives a `SourceStatus` for each source that has an event in the log, by the rules of `sourceStatus`, in the order of the keys. A source that was never asked isn't in it, and an empty log gives an empty list.
+- **When to ask again (L397):** `newestEvent` is a flow. It gives the number of the newest event, or null while the log is empty: once at the start, and again after each new event. It gives nothing when a status only grows old: a screen that stays open asks again with the time of that moment.
 - **A record's source is reached from the record:** `StoredRecord.fetchEventId`, passed to `sourceKeyOfEvent`. A null identifier or no such event means the source is unknown. No artifact identifier is exposed.
 - **Both read paths return it:** `listRecords` and `filterRecords`.
 - **One transaction** (`LocalStorageDao.storeRetrievalRows`): the event first, then each record with its identifier; all rows are written or none is. A later ticket may change the record insert inside it.
@@ -67,6 +69,9 @@ A record read back and stored again must first drop its identifier (`copy(fetchE
 | Last success per source; a failure, a missing model and a suspect empty answer don't move it; earlier records unchanged | the same | model only |
 | A record's source is reachable from both read paths | the same; `RecordFilterTest.kt` | model only; the Kotlin is text |
 | Version 1; both checkers pass; `deleteAll` names `fetch_event` | `check_local_storage_spec.py`, `check_filter_spec.py` and their tests | Phase B |
+| The status of all sources in one call; a stale source among them; an empty log | `SourceStatusTest.kt`, with a stand-in for the DAO | the Kotlin rules. No SQL |
+| A repeated number comes once from `newestEvent` | `SourceStatusTest.kt`, with a stand-in for the DAO | the Kotlin line. No SQL |
+| A new value after a stored event | `LocalStorageTest.kt`, a device test | nothing yet: it hasn't been run |
 
 **A model tests no SQL and no Kotlin.** One test compares the enum names in `RetrievalLog.kt` with the model's, as text. The row's "Done when" is **not claimed**.
 
@@ -88,4 +93,4 @@ A record read back and stored again must first drop its identifier (`copy(fetchE
 
 ## What to revisit as the system grows
 
-Pruning or summarising old events; a query for the status of all sources at once; the version and migration rule from the first release.
+Pruning or summarising old events; the version and migration rule from the first release.

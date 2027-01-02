@@ -8,8 +8,9 @@
 // compile. The Room processor writes the schema JSON to schemas/ in this folder.
 //
 // KSP and Room, at the catalog's versions, build with the Android Gradle Plugin's built-in
-// Kotlin: the debug build runs the Room processor on this module. No coroutines dependency is
-// named here.
+// Kotlin: the debug build runs the Room processor on this module. The coroutines library is
+// named as api, because RetrievalLog gives a Flow: a module that depends on this one needs that
+// type.
 
 plugins {
     id("civicwindow.android-library")
@@ -27,6 +28,7 @@ ksp {
 }
 
 dependencies {
+    api(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
     androidTestImplementation(libs.androidx.room.testing)
@@ -46,5 +48,13 @@ tasks.withType<Test>().configureEach {
     inputs
         .file(rootProject.file("contracts/src/test/resources/zip_lookup_cases.tsv"))
         .withPropertyName("zipLookupCases")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// InterestStorageTest reads the interest contract's examples, for the same reason.
+tasks.withType<Test>().configureEach {
+    inputs
+        .file(rootProject.file("contracts/src/test/resources/interest_profile_examples.tsv"))
+        .withPropertyName("interestExamples")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }

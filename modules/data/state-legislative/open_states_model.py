@@ -49,7 +49,6 @@ UNEXPECTED_SHAPE = "unexpected_shape"
 MISSING_FIELD = "missing_field"
 DUPLICATE_IDS = "duplicate_ids"
 IDENTIFIER_WHITESPACE = "identifier_whitespace"
-TITLE_SHAPE = "title_shape"
 BULK_UNMAPPED = "bulk_unmapped"
 BAD_ENTRY = "bad_entry"
 LIMITED_STATUS = 429
@@ -68,6 +67,11 @@ NO_SPACE = re.compile(r"^\S+\Z")
 ITEM_ID = re.compile(r"^\S+( \S+)*\Z")
 TEXT_LINE = re.compile(r"^\S.*\Z")
 UTC_SECOND = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
+# The 29 code points of the shared title rule (L373), written out.
+LISTED = frozenset(
+    {*range(0x09, 0x0E), *range(0x1C, 0x21), 0x85, 0xA0, 0x1680}
+    | {*range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F, 0x205F, 0x3000}
+)
 
 ENTRY_KEYS = ("state_name", "jurisdiction", "session", "page_size")
 
@@ -208,12 +212,38 @@ def read_text(bill, name, required):
     return value
 
 
+def clean_title(*candidates):
+    """Return the first candidate that isn't missing once cleaned, or None (L373).
+
+    AI's rule, relayed by the PM, agreed by Data; a change needs both teams'
+    agreement. Each run of listed characters becomes one U+0020, and a U+0020 at
+    either end goes; nothing else changes. A candidate is missing when it is None,
+    empty after cleaning, or holds half of a character pair.
+    """
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        out = []
+        gap = False
+        for char in candidate:
+            if ord(char) in LISTED:
+                gap = True
+                continue
+            if gap and out:
+                out.append(" ")
+            gap = False
+            out.append(char)
+        if out and not any(0xD800 <= ord(char) <= 0xDFFF for char in out):
+            return "".join(out)
+    return None
+
+
 def map_bill(entry, bill, retrieved_at):
     """Map one bill to a civic record (L327 v0.2).
 
-    Nothing is stripped or repaired: an identifier with whitespace other than
+    Only a title is stripped or repaired: an identifier with whitespace other than
     single inner spaces stops the run, an ``id`` of another shape stops it (OI-5),
-    and a title the schema refuses stops it (open point, CONNECTOR_DESIGN.md OP-1).
+    and a title is cleaned by L373's shared rule and left out when missing.
     ``openstates_url`` is not written to ``official_page_link``.
     """
     if not isinstance(bill, dict):
@@ -235,10 +265,9 @@ def map_bill(entry, bill, retrieved_at):
         "jurisdiction_kind": JURISDICTION_KIND,
         "item_identifier": identifier,
     }
-    if title is not None and title != "":
-        if TEXT_LINE.match(title) is None:
-            raise ConnectorError(TITLE_SHAPE)
-        record["title"] = title
+    cleaned = clean_title(title)
+    if cleaned is not None:
+        record["title"] = cleaned
     return record
 
 

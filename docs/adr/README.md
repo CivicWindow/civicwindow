@@ -1,6 +1,6 @@
 # Architecture decision records
 
-**Status:** ADR-0001 to ADR-0007 are Accepted (2026-11-10), ADR-0008 is Accepted (2027-01-01), ADR-0009 is Accepted (2026-12-31) and ADR-0011 is Accepted (2027-01-01). A record is Accepted only when its Status line says so.
+**Status:** ADR-0001 to ADR-0007 are Accepted (2026-11-10), ADR-0008 is Accepted (2027-01-01), ADR-0009 is Accepted (2026-12-31), ADR-0010 is Accepted (2027-01-02) and ADR-0011 is Accepted (2027-01-01). A record is Accepted only when its Status line says so.
 
 Use one numbered record per consequential decision: context, options, decision, rationale, affected modules/contracts, owner, date, and supersession link. A proposed option is not an approved decision.
 
@@ -19,5 +19,5 @@ Each record follows the [MADR](https://adr.github.io/madr/) (Markdown Architectu
 | [ADR-0007](0007-module-and-build-structure.md) | Module and build structure | Data Integration/Platform lead | Accepted |
 | [ADR-0008](0008-python-lock-tool.md) | Python environment and lock tool | AI/ML lead | Accepted |
 | [ADR-0009](0009-test-libraries-and-coverage.md) | Test libraries and coverage | Android/Product lead | Accepted |
-| [ADR-0010](0010-supported-jurisdiction-set.md) | Supported jurisdiction set | Data Integration/Platform lead | Proposed |
+| [ADR-0010](0010-supported-jurisdiction-set.md) | Supported jurisdiction set | Data Integration/Platform lead | Accepted |
 | [ADR-0011](0011-item-identifier-inner-space.md) | Item identifier allows single inner spaces | Data Integration/Platform lead | Accepted |
