@@ -35,6 +35,8 @@ private val CASES = listOf(
     TitleCase("ZZ 000123", " ", "ZZ 000123", "a number, an empty title"),
     TitleCase("ZZ 000123", "Road \uDF33 repair", "ZZ 000123", "a number, half a pair as title"),
     TitleCase("ZZ 000123", "ZZ 000124", "ZZ 000123", "a number, and one as title"),
+    TitleCase("ZZ 000123", " Road\u000Arepair ", "Road repair", "a number, a title to clean"),
+    TitleCase("ZZ 000123", "ZZ\u00A0000124", "ZZ 000123", "a number, and one to clean as title"),
     TitleCase(null, "ZZ 000123", "ZZ 000123", "no name, a number as title"),
     // A name that only looks like one.
     TitleCase("Budget 2027", "Road repair", "Budget 2027", "a year"),

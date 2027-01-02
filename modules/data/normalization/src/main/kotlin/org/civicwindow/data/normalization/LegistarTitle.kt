@@ -3,7 +3,7 @@ package org.civicwindow.data.normalization
 // The title of a Legistar matter (L372). The Data and AI/ML teams agreed on the rule. A change to
 // it needs both teams' agreement, and it changes content hashes.
 
-/** Up to six letters, perhaps a dot, perhaps a space, then five or more digits. */
+/** Up to six letters A to Z, perhaps a dot, perhaps a space, then five or more digits. */
 private val FILE_NUMBER = Regex("[A-Za-z]{0,6}\\.? ?[0-9]{5,}")
 
 /**
