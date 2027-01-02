@@ -8,8 +8,6 @@
 // An Android application: the base rules plus the Android application plugin. The version is
 // written once, in gradle.properties (civicwindow.version.major, .minor, .patch and .build), and
 // read here.
-// open: the DSL interface (ApplicationExtension) follows the documentation as understood at
-// writing; checked again at the first build.
 
 import com.android.build.api.dsl.ApplicationExtension
 import org.gradle.api.artifacts.VersionCatalogsExtension

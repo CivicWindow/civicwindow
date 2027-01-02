@@ -1,6 +1,5 @@
 // Enforcement: the build fails on any Kotlin compiler warning and on a resolved dependency that
-// differs from its lock file; review is the check until the static-analysis, testing and coverage
-// plugins are added.
+// differs from its lock file; review is the check until detekt is added.
 // Documentation: Gradle, "Dependency locking" and "Toolchains for JVM projects"; Kotlin Gradle
 // plugin, "Gradle compiler options" (allWarningsAsErrors) and "Gradle Java toolchains support".
 //
@@ -26,8 +25,6 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
 
 // JDK toolchain: the catalog's JDK for Kotlin JVM, Android library and Android application
 // projects.
-// open: the extension type used here (KotlinBaseExtension) and the timing of its registration under
-// the Android plugins' built-in Kotlin are checked again at the first build.
 listOf(
     "org.jetbrains.kotlin.jvm",
     "com.android.library",
@@ -49,4 +46,3 @@ pluginManager.apply("civicwindow.lint")
 // Testing: the test libraries, the instrumentation runner and unit-test coverage (the
 // civicwindow.testing plugin).
 pluginManager.apply("civicwindow.testing")
-// LATER: coverage is configured here.
