@@ -29,17 +29,14 @@ The script reads one file at a time, so an ``override`` with no visibility word 
 taken as public, whatever the member it overrides. Test sources have no rule of
 their own: the script reads what it is given.
 
-CI gives it ``modules/android/discovery/src/main``, ``build-logic`` and
-``contracts``. A new folder is checked only once the CI step names it. Not covered
-yet:
+CI gives it ``build-logic``, ``contracts`` and the ``src/main`` folder of
+``app`` and of the Android modules ``discovery``, ``evidence``,
+``evidence-export``, ``interests``, ``jurisdictions`` and ``notifications``. A
+new folder is checked only once the CI step names it. Not covered yet:
 
-- ``app/src``: #100
-- ``modules/android/discovery/src/androidTest``: #100
-- ``modules/android/evidence-export/src``: #100
-- ``modules/android/evidence/src``: #100
-- ``modules/android/interests/src``: #100
-- ``modules/android/jurisdictions/src``: #100
-- ``modules/android/notifications/src``: #100
+- ``app/src/test`` and ``app/src/androidTest``: #100
+- ``src/test`` and ``src/androidTest`` of the Android modules: #100
+- ``modules/android/onboarding``: no Kotlin code yet, #100
 - ``modules/ai``: #51
 - ``modules/data`` and ``connectors``: #140
 
