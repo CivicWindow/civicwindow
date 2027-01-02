@@ -1,0 +1,299 @@
+[
+  {
+    "id": "fixture-01",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 01",
+      "source_id": "EX-0001",
+      "source_link": "https://example.invalid/records/01",
+      "retrieved_at": "2027-01-01T00:00:01Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.01",
+      "title": "Sample item 01",
+      "text": "SYNTHETIC text of item 01, written for this test."
+    }
+  },
+  {
+    "id": "fixture-02",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 02",
+      "source_id": "EX-0002",
+      "source_link": "https://example.invalid/records/02",
+      "retrieved_at": "2027-01-01T00:00:02Z"
+    }
+  },
+  {
+    "id": "fixture-03",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample State",
+      "source_id": "EX-0003",
+      "source_link": "https://example.invalid/records/03",
+      "retrieved_at": "2027-01-01T00:00:03Z",
+      "jurisdiction_kind": "state",
+      "item_identifier": "EX 0003",
+      "title": "Sample item 03"
+    }
+  },
+  {
+    "id": "fixture-04",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 04",
+      "source_id": "EX-0004",
+      "source_link": "https://example.invalid/records/04",
+      "retrieved_at": "2027-01-01T00:00:04Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.04",
+      "title": "Sample item 04",
+      "text": "SYNTHETIC text of item 04, written for this test."
+    }
+  },
+  {
+    "id": "fixture-05",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 05",
+      "source_id": "EX-0005",
+      "source_link": "https://example.invalid/records/05",
+      "retrieved_at": "2027-01-01T00:00:05Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.05",
+      "title": "Sample item 05",
+      "text": "SYNTHETIC text of item 05, written for this test."
+    }
+  },
+  {
+    "id": "fixture-06",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 06",
+      "source_id": "EX-0006",
+      "source_link": "https://example.invalid/records/06",
+      "retrieved_at": "2027-01-01T00:00:06Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.06",
+      "title": "Sample item 06",
+      "text": "SYNTHETIC text of item 06, written for this test."
+    }
+  },
+  {
+    "id": "fixture-07",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 07",
+      "source_id": "EX-0007",
+      "source_link": "https://example.invalid/records/07",
+      "retrieved_at": "2027-01-01T00:00:07Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.07",
+      "title": "Sample item 07",
+      "text": "SYNTHETIC text of item 07, written for this test."
+    }
+  },
+  {
+    "id": "fixture-08",
+    "source_state": "FAILED",
+    "record": {
+      "municipality": "Sample City 08",
+      "source_id": "EX-0008",
+      "source_link": "https://example.invalid/records/08",
+      "retrieved_at": "2027-01-01T00:00:08Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.08",
+      "title": "Sample item 08",
+      "text": "SYNTHETIC text of item 08, written for this test."
+    }
+  },
+  {
+    "id": "fixture-09",
+    "source_state": "EMPTY_SUCCESS",
+    "record": {
+      "municipality": "Sample City 09",
+      "source_id": "EX-0009",
+      "source_link": "https://example.invalid/records/09",
+      "retrieved_at": "2027-01-01T00:00:09Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.09",
+      "title": "Sample item 09",
+      "text": "SYNTHETIC text of item 09, written for this test."
+    }
+  },
+  {
+    "id": "fixture-10",
+    "source_state": "MISSING_MODEL",
+    "record": {
+      "municipality": "Sample City 10",
+      "source_id": "EX-0010",
+      "source_link": "https://example.invalid/records/10",
+      "retrieved_at": "2027-01-01T00:00:10Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.10",
+      "title": "Sample item 10",
+      "text": "SYNTHETIC text of item 10, written for this test."
+    }
+  },
+  {
+    "id": "fixture-11",
+    "record": {
+      "municipality": "Sample City 11",
+      "source_id": "EX-0011",
+      "source_link": "https://example.invalid/records/11",
+      "retrieved_at": "2027-01-01T00:00:11Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.11",
+      "title": "Sample item 11",
+      "text": "SYNTHETIC text of item 11, written for this test."
+    }
+  },
+  {
+    "id": "fixture-12",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 12",
+      "source_id": "EX-0012",
+      "source_link": "https://example.invalid/records/12",
+      "retrieved_at": "2027-01-01T00:00:12Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2026-02-31",
+      "item_identifier": "7.12",
+      "title": "Sample item 12",
+      "text": "SYNTHETIC text of item 12, written for this test."
+    }
+  },
+  {
+    "id": "fixture-13",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 13",
+      "source_id": "EX-0013",
+      "source_link": "https://example.invalid/records/13",
+      "retrieved_at": "2027-01-01T00:00:13Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.13",
+      "title": "Sample item 13",
+      "text": "SYNTHETIC text of item 13, written for this test."
+    }
+  },
+  {
+    "id": "fixture-14",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 14",
+      "source_id": "EX-0014",
+      "source_link": "https://example.invalid/records/14",
+      "retrieved_at": "2027-01-01T00:00:14Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.14",
+      "title": "Sample item 14",
+      "text": "SYNTHETIC text of item 14, written for this test."
+    }
+  },
+  {
+    "id": "fixture-15",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 15",
+      "source_id": "EX-0015",
+      "source_link": "https://example.invalid/records/15",
+      "retrieved_at": "2027-01-01T00:00:15Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.15",
+      "title": "Sample item 15",
+      "text": "SYNTHETIC text of item 15, written for this test.\n\nSYNTHETIC second paragraph of item 15, written for this test."
+    }
+  },
+  {
+    "id": "fixture-16",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 16",
+      "source_id": "EX-0016",
+      "source_link": "https://example.invalid/records/16",
+      "retrieved_at": "2027-01-01T00:00:16Z",
+      "meeting_date": "2027-01-05",
+      "title": "Sample item 16"
+    }
+  },
+  {
+    "id": "fixture-17",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 17",
+      "source_id": "EX-0017",
+      "source_link": "https://example.invalid/records/17",
+      "retrieved_at": "2027-01-01T00:00:17Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.17",
+      "title": "Sample item 17",
+      "text": "SYNTHETIC text of item 17, written for this test."
+    }
+  },
+  {
+    "id": "fixture-18",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 18",
+      "source_id": "EX-0018",
+      "source_link": "https://example.invalid/records/18",
+      "retrieved_at": "2027-01-01T00:00:18Z"
+    }
+  },
+  {
+    "id": "fixture-19",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample State",
+      "source_id": "EX-0019",
+      "source_link": "https://example.invalid/records/19",
+      "retrieved_at": "2027-01-01T00:00:19Z",
+      "jurisdiction_kind": "state",
+      "item_identifier": "EX 0019",
+      "title": "Sample item 19"
+    }
+  },
+  {
+    "id": "fixture-20",
+    "source_state": "SUCCESS",
+    "record": {
+      "municipality": "Sample City 20",
+      "source_id": "EX-0020",
+      "source_link": "https://example.invalid/records/20",
+      "retrieved_at": "2027-01-01T00:00:20Z",
+      "jurisdiction_kind": "city",
+      "body_name": "Sample Planning Board",
+      "meeting_date": "2027-01-05",
+      "item_identifier": "7.20",
+      "title": "Sample item 20",
+      "text": "SYNTHETIC text of item 20, written for this test."
+    }
+  }
+]

@@ -12,3 +12,12 @@ plugins {
 android {
     namespace = "org.civicwindow.jurisdictions"
 }
+
+// A unit test compares the fixture list with the lookup file. As a declared input, a change of
+// that file alone runs the tests again.
+tasks.withType<Test>().configureEach {
+    inputs
+        .file(rootProject.file("connectors/registry/zip_lookup.json"))
+        .withPropertyName("zipLookup")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
