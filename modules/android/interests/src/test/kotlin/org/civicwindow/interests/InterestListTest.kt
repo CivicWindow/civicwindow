@@ -23,6 +23,7 @@ class InterestListTest {
     // One case or two for each rule of section 2 of the interest profile contract.
     private val refusedCases = listOf(
         Triple("person", "Bus routes", InterestRefusal.UNKNOWN_KIND),
+        Triple("Topic", "Bus routes", InterestRefusal.UNKNOWN_KIND),
         Triple("topic", "", InterestRefusal.EMPTY_TEXT),
         Triple("topic", "a".repeat(2049), InterestRefusal.TEXT_TOO_LONG),
         Triple("topic", OUTSIDE_BMP.repeat(2049), InterestRefusal.TEXT_TOO_LONG),
@@ -72,6 +73,8 @@ class InterestListTest {
     @Test
     fun `gives the first broken rule in the order of the reasons`() {
         assertEquals(InterestRefusal.UNKNOWN_KIND, interestRefusal("person", ""))
+        val tooLong = " " + "a".repeat(2048)
+        assertEquals(InterestRefusal.TEXT_TOO_LONG, interestRefusal("topic", tooLong))
         assertEquals(InterestRefusal.SPACE_AT_AN_END, interestRefusal("topic", " a  b\tc"))
         assertEquals(InterestRefusal.TWO_SPACES, interestRefusal("topic", "a  b\tc"))
         assertEquals(InterestRefusal.OTHER_WHITESPACE, interestRefusal("topic", "a\tb \uD800"))
