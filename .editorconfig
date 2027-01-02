@@ -24,8 +24,7 @@ end_of_line = lf
 # Code style: the Android Kotlin style guide (https://developer.android.com/kotlin/style-guide),
 # which ADR-0006 adopts. ktlint names that style "android_studio"; the property and its values
 # are described in the ktlint documentation
-# (https://ktlint.github.io/ktlint/latest/rules/code-styles/), and are checked
-# again at the first build.
+# (https://ktlint.github.io/ktlint/latest/rules/code-styles/).
 # Column limit: the Android Kotlin style guide says "Code has a column limit of 100 characters."
 # Enforcement: ktlintCheck runs in `check` and in the `android-static-analysis` job of CI, a
 # required check (docs/operations/REQUIRED_CHECKS.md).

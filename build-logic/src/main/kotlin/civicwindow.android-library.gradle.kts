@@ -6,8 +6,6 @@
 //
 // An Android library: the base rules plus the Android library plugin. AGP's built-in Kotlin
 // supplies Kotlin support, so the separate Kotlin Android plugin is not applied.
-// open: the DSL interface (LibraryExtension) and the built-in Kotlin form follow the documentation
-// as understood at writing; checked again at the first build.
 
 import com.android.build.api.dsl.LibraryExtension
 import org.gradle.api.artifacts.VersionCatalogsExtension
