@@ -1,12 +1,13 @@
-// Enforcement: the build fails if this project, the discovery module it depends on or a convention
-// plugin below is missing from a role build that requires it (ADR-0007, rule 4); ktlint and
+// Enforcement: the build fails if this project, a module it depends on or a convention plugin
+// below is missing from a role build that requires it (ADR-0007, rule 4); ktlint and
 // Android Lint check this module in `check` and in the `android-static-analysis` job of CI, which
 // runs for `dev` and `main`; detekt is added later.
 //
-// The application. It composes the discovery module and holds the launcher activity, the
-// manifest and the app resources. Every version comes from the version catalog and the
-// Compose Bill of Materials (ADR-0007, rule 1), so none is written here. The application id
-// is the project's choice; no standard covers it.
+// The application. It composes the discovery module, reads and deletes the stored data through
+// Data's local-storage module, and holds the launcher activity, the manifest and the app
+// resources. Every version comes from the version catalog and the Compose Bill of Materials
+// (ADR-0007, rule 1), so none is written here. The application id is the project's choice; no
+// standard covers it.
 
 plugins {
     id("civicwindow.android-application")
@@ -23,6 +24,7 @@ android {
 
 dependencies {
     implementation(project(":modules:android:discovery"))
+    implementation(project(":modules:data:local-storage"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.ui)
 }

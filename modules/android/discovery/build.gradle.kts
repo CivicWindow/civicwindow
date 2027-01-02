@@ -21,4 +21,14 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
+    testImplementation(libs.kotlinx.serialization.json)
+}
+
+// The unit tests read the shared fixtures. As a declared input, a change of a fixture alone runs
+// them again.
+tasks.withType<Test>().configureEach {
+    inputs
+        .dir(rootProject.file("tests/fixtures/discovery"))
+        .withPropertyName("discoveryFixtures")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
