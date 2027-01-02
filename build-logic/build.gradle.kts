@@ -8,8 +8,6 @@ plugins {
     `kotlin-dsl`
 }
 
-// open: the Kotlin toolchain call in this plugin build follows the documentation as understood at
-// writing; checked again at the first build.
 kotlin {
     jvmToolchain(libs.versions.jdk.get().toInt())
 }

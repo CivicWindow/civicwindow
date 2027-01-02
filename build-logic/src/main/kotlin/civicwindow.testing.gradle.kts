@@ -1,5 +1,5 @@
 // Enforcement: `check` runs the unit tests of every project that applies this plugin. In CI, the
-// `android-unit-tests` job runs testDebugUnitTest, the build-logic tests (:build-logic:test, open)
+// `android-unit-tests` job runs testDebugUnitTest, the build-logic tests (:build-logic:test)
 // and the unit-test coverage report, and the `android-build` job compiles the device tests
 // (assembleDebugAndroidTest); the device tests run by hand on a physical device. Each job runs
 // for `dev` and `main`.
