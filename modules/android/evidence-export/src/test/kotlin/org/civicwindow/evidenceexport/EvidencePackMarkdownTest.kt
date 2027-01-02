@@ -100,6 +100,24 @@ class EvidencePackMarkdownTest {
     }
 
     @Test
+    fun `a small number is written as a plain decimal, never with an E`() {
+        val given =
+            listOf(
+                PackLabel("housing", 0.0004, 0.000001, false),
+                PackLabel("zoning", 1.0, 0.5, false)
+            )
+        val done = PackClassification.Done(SamplePack.classifier, "v1", given)
+        val match = PackMatch.Done(SamplePack.matcher, -0.00012, 1, 0.0004, true)
+
+        val lines = lines(SamplePack.bare.copy(classification = done, match = match))
+
+        val housing = "housing ($SCORE 0.0004, $THRESHOLD 0.000001)"
+        assertContains(lines, "$TOPICS $housing; zoning ($SCORE 1.0, $THRESHOLD 0.5)")
+        val mark = DraftWording.UNCERTAIN
+        assertContains(lines, "$MATCH $RANK 1, $SCORE -0.00012, $THRESHOLD 0.0004, $mark")
+    }
+
+    @Test
     fun `records and labels keep their given order`() {
         // Sorted by name, by score or by the mark, the labels would come out in another order.
         val given =

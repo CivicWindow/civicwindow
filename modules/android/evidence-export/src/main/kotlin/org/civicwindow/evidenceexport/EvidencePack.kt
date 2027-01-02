@@ -3,6 +3,7 @@
 // added later.
 package org.civicwindow.evidenceexport
 
+import java.math.BigDecimal
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -54,8 +55,8 @@ fun evidencePackJson(entries: List<PackEntry>): String {
 /**
  * Writes the entries as a Markdown pack, in the words of the draft wording.
  *
- * A value stays on one line with its special characters escaped. An excerpt keeps its lines in
- * a fenced block.
+ * A value stays on one line with its special characters escaped. A number is written as a plain
+ * decimal, without an E. An excerpt keeps its lines in a fenced block.
  *
  * @param entries the records of the pack, in the order they are written.
  * @return the pack as Markdown.
@@ -186,10 +187,19 @@ private fun excerptLines(excerpt: String): List<String> {
 private fun failed(status: FailureStatus): String =
     "${DraftWording.NO_RESULT_STATUS} ${escaped(status.wireName)}"
 
+private fun decimal(number: Double): String {
+    // Kotlin writes a number below 0.001 with an E, and a reader may take 4.0E-4 for a 4.
+    val written = number.toString()
+    if ('E' !in written) {
+        return written
+    }
+    return BigDecimal(written).stripTrailingZeros().toPlainString()
+}
+
 private fun labelText(label: PackLabel): String {
     val mark = if (label.uncertain) ", ${DraftWording.UNCERTAIN}" else ""
-    return "${escaped(label.labelId)} (${DraftWording.SCORE} ${label.confidence}, " +
-        "${DraftWording.THRESHOLD} ${label.threshold}$mark)"
+    return "${escaped(label.labelId)} (${DraftWording.SCORE} ${decimal(label.confidence)}, " +
+        "${DraftWording.THRESHOLD} ${decimal(label.threshold)}$mark)"
 }
 
 private fun classificationLines(result: PackClassification?): List<String> {
@@ -221,8 +231,8 @@ private fun matchLines(result: PackMatch?): List<String> {
             }
             val parts = listOfNotNull(
                 "${DraftWording.RANK} ${result.rank}",
-                "${DraftWording.SCORE} ${result.score}",
-                result.threshold?.let { "${DraftWording.THRESHOLD} $it" },
+                "${DraftWording.SCORE} ${decimal(result.score)}",
+                result.threshold?.let { "${DraftWording.THRESHOLD} ${decimal(it)}" },
                 mark
             )
             listOf(
