@@ -6,6 +6,7 @@ import org.civicwindow.data.localstorage.Interest
 import org.civicwindow.data.localstorage.Jurisdiction
 import org.civicwindow.data.localstorage.LocalStorage
 import org.civicwindow.data.localstorage.RecordFilter
+import org.civicwindow.data.localstorage.StoredInterest
 import org.civicwindow.data.localstorage.StoredRecord
 
 private const val NOT_USED = "These tests don't use this call."
@@ -19,7 +20,11 @@ class StandInLocalStorage(
     jurisdictions: List<Jurisdiction> = emptyList(),
     records: List<StoredRecord> = emptyList()
 ) : LocalStorage {
-    private val storedInterests = interests.toMutableList()
+    private val storedInterests = interests
+        .mapIndexed { index, interest ->
+            StoredInterest("made-up-${index + 1}", interest.kind, interest.text)
+        }
+        .toMutableList()
     private val storedJurisdictions = jurisdictions.toMutableList()
     private val storedRecords = records.toMutableList()
 
@@ -44,7 +49,7 @@ class StandInLocalStorage(
         private set
 
     /** Returns the stored interests, or throws the exception set for them. */
-    override suspend fun listInterests(): List<Interest> =
+    override suspend fun listInterests(): List<StoredInterest> =
         list(StoredKind.INTERESTS, storedInterests)
 
     /** Returns the stored places, or throws the exception set for them. */
@@ -70,7 +75,17 @@ class StandInLocalStorage(
     }
 
     /** Raises an error: the tests don't use this call. */
-    override suspend fun storeInterest(interest: Interest) {
+    override suspend fun storeInterest(interest: Interest): String {
+        error(NOT_USED)
+    }
+
+    /** Raises an error: the tests don't use this call. */
+    override suspend fun changeInterest(id: String, interest: Interest): Boolean {
+        error(NOT_USED)
+    }
+
+    /** Raises an error: the tests don't use this call. */
+    override suspend fun removeInterest(id: String): Boolean {
         error(NOT_USED)
     }
 

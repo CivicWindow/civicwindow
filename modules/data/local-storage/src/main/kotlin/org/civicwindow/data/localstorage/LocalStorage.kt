@@ -19,6 +19,9 @@ data class Jurisdiction(val name: String, val kind: String? = null)
 /** An interest the user entered, stored only on the device (SDD line 823). */
 data class Interest(val kind: String, val text: String)
 
+/** A stored interest. This module gives `id`; a reader passes it back and does not parse it. */
+data class StoredInterest(val id: String, val kind: String, val text: String)
+
 /**
  * One civic record as stored: an artifact row plus, when any item field is present, one agenda
  * item. `fetchEventId` is set by this module when the record is read; pass it to
@@ -45,9 +48,24 @@ interface LocalStorage {
 
     suspend fun listJurisdictions(): List<Jurisdiction>
 
-    suspend fun storeInterest(interest: Interest)
+    /**
+     * Stores an interest and returns its identifier. An interest that breaks a rule of
+     * contracts/interest_profile_contract.md, section 2, is refused ([InterestRefusedException]).
+     */
+    suspend fun storeInterest(interest: Interest): String
 
-    suspend fun listInterests(): List<Interest>
+    /** The stored interests with their identifiers, oldest first. */
+    suspend fun listInterests(): List<StoredInterest>
+
+    /**
+     * Gives the interest with this identifier a new kind and text and keeps the identifier.
+     * Returns false, and changes nothing, when no stored interest has it. Refuses what
+     * [storeInterest] refuses.
+     */
+    suspend fun changeInterest(id: String, interest: Interest): Boolean
+
+    /** Removes the interest with this identifier and no other. False when none has it. */
+    suspend fun removeInterest(id: String): Boolean
 
     /**
      * Stores a record outside a retrieval. Its jurisdiction is created when it does not exist yet.

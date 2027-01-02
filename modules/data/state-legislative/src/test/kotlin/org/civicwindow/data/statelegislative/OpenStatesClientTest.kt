@@ -2,7 +2,9 @@ package org.civicwindow.data.statelegislative
 
 import kotlinx.coroutines.test.runTest
 import org.civicwindow.data.normalization.ConnectorRecord
+import org.civicwindow.data.normalization.ConnectorResult
 import org.civicwindow.data.normalization.contentHashOf
+import org.civicwindow.data.normalization.planNormalization
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -304,9 +306,7 @@ class OpenStatesClientTest {
                 "identifier_whitespace",
             Triple("ocd-bill/synthetic-0001", "AB\u001F1", "t") to "identifier_whitespace",
             Triple("ocd-bill/synthetic 1", "AB1", "t") to "identifier_whitespace",
-            Triple("synthetic-0001", "AB1", "t") to "unexpected_shape",
-            Triple("ocd-bill/synthetic-0001", "AB1", " leading") to "title_shape",
-            Triple("ocd-bill/synthetic-0001", "AB1", "two\nlines") to "title_shape"
+            Triple("synthetic-0001", "AB1", "t") to "unexpected_shape"
         )
         for ((bill, failure) in cases) {
             val result = client(FakeTransport(listOf(bill))).collect(1)
@@ -315,9 +315,69 @@ class OpenStatesClientTest {
         }
     }
 
-    /** [GK]: the checker's `.` refuses only `\n`, so these titles pass unchanged. */
+    /** L373: a title with odd spacing is cleaned, its record is kept and the run goes on. */
     @Test
-    fun lineBreaksOtherThanNewlineStayInATitle() = runTest {
+    fun anOddTitleIsCleanedAndLaterBillsAreKept() = runTest {
+        for ((title, cleaned) in listOf(" leading" to "leading", "two\nlines" to "two lines")) {
+            val bills = listOf(bill(1, title = title), bill(2))
+            val result = client(FakeTransport(bills)).collect(2)
+            assertNull(result.failureClass)
+            assertEquals(listOf(cleaned, "A synthetic bill 2"), result.records.map { it.title })
+        }
+    }
+
+    /** L373: a title of only listed characters is left out, on the API path and the bulk one. */
+    @Test
+    fun aTitleLeftEmptyKeepsItsRecordOnBothPaths() = runTest {
+        val bills = listOf(bill(1), bill(2, title = " \u0085\u00A0"), bill(3))
+        val header = "synthetic_bill_id,synthetic_identifier,synthetic_title,synthetic_extra\r\n"
+        val rows = bills.joinToString("") { (id, identifier, title) ->
+            "$id,$identifier,$title,x\r\n"
+        }
+        val file = BulkFile((header + rows).toByteArray(Charsets.UTF_8), OBTAINED_AT)
+        val fromApi = client(FakeTransport(bills)).collect(3)
+        val limited = FakeTransport(bills, HttpReply(429, ByteArray(0)))
+        val fromBulk = client(limited).collect(3, file)
+        assertEquals(CollectPath.BULK, fromBulk.path)
+        for (result in listOf(fromApi, fromBulk)) {
+            assertNull(result.failureClass)
+            assertEquals(
+                listOf("A synthetic bill 1", null, "A synthetic bill 3"),
+                result.records.map { it.title }
+            )
+        }
+    }
+
+    /** A title that isn't a string still stops the API path: the source's format changed. */
+    @Test
+    fun aNumberAsTitleStillStopsTheApiRun() = runTest {
+        val body = "{\"results\":[{\"id\":\"ocd-bill/synthetic-0001\",\"identifier\":\"AB1\"," +
+            "\"title\":5}],\"pagination\":{\"max_page\":1}}"
+        val reply = HttpReply(200, body.toByteArray(Charsets.UTF_8))
+        val result = client(FakeTransport(BILLS, reply)).collect(1)
+        assertEquals(OpenStatesResult(emptyList(), "unexpected_shape", CollectPath.API), result)
+    }
+
+    /** L373: normalization accepts the cleaned records, and hashes the cleaned title. */
+    @Test
+    fun theContentHashComesFromTheCleanedTitle() = runTest {
+        val bills = listOf(
+            bill(1, title = "\u3000A synthetic\u00A0 bill 1 "),
+            bill(2, title = " \u0085\u00A0")
+        )
+        val records = client(FakeTransport(bills)).collect(2).records
+        val clean = client(FakeTransport(listOf(bill(1)))).collect(1).records.single()
+        val plan = planNormalization(
+            ConnectorResult("open_states", ENTRY.stateName, CLOCK_TIME, records)
+        )
+        assertTrue(plan.rejections.isEmpty())
+        assertEquals(listOf("A synthetic bill 1", null), plan.records.map { it.title })
+        assertEquals(contentHash(clean), plan.records.first().contentHash)
+    }
+
+    /** L373: `\r`, U+2028 and U+0085 in a title become one space; the record is kept. */
+    @Test
+    fun lineBreaksOtherThanNewlineBecomeOneSpaceInATitle() = runTest {
         val titles = listOf(
             "one\rtwo",
             "one" + 0x2028.toChar() + "two",
@@ -327,7 +387,7 @@ class OpenStatesClientTest {
             val bill = Triple("ocd-bill/synthetic-0001", "AB1", title)
             val result = client(FakeTransport(listOf(bill))).collect(1)
             assertNull(result.failureClass)
-            assertEquals(title, result.records.single().title)
+            assertEquals("one two", result.records.single().title)
         }
     }
 
@@ -365,7 +425,7 @@ class OpenStatesClientTest {
             Triple("ocd-bill/synthetic-0001\r\n", "missing_field", null),
             // An open quote takes in the rest of the text and is saved.
             Triple("ocd-bill/synthetic-0001,AB1,\"open title", null, "open title"),
-            Triple("ocd-bill/synthetic-0001,AB1,\"open title\r\n", "title_shape", null),
+            Triple("ocd-bill/synthetic-0001,AB1,\"open title\r\n", null, "open title"),
             Triple(
                 "ocd-bill/synthetic-0001,AB1,t,x\r\nocd-bill/synthetic-0002,AB2,\"open\r\n",
                 null,

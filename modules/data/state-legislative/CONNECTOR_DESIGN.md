@@ -69,12 +69,12 @@ Each address is checked before sending. It must be `https`, with host `v3.openst
 | `retrieved_at` | API: the clock after each reply. Bulk: `obtained_at`, when the file was obtained, never when parsed | UTC to the second |
 | `jurisdiction_kind` | the constant `state` | |
 | `item_identifier` | bill `identifier` | `^\S+( \S+)*$` (settled by ADR 0011) |
-| `title` | bill `title` | `^\S.*$`; left out when absent or empty |
+| `title` | bill `title` | cleaned by L373's shared rule; left out, record kept, when missing; a non-string title stops with `unexpected_shape` |
 | `official_page_link` | never written | `openstates_url` is Open States' page, not the government's |
 
-**Nothing is stripped or repaired.** A single space between non-space parts of an identifier is kept as written. An identifier with any other whitespace (a leading, trailing or repeated space, a tab, a no-break space or another whitespace character) ends the run with `identifier_whitespace`.
+**Only a title is cleaned (L373's shared rule); nothing else is stripped or repaired.** A single space between non-space parts of an identifier is kept as written. An identifier with any other whitespace (a leading, trailing or repeated space, a tab, a no-break space or another whitespace character) ends the run with `identifier_whitespace`.
 
-**OP-1 [P]:** a `title` the schema refuses (leading whitespace, or a line break, since `.` does not match one and a final `$` is the end of text in the checker) ends the run with `title_shape`. The ticket doesn't name this case. The alternative is to leave such a title out. That loses data silently, so it isn't taken without a ruling.
+**OP-1, settled:** a string title is cleaned by L373's shared rule. A title that is still missing is left out, and the record is kept. A title that isn't a string stops the run with `unexpected_shape`, because the source's format has changed.
 
 ## 5. Bulk
 
@@ -97,7 +97,7 @@ Each address is checked before sending. It must be `https`, with host `v3.openst
 
 ## 6. Failure classes
 
-`no_key`, `http_<status>`, `redirect_refused`, `network_error`, `bad_data`, `unexpected_shape`, `missing_field`, `duplicate_ids`, `identifier_whitespace`, `title_shape`, `bulk_unmapped`, `bad_entry`.
+`no_key`, `http_<status>`, `redirect_refused`, `network_error`, `bad_data`, `unexpected_shape`, `missing_field`, `duplicate_ids`, `identifier_whitespace`, `bulk_unmapped`, `bad_entry`.
 
 - An error's text is its class name only.
 - A transport's own exception text is never read.
@@ -143,7 +143,7 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
 | OI-3 | whitespace in identifiers | L325 | settled by ADR 0011: single inner spaces are accepted; any other whitespace is an `identifier_whitespace` stop |
 | OI-4 | `CollectedBatch` fields | L331 at dev start | `OpenStatesSourceConnector.kt`; OpenStatesSourceConnector is held out of L331's commit until L334's branch exists |
 | OI-5 | the `id` shape | L325 | `ocd-bill/` check |
-| OP-1 | a title the schema refuses | ruling [P] | `title_shape` stop |
+| OP-1 | a title the schema refuses | settled | cleaned; left out when missing |
 | HA-20 | ≥ 50 real bills; ten-identifier comparison on real data | owner | met by the run of 2026-12-23 |
 | HA-21 | secret scan before any push | owner | AC 3 |
 
@@ -165,8 +165,8 @@ It returns `OpenStatesBatch(ConnectorResult, path)` as the `CollectedBatch`.
   Beyond that list, it adds:
   - stop at the wanted count;
   - the default column map, with the real headers and with other headers;
-  - nothing repaired (OI-3, OI-5, OP-1): an identifier such as "AB 1" is accepted as written, and one with a repeated, leading or trailing space, a no-break space or U+001F is refused ([GK]);
-  - line breaks other than `\n` (`\r`, U+2028, U+0085) kept in a title ([GK]);
+  - identifiers never repaired (OI-3, OI-5): an identifier such as "AB 1" is accepted as written, and one with a repeated, leading or trailing space, a no-break space or U+001F is refused ([GK]);
+  - line breaks other than `\n` (`\r`, U+2028, U+0085) in a title become one space (L373);
   - duplicate ids;
   - malformed bulk rows, an open quote, and the field limit before and after the wanted row;
   - a repeated mapped header name;

@@ -22,7 +22,7 @@ The engineering design uses **one** Git repository containing the complete produ
 | `app/`, `modules/android/` | Android application and features |
 | `modules/ai/`, `ml/` | On-device AI integration and development-time model work |
 | `modules/data/`, `connectors/` | Source retrieval and local data handling |
-| `tests/`, `scripts/`, `build-logic/`, `gradle/` | Validation support (`tests/` when implemented; `scripts/` holds the commit message check, which CI runs); build support (`build-logic/`, `gradle/`), which CI builds with |
+| `tests/`, `scripts/`, `build-logic/`, `gradle/` | Validation support (`tests/` when implemented; `scripts/` holds the commit message check and the KDoc check, which CI runs); build support (`build-logic/`, `gradle/`), which CI builds with |
 | `dist/` | Local generated output, excluded from source history |
 
 ## Technical overview
@@ -33,6 +33,6 @@ Read the [repository technical overview](docs/architecture/REPOSITORY_TECHNICAL_
 
 The [application build plan](docs/architecture/APPLICATION_BUILD_PLAN.md) maps pitch v1.3 core features to proposed source areas, product evidence and unresolved implementation choices.
 
-Start with the [workspace map](docs/architecture/WORKSPACE_BLUEPRINT.md), [contribution guide](CONTRIBUTING.md), and [shared governance index](governance/README.md). Most feature folders contain planning definitions and reserved source directories and are not working components; `modules/android/discovery/` and `app/` hold a minimal first source, which CI builds. See the [source-tree and status map](docs/architecture/SOURCE_TREE_AND_STATUS.md).
+Start with the [workspace map](docs/architecture/WORKSPACE_BLUEPRINT.md), [contribution guide](CONTRIBUTING.md), and [shared governance index](governance/README.md). Most feature folders contain planning definitions and reserved source directories and are not working components; `app/` and some modules hold source, which CI builds. The [source-tree and status map](docs/architecture/SOURCE_TREE_AND_STATUS.md) says which.
 
 To set up a machine, follow the [development environment guide](docs/operations/DEV_ENVIRONMENT.md) and [role onboarding](docs/operations/ROLE_ONBOARDING.md). The [ticket-board guide](docs/operations/TICKET_BOARD_SETUP.md) maps the course's branch plan, board and weekly test to this workflow.

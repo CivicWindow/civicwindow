@@ -74,7 +74,6 @@ private val REFUSED_DATA = setOf(
     FailureClass.MISSING_FIELD,
     FailureClass.DUPLICATE_IDS,
     FailureClass.IDENTIFIER_WHITESPACE,
-    FailureClass.TITLE_SHAPE,
     FailureClass.BAD_DATA
 )
 

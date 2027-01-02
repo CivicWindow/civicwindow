@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 
 // DRAFT (L329 Phase A; L333 adds the fetch_event insert, storeRetrievalRows and its delete line;
 // L330 makes the record insert inside storeRetrievalRows insert-if-absent; L332 adds the delete
@@ -35,6 +36,14 @@ abstract class LocalStorageDao {
 
     @Query("SELECT * FROM interest_profile ORDER BY id")
     abstract suspend fun listInterests(): List<InterestProfileEntity>
+
+    /** Replaces the row with the same id. Returns the number of rows changed, 0 or 1. */
+    @Update
+    abstract suspend fun updateInterest(row: InterestProfileEntity): Int
+
+    /** Deletes one interest. Returns the number of rows deleted, 0 or 1. */
+    @Query("DELETE FROM interest_profile WHERE id = :id")
+    abstract suspend fun deleteInterest(id: Long): Int
 
     @Insert
     abstract suspend fun insertSourceArtifact(row: SourceArtifactEntity): Long
