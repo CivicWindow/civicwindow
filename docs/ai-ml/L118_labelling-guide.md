@@ -1,6 +1,6 @@
 # L118: labelling guide for matcher relevance
 
-**Status:** Draft. The interest fields are provisional until the interest-profile contract (L229) exists. The 15 made-up interests and their fields are defined in `ml/evaluation/relevance/interests.py`. No real record or real interest has been used. The ranking command (`rank.py`) and `top_list` load the model through `ml/conversion` (L110's `load_gemma`); the judgment checks and the metrics do not. The tests ran on made-up rows only. No baseline has been run yet.
+**Status:** Draft. The interest fields are provisional: they are the guide's own and differ from those of the approved [interest-profile contract](../../contracts/interest_profile_contract.md) v0.1 (L229), and whether the evaluation takes over the contract's fields is open. The 15 made-up interests and their fields are defined in `ml/evaluation/relevance/interests.py`. No real record or real interest has been used. The ranking command (`rank.py`) and `top_list` load the model through `ml/conversion` (L110's `load_gemma`); the judgment checks and the metrics do not. The tests ran on made-up rows only. No baseline has been run yet.
 
 ## What is judged
 
