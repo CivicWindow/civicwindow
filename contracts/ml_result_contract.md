@@ -2,7 +2,7 @@
 
 **Status:** approved. The AI/ML lead and, as its consumer, the Android/Product lead approved v0.1 on pull request #218 (issue #31). What is marked proposed, and section 8, stay open. The two modules that produce these results come with issue #38.
 **Author:** AI/ML lead. **Required reviewers:** Android/Product and AI/ML leads; `contracts/` is reviewed by all three teams (`.github/CODEOWNERS`).
-**Builds on:** the civic record contract (`contracts/civic_record_contract.md`), itself a draft.
+**Builds on:** the civic record contract (`contracts/civic_record_contract.md`); its status line says where it stands.
 
 Schemas: `schemas/ml_result/classifier_result.schema.json`, `schemas/ml_result/matcher_result.schema.json`. Examples: `schemas/ml_result/examples/`. Checker: `schemas/ml_result/check_ml_result.py`. Test: `ml/tests/test_ml_result_contract.py`. Bracketed codes ("AC A2") name the acceptance items of the audit checklist.
 
