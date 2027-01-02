@@ -15,6 +15,9 @@ class StandInZipMatcher : ZipMatcher {
         /** A made-up code with two places, the second of them partial. */
         const val TWO_PLACES = "00001"
 
+        /** A made-up code with two places, a partial state before a full city. */
+        const val PARTIAL_STATE_FIRST = "00005"
+
         /** A made-up code with no supported place. */
         const val NO_PLACE = "00002"
 
@@ -32,6 +35,12 @@ class StandInZipMatcher : ZipMatcher {
                 listOf(
                     ZipCandidate("texas", partial = false),
                     ZipCandidate("austin-tx", partial = true)
+                )
+            ),
+            PARTIAL_STATE_FIRST to ZipAnswer.Matches(
+                listOf(
+                    ZipCandidate("texas", partial = true),
+                    ZipCandidate("austin-tx", partial = false)
                 )
             ),
             NO_PLACE to ZipAnswer.Matches(emptyList()),

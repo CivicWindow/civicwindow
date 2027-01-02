@@ -21,6 +21,19 @@ class ZipChoicesTest {
         assertEquals(expected, choices(StandInZipMatcher.TWO_PLACES))
     }
 
+    /** Checks that the mark and the order come from the matcher, not from the kind of place. */
+    @Test
+    fun aPartialStateStaysBeforeAFullCity() {
+        val expected = ZipChoices.Places(
+            listOf(
+                ZipPlace(place("texas"), partial = true),
+                ZipPlace(place("austin-tx"), partial = false)
+            )
+        )
+
+        assertEquals(expected, choices(StandInZipMatcher.PARTIAL_STATE_FIRST))
+    }
+
     /** Checks that a ZIP code without a supported place has a result that names none. */
     @Test
     fun anUnsupportedCodeGivesNoSupportedPlace() {

@@ -27,6 +27,16 @@ class PlaceChoiceTest {
         assertEquals(listOf("texas"), keys(two.takeBack("austin-tx")))
     }
 
+    /** Checks that the chosen places follow the order of the list, not that of their keys. */
+    @Test
+    fun theChosenPlacesFollowTheOrderOfTheList() {
+        val reversed = PlaceChoice(SUPPORTED_PLACES.asReversed())
+
+        val two = reversed.choose("austin-tx").choose("texas")
+
+        assertEquals(listOf("texas", "austin-tx"), keys(two))
+    }
+
     /** Checks that only a place on the list can be chosen. */
     @Test
     fun onlyAPlaceOnTheListIsChosen() {
