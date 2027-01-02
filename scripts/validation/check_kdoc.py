@@ -1,6 +1,5 @@
 # Enforcement: pytest runs the tests of this script and Ruff checks it, both in the
-# Python job of CI, where the script also checks the covered Kotlin folders. Review is
-# the check for these rules until the first run.
+# Python job of CI, where the script also checks the covered Kotlin folders.
 """Find public Kotlin classes and functions without a KDoc comment.
 
 ADR-0006 asks for a KDoc comment on every public Kotlin class and function. The
@@ -30,14 +29,16 @@ The script reads one file at a time, so an ``override`` with no visibility word 
 taken as public, whatever the member it overrides. Test sources have no rule of
 their own: the script reads what it is given.
 
-CI gives it ``modules/android/discovery/src/main``. A new folder is checked only
-once the CI step names it. Not covered yet:
+CI gives it ``build-logic``, ``contracts`` and the ``src/main`` folder of
+``app`` and of the Android modules ``discovery``, ``evidence``,
+``evidence-export``, ``interests``, ``jurisdictions`` and ``notifications``. A
+new folder is checked only once the CI step names it. Not covered yet:
 
-- ``app/src``: #100
-- ``modules/android/discovery/src/androidTest``: #100
+- ``app/src/test`` and ``app/src/androidTest``: #100
+- ``src/test`` and ``src/androidTest`` of the Android modules: #100
+- ``modules/android/onboarding``: no Kotlin code yet, #100
 - ``modules/ai``: #51
 - ``modules/data`` and ``connectors``: #140
-- ``build-logic`` and ``contracts``: no ticket yet
 
 The exit code is 0 when nothing is found, 1 when something is, and 2 when a folder
 is missing or holds no Kotlin file, or a file cannot be read.
@@ -72,8 +73,10 @@ LABELLED = "break continue return super this".split()
 AFTER_HEADER = "; = } fun init typealias val var".split()
 # On a new line, a header goes on only after one of these ...
 OPEN_END = "& ( , . : < -> by where".split()
-# ... or with one of these, or with a modifier.
-CONTINUES = "( ) , . : < > ? @ { by constructor where".split()
+# ... or with one of these ...
+CONTINUES = "( ) , . : < > ? { by where".split()
+# ... or, while it can still take a constructor, with what may begin one.
+CONSTRUCTOR_START = MODIFIERS | {"@", "constructor"}
 
 # A name, also one in backticks.
 WORD = re.compile(r"`[^`\n]*`|\w+")
@@ -101,6 +104,8 @@ class Scope:
     depth: int = 0
     # Set while a class header is read: whether the body it opens is public.
     body: bool | None = None
+    # Where the keyword of that header stands, among the tokens without comments.
+    keyword: int = 0
 
 
 def _end_of_block_comment(source: str, start: int) -> int:
@@ -301,13 +306,37 @@ def _name(code: list[Token], keyword: int) -> str | None:
     return "Companion" if _text(code, keyword - 1) == "companion" else None
 
 
-def _ends_header(before: Token, token: Token) -> bool:
-    """Say whether a class header without a body has ended before ``token``."""
+def _takes_constructor(code: list[Token], keyword: int, end: int) -> bool:
+    """Say whether a header, read up to ``end``, can still take a constructor."""
+    # An object and a companion object take none.
+    if code[keyword].text == "object":
+        return False
+    # Past the name. Parameters, a supertype or "where" rule a constructor out; what
+    # stands in an annotation or in angle brackets is none of them.
+    index = keyword + 2
+    while index < end:
+        text = code[index].text
+        if text == "@":
+            index = _end_of_annotation(code, index)
+        elif text == "<":
+            index = _after_group(code, index)
+        elif text in ("(", ":", "where"):
+            return False
+        else:
+            index += 1
+    return True
+
+
+def _ends_header(code: list[Token], keyword: int, position: int) -> bool:
+    """Say whether a class header without a body has ended before ``position``."""
+    before, token = code[position - 1], code[position]
     if token.text in AFTER_HEADER:
         return True
     if token.line == before.line or before.text in OPEN_END:
         return False
-    return token.text not in CONTINUES and token.text not in MODIFIERS
+    if token.text in CONSTRUCTOR_START:
+        return not _takes_constructor(code, keyword, position)
+    return token.text not in CONTINUES
 
 
 def find_undocumented(source: str) -> list[tuple[int, str]]:
@@ -321,7 +350,7 @@ def find_undocumented(source: str) -> list[tuple[int, str]]:
     for position, token in enumerate(code):
         scope = scopes[-1]
         if scope.body is not None and scope.depth == 0 and position > 0:
-            if _ends_header(code[position - 1], token):
+            if _ends_header(code, scope.keyword, position):
                 scope.body = None
         if token.text == "{":
             # Only the body of a class, interface or object can hold public names.
@@ -349,6 +378,7 @@ def find_undocumented(source: str) -> list[tuple[int, str]]:
                 findings.append((token.line, name))
             if token.text != "fun":
                 scope.body = public
+                scope.keyword = position
     if len(scopes) != 1:
         raise ValueError("a brace is not closed")
     return findings

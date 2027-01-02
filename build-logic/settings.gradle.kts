@@ -3,8 +3,7 @@
 // Documentation: Gradle, "Sharing build logic between subprojects" (convention plugins in an
 // included build) and "Version catalogs".
 
-// open: the repositories below are written to match the root settings file; compare them
-// with the root file when both are in place, and checked again at the first build.
+// These are the three repositories of the root settings file's pluginManagement block.
 
 // settings match root as designed
 dependencyResolutionManagement {

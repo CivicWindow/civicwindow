@@ -1,5 +1,5 @@
 // Enforcement: `check` runs the unit tests of every project that applies this plugin. In CI, the
-// `android-unit-tests` job runs testDebugUnitTest, the build-logic tests (:build-logic:test, open)
+// `android-unit-tests` job runs testDebugUnitTest, the build-logic tests (:build-logic:test)
 // and the unit-test coverage report, and the `android-build` job compiles the device tests
 // (assembleDebugAndroidTest); the device tests run by hand on a physical device. Each job runs
 // for `dev` and `main`.
@@ -39,6 +39,7 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
+/** Returns the catalog's library entry for [alias]; an alias that is not listed fails. */
 fun lib(alias: String) = libs.findLibrary(alias).get()
 
 val instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -74,6 +75,7 @@ val androidTestLibraries = listOf(
     "mockk-android"
 )
 
+/** Adds every library of [androidTestLibraries] as an androidTestImplementation dependency. */
 fun addAndroidTestLibraries() {
     androidTestLibraries.forEach { alias ->
         dependencies.add("androidTestImplementation", lib(alias))

@@ -14,10 +14,8 @@
 //
 // Baseline: the baseline file is config/lint/lint-baseline.xml. It is used only when it exists, and
 // it starts absent. No baseline entry may be added to hide a new finding.
-// open: the option names follow the DSL reference for the 9.0 API as understood at writing,
-// the lintDebug task name and its link to check are Android Gradle Plugin behavior not checked
-// against its 9.3 documentation, and the Lint, ApplicationExtension and LibraryExtension types are
-// checked again at the first build.
+// The option names and the Lint, ApplicationExtension and LibraryExtension types compile, and CI
+// runs lintDebug directly; `check` runs it through the `dependsOn` lines below.
 
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.LibraryExtension
@@ -26,6 +24,10 @@ import com.android.build.api.dsl.Lint
 val lintConfigFile = rootProject.file("config/lint/lint.xml")
 val lintBaselineFile = rootProject.file("config/lint/lint-baseline.xml")
 
+/**
+ * Sets [lint] to abort on errors, count warnings as errors and use config/lint/lint.xml. The
+ * baseline is set only when its file exists.
+ */
 fun applyLintOptions(lint: Lint) {
     lint.abortOnError = true
     lint.warningsAsErrors = true

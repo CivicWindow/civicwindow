@@ -1,5 +1,6 @@
 package org.civicwindow.data.normalization
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.runBlocking
 import org.civicwindow.data.localstorage.FetchEvent
 import org.civicwindow.data.localstorage.Interest
@@ -74,6 +75,11 @@ private class FakeStorage :
     ): SourceStatus =
         computeSourceStatus(sourceKey, listOutcomes(sourceKey), now, staleAfterSeconds)
 
+    override suspend fun listSourceStatuses(now: String, staleAfterSeconds: Long) =
+        error("not used")
+
+    override fun newestEvent(): Flow<Long?> = error("not used")
+
     override suspend fun lastSuccess(sourceKey: String): String? =
         sourceStatus(sourceKey, "2000-01-01T00:00:00Z", 0).lastSuccessAt
 
@@ -86,9 +92,17 @@ private class FakeStorage :
 
     override suspend fun listJurisdictions(): List<Jurisdiction> = error("not used")
 
+    override suspend fun choosePlace(place: Jurisdiction) = error("not used")
+
+    override suspend fun listChosenPlaces(): List<Jurisdiction> = error("not used")
+
     override suspend fun storeInterest(interest: Interest) = error("not used")
 
-    override suspend fun listInterests(): List<Interest> = error("not used")
+    override suspend fun listInterests() = error("not used")
+
+    override suspend fun changeInterest(id: String, interest: Interest) = error("not used")
+
+    override suspend fun removeInterest(id: String) = error("not used")
 
     override suspend fun deleteAll() = error("not used")
 }

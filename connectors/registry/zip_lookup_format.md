@@ -1,8 +1,8 @@
 # ZIP lookup file format (draft, ticket L376)
 
-**Status:** Draft, version v0.1 of the lookup format (`civicwindow-zip-lookup`) and of the supported-set input format (`civicwindow-zip-supported-set`). Not approved. Every value in the examples below is made up: no real Census row and no real place is copied here. The real lookup file, `zip_lookup.json`, and its input, `zip_lookup_supported.json`, now sit beside this note. They were built from two Census relationship files kept outside this repository, and the Census files are not in it. They name the eleven supported places (five cities and six states) of the decision record `docs/adr/0010-supported-jurisdiction-set.md`, whose status line (line 3) reads `Proposed`, so the real file is as provisional as that record. The Kotlin function that this note describes is `ZipLookup` in `modules/data/local-storage`. A Kotlin reader of the file follows in a later commit. **[P]** marks the drafter's proposal.
+**Status:** Draft, version v0.1 of the lookup format (`civicwindow-zip-lookup`) and of the supported-set input format (`civicwindow-zip-supported-set`). Not approved. Every value in the examples below is made up: no real Census row and no real place is copied here. The real lookup file, `zip_lookup.json`, and its input, `zip_lookup_supported.json`, now sit beside this note. They were built from two Census relationship files kept outside this repository, and the Census files are not in it. They name the eleven supported places (five cities and six states) of the decision record `docs/adr/0010-supported-jurisdiction-set.md`. The record is Accepted, and `supported_set` in both files names that version of it. The Kotlin function that this note describes is `ZipLookup` in `modules/data/local-storage`. `readZipLookup`, in the same module, reads the file for the app. **[P]** marks the drafter's proposal.
 
-**What it is for.** A person types a ZIP code. The app finds the supported places that may cover that ZIP code and shows them as a list. The person picks one. The match runs on the device, from the file that ships in the app: it makes no network call and writes no log.
+**What it is for.** A person types a ZIP code. The app finds the supported places that may cover that ZIP code and shows them as a list. The person picks the ones to follow. The match runs on the device, from the file that ships in the app: it makes no network call and writes no log.
 
 ## What the file can and cannot say
 
@@ -55,7 +55,7 @@ Two rules hold for every entry:
 - A name never changes while its place is supported, and no two places share one.
 - An unreadable or empty file never means that a place was dropped.
 
-The second rule is the reason the reading side separates three outcomes. A lookup that has places and ZIP codes is read. An empty or inconsistent lookup is `lookup unavailable`, which the app reports as such, and never as an empty list. A ZIP code that is not in a readable file gives an empty list. The Python reader (`connectors/zip_lookup_match.py`) raises `lookup_unavailable` for the first case. The Kotlin reader, which follows in a later commit, is to report `lookup unavailable` the same way.
+The second rule is the reason the reading side separates three outcomes. A lookup that has places and ZIP codes is read. An empty or inconsistent lookup is `lookup unavailable`, which the app reports as such, and never as an empty list. A ZIP code that is not in a readable file gives an empty list. The Python reader (`connectors/zip_lookup_match.py`) raises `lookup_unavailable` for the first case. The Kotlin reader, `readZipLookup` in `modules/data/local-storage`, is to report `lookup unavailable` the same way. It throws an `IllegalArgumentException` with the text `lookup_unavailable`.
 
 ### `zips`
 
@@ -77,9 +77,13 @@ The function takes the typed text and the lookup. It returns a list of matches o
 4. Mark a match `partial` when its share is below **0.99**. At 0.99 and above the place is treated as covering the whole ZIP code. This value is a judgement too.
 5. Order the cities first, by share from high to low and then by name, and then the states, by name. The order is the same on every run.
 
-The two cuts are fixed, and the list has no cap: a ZIP code with many places shows them all, and the person picks one.
+The two cuts are fixed, and the list has no cap: a ZIP code with many places shows them all, and the person picks the ones to follow.
 
 The Python twin (`connectors/zip_lookup_match.py`) follows this rule now and reads the shared cases, `contracts/src/test/resources/zip_lookup_cases.tsv`. The Kotlin function, `ZipLookup` in `modules/data/local-storage`, follows the same rule, and its tests read the same cases, so the two cannot drift apart.
+
+## How the file gets into the app
+
+The repository holds the file once, beside this note. The build of `modules/data/local-storage` packs it as the Java resource `civicwindow/zip_lookup.json`, and `readZipLookup` reads it from there. The packed file has the bytes that git stores, with newline line ends, also when the build runs on Windows. So a build with that module needs the folder `connectors/registry`. Without `zip_lookup.json` the build fails, and its message names the file.
 
 ## What an entry never holds
 

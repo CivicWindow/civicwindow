@@ -1,7 +1,7 @@
 # ADR-0010: Supported jurisdiction set
 
-- Status: Proposed
-- Date: 2026-12-11
+- Status: Accepted
+- Date: 2027-01-02
 - Decision-makers: Data Integration/Platform lead, Android/Product lead, AI/ML lead
 - Owner: Data Integration/Platform lead (see [ownership and coverage](../operations/OWNERSHIP_AND_COVERAGE.md))
 - Supersedes: none
@@ -9,7 +9,7 @@
 
 ## Context and problem statement
 
-The [Software Design Document](../design/SOFTWARE_DESIGN_DOCUMENT.md), line 159, sets the release objective and leaves the set open:
+Until issue #238 changed it, the [Software Design Document](../design/SOFTWARE_DESIGN_DOCUMENT.md), line 159, set the release objective and left the set open:
 
 ```text
 The release objective is four to six municipalities plus one state legislative source, as the pitch's objective states, conditional on connector validation. The supported set is not yet fixed: it is to be fixed during feasibility planning, from the research pool, and it should cover at least two publishing patterns, such as Legistar plus a PDF, RSS or HTML source. The state source is the Open States API or its bulk data.
@@ -23,7 +23,7 @@ A source counts as supported only after validation of its access terms, authenti
 
 This record uses two words. An entry is **counted** when it is in the owner's set, which is the product scope; being counted says nothing about whether its source works or may be used. An entry is **supported** only after its validation passes, which this record measures by rule 1. The entries the Decision outcome table marks Validated are the supported ones today. The count covers the 11 Legistar feeds and Houston's PDF agenda archive (rule 6). The state sources stand beside it, and all six of them are validated. Only supported Legistar entries go on the connector's approved-municipality list.
 
-This record proposes the set and fixes the rule each entry must meet. Five entries have a rule 1 result: Madison and Seattle (validated by L323), Charlotte and Austin (L361), and Houston's PDF agenda archive (readability verdict recorded by L324). The other seven Legistar feeds do not meet rule 1 yet. A proposed set is not an approved decision ([decision records](README.md)).
+This record decides the set and fixes the rule each entry must meet. Five entries have a rule 1 result: Madison and Seattle (validated by L323), Charlotte and Austin (L361), and Houston's PDF agenda archive (readability verdict recorded by L324). The other seven Legistar feeds do not meet rule 1 yet.
 
 ## Selection rule
 
@@ -34,7 +34,7 @@ The count is the owner's set (rule 6). Rules 1 to 5 are the evidence standard ea
 3. **State legislative sources:** the Open States API (version 3, with an API key), with its bulk downloads as the fallback ([Software Design Document](../design/SOFTWARE_DESIGN_DOCUMENT.md), line 785). Wisconsin is validated. The owner added Washington, Georgia, North Carolina, Texas and Florida on 2026-12-13; all five are validated (L365).
 4. **Each failed source gets a named fallback, or "none: not supported".**
 5. **Terms are recorded for each source.** Where no terms of use are found, the record says so, and it is not permission ([Legistar source terms](../data/LEGISTAR_SOURCE_TERMS.md), line 79).
-6. **The count is the owner's set: all 11 Legistar feeds, plus Houston's PDF agenda archive.** The owner set it on 2026-12-13, in place of four to six municipalities, because the count is product scope. Every one of the 11 is counted. Where a feed lacks rule 1's evidence, its row says so, and the feed is counted but not supported until it has that evidence.
+6. **The count is the owner's set: all 11 Legistar feeds, plus Houston's PDF agenda archive.** The owner set it on 2026-12-13, in place of four to six municipalities. The owner confirmed Houston's PDF agenda archive on 2026-12-23. Every one of the 11 is counted. Where a feed lacks rule 1's evidence, its row says so, and the feed is counted but not supported until it has that evidence.
 
 ## Considered options
 
@@ -52,7 +52,7 @@ Some counted clients are not cities. `wake` is labelled "Raleigh (Wake County)" 
 
 ## Decision outcome
 
-**Option B, proposed:** the owner's set (the 11 Legistar feeds and Houston's PDF agenda archive), plus state sources for Wisconsin (validated) and the five states the owner added on 2026-12-13 (validated, L365).
+**Option B:** the owner's set (the 11 Legistar feeds and Houston's PDF agenda archive), plus state sources for Wisconsin (validated) and the five states the owner added on 2026-12-13 (validated, L365).
 
 | Entry | Pattern | Validation state | Terms status |
 |---|---|---|---|
@@ -75,7 +75,7 @@ Some counted clients are not cities. `wake` is labelled "Raleigh (Wake County)" 
 | State source: Open States, Texas 2023 | Open States API v3, with an API key; bulk downloads as the fallback | **Validated (L365).** Session "88th Legislature (2023)". Two runs on 2026-12-23, each 50 bills from the API, with the same identifiers. Ten sample bills compared with the bulk data: 20 fields the same, 30 different, none missing ([Open States source notes](../data/OPENSTATES_SOURCE_NOTES.md), "Texas (ticket L365)"; [comparison](../data/L365_run/texas/compare_20261223T191323Z_20261223T191502Z.json)). Source validated by the L325 method; civic-record mapping waits on L369 | The Open States Terms of Use apply to the whole service and are recorded in the Wisconsin row |
 | State source: Open States, Florida 2023 | Open States API v3, with an API key; bulk downloads as the fallback | **Validated (L365).** Session "2023 Regular Session". Two runs on 2026-12-23, each 50 bills from the API, with the same identifiers. Ten sample bills compared with the bulk data: 20 fields the same, 30 different, none missing ([Open States source notes](../data/OPENSTATES_SOURCE_NOTES.md), "Florida (ticket L365)"; [comparison](../data/L365_run/florida/compare_20261223T191642Z_20261223T191822Z.json)). Source validated by the L325 method; civic-record mapping waits on L369 | The Open States Terms of Use apply to the whole service and are recorded in the Wisconsin row |
 
-**Count today:** 12 entries counted, matching the owner's set (rule 6), across two publishing patterns. There are also six state sources, all validated: Wisconsin, and Washington, Georgia, North Carolina, Texas and Florida, owner-added 2026-12-13. The 12 are the 11 Legistar feeds and Houston's PDF agenda archive. Five of them have rule 1's evidence: Madison, Seattle, Charlotte and Austin on the Legistar Web API, and Houston on its PDF agenda archive. So five of the 12 are supported today and seven are counted and not yet supported. Of the Legistar entries, the approved list takes four: Madison, Seattle, Charlotte and Austin. The other seven do not meet rule 1 yet: none has 50 matters retrieved twice with the same IDs, and none has a terms row. Five of them (`atlantaga`, `wake`, `harriscountytx`, `houstonisd` and `miamidade`) have two recorded retrievals, of 10 and of 50 matters; `occompt` and `seminolecountyfl` have one, of 50 (their rows above). The recorded retrievals of those seven used the script's recent-records option, which asks for the most recently modified matters, so a second such run can return other IDs. The run that can show the same 50 IDs twice is the MatterId-ordered one ([Legistar source terms](../data/LEGISTAR_SOURCE_TERMS.md), "Selection rule"). The record stays Proposed until its decision-makers accept it.
+**Count today:** 12 entries counted, matching the owner's set (rule 6), across two publishing patterns. There are also six state sources, all validated: Wisconsin, and Washington, Georgia, North Carolina, Texas and Florida, owner-added 2026-12-13. The 12 are the 11 Legistar feeds and Houston's PDF agenda archive. Five of them have rule 1's evidence: Madison, Seattle, Charlotte and Austin on the Legistar Web API, and Houston on its PDF agenda archive. So five of the 12 are supported today and seven are counted and not yet supported. Of the Legistar entries, the approved list takes four: Madison, Seattle, Charlotte and Austin. The other seven do not meet rule 1 yet: none has 50 matters retrieved twice with the same IDs, and none has a terms row. Five of them (`atlantaga`, `wake`, `harriscountytx`, `houstonisd` and `miamidade`) have two recorded retrievals, of 10 and of 50 matters; `occompt` and `seminolecountyfl` have one, of 50 (their rows above). The recorded retrievals of those seven used the script's recent-records option, which asks for the most recently modified matters, so a second such run can return other IDs. The run that can show the same 50 IDs twice is the MatterId-ordered one ([Legistar source terms](../data/LEGISTAR_SOURCE_TERMS.md), "Selection rule"). The record is Accepted since 2027-01-02, when the last of its three decision-makers accepted it.
 
 In both Legistar runs of 2026-12-11, the failure case (Madison, then Charlotte) gave `network_error` where a timeout was expected ([Legistar source terms](../data/LEGISTAR_SOURCE_TERMS.md), "Failures"). That step tests the script's handling, not the source, and rule 1 does not name it.
 
@@ -99,7 +99,7 @@ The sources read do not say why a probe answered 500 or 403 (line 25 of the Legi
 - Bad: no terms of use were found for the Legistar Web API, so reuse and redistribution rest on no stated permission. Raw records stay outside the repository. Counting a feed gives no permission to reuse its text, and the seven feeds that do not meet rule 1 have no terms row.
 - Re-checked: if a source later fails a retrieval, its row records the failure and "Failed sources and fallbacks" names a fallback. The entry stays counted until the owner changes the set. It is supported only while it passes rule 1: one that no longer does comes off the approved list.
 - Bad: the AI/ML model's coverage is Legistar matters only; its sample corpus is built from them ([ml/corpus](../../ml/corpus/README.md)). Houston's PDF agenda archive and the six state sources need their own issue.
-- Follow-up (Data; all three teams review it on the pull request into `dev`): the [Software Design Document](../design/SOFTWARE_DESIGN_DOCUMENT.md), lines 159 and 216, and the [Application Build Plan](../architecture/APPLICATION_BUILD_PLAN.md), lines 58 and 100, still give four to six municipalities. Issue #238 tracks it. This record does not edit those documents.
+- Done (Data, issue #238): the [Software Design Document](../design/SOFTWARE_DESIGN_DOCUMENT.md), lines 159 and 216, and the [Application Build Plan](../architecture/APPLICATION_BUILD_PLAN.md), lines 58 and 100, name the set that this record lists.
 
 ## Affected modules and contracts
 
@@ -107,7 +107,7 @@ The sources read do not say why a probe answered 500 or 403 (line 25 of the Legi
 
 ## Enforcement
 
-A source joins the supported set only through this record, and only when it meets rule 1. The approved-municipality list used by the Legistar connector takes only the supported Legistar entries of the Decision outcome table (today Madison, Seattle, Charlotte and Austin), not every counted entry, and review checks that the two agree. Until this record is Accepted, no list is final.
+A source joins the supported set only through this record, and only when it meets rule 1. The approved-municipality list used by the Legistar connector takes only the supported Legistar entries of the Decision outcome table (today Madison, Seattle, Charlotte and Austin), not every counted entry, and review checks that the two agree. The record is Accepted, so a list that agrees with the table is final until the table changes.
 
 ## More information
 
