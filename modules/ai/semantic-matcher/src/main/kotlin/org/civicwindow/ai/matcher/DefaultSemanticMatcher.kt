@@ -72,11 +72,13 @@ class DefaultSemanticMatcher(
         val query =
             embedding.vector
                 ?: return MatcherResult(checkNotNull(embedding.failure), id, model)
-        val wanted = records.distinct()
+        // A set, so that a found vector is checked without a search through a list.
+        val wanted = records.toSet()
+        val asked = wanted.toList()
         val found =
             try {
                 // toList() so that a lazy list fails here too.
-                guarded(Port.VECTOR_INDEX) { vectorIndex.vectors(model.pair, wanted).toList() }
+                guarded(Port.VECTOR_INDEX) { vectorIndex.vectors(model.pair, asked).toList() }
             } catch (error: PortException) {
                 failureRecorder.record(error.failure)
                 return MatcherResult(ResultStatus.INDEX_FAILED, id, model)

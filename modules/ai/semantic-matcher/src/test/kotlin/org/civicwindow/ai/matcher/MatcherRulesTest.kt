@@ -219,6 +219,48 @@ class MatcherRulesTest {
         assertEquals(1, result.unrankedCount)
     }
 
+    @Test
+    fun `a record given twice counts once in the unranked count`() {
+        val fixture = fixture()
+        fixture.store(records[0], 0.5)
+        val twice = records.take(2) + records.take(2)
+
+        val result = fixture.matcher.rank(interest, twice)
+
+        val ids = checkNotNull(result.matches).map { it.record.id }
+        assertEquals(listOf("record-2001"), ids)
+        assertEquals(1, result.unrankedCount)
+    }
+
+    /** The index here is a SUBSTITUTE that gives back every vector it has, asked for or not. */
+    @Test
+    fun `a vector of a record that was not asked for is not ranked`() {
+        val stored = mutableListOf<StoredVector>()
+        val index =
+            object : VectorIndex {
+                override fun vectors(
+                    pair: ModelPair,
+                    records: List<RecordRef>
+                ): List<StoredVector> = stored
+
+                override fun put(vectors: List<StoredVector>) = Unit
+
+                override fun deleteForRecord(record: RecordRef) = Unit
+
+                override fun deleteAll() = Unit
+            }
+        val fixture = fixture(failingIndex = index)
+        records.take(2).forEach {
+            stored += StoredVector(it, fixture.pair, floatArrayOf(1f, 0f))
+        }
+
+        val result = fixture.matcher.rank(interest, records.take(1))
+
+        val ids = checkNotNull(result.matches).map { it.record.id }
+        assertEquals(listOf("record-2001"), ids)
+        assertNull(result.unrankedCount)
+    }
+
     /** The cut is by score. A record beyond it is in neither the list nor the count. */
     @Test
     fun aRankListsTheThousandClosestAndCountsOnlyTheRecordsWithoutAVector() {

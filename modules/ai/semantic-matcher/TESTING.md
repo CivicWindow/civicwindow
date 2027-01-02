@@ -31,7 +31,7 @@ Run them through Gradle. `SemanticMatcherTest` reads the contract's example `mat
 | the cosine tolerance, rounding, ties as written, tie order by UTF-16 code unit, the uncertain mark at and below a threshold | `MatcherRulesTest` |
 | an output that is not finite or is all zeros; one failing record is left out of a batch and the others are stored | `MatcherRulesTest` |
 | two model files give two model identities in the result | `MatcherRulesTest` |
-| the unranked count, and its absence when every record is ranked; a record deleted from the index is not ranked | `MatcherRulesTest` |
+| the unranked count, and its absence when every record is ranked; a record deleted from the index is not ranked; a record given twice counts once; a vector of a record that was not asked for is not ranked | `MatcherRulesTest` |
 | `rank` lists at most the 1000 closest records, and one beyond them is not in the unranked count (`aRankListsTheThousandClosestAndCountsOnlyTheRecordsWithoutAVector`) | `MatcherRulesTest` |
 | the batch limit: 32 records in one hold of the model, 33 refused with no run | `MatcherRulesTest` |
 | record ids: the length limit in code points, unpaired surrogates, equality; `index` skips only the record with a refused id | `MatcherRulesTest` |
@@ -47,7 +47,6 @@ Run them through Gradle. `SemanticMatcherTest` reads the contract's example `mat
 **By these tests, though the code handles it:**
 
 - an empty list, in `rank` or `index`
-- the same record asked for twice
 - an output that is missing, empty or not a float tensor
 - a runtime or engine that refuses the input of a run
 - an index that returns a vector of another length instead of throwing
