@@ -6,12 +6,12 @@ import kotlin.test.assertFailsWith
 import org.junit.Test
 
 /**
- * The fixture list of the supported places and the choice among them. No test uses a substitute.
+ * The list of the supported places and the choice among them. No test uses a substitute.
  */
 class PlaceChoiceTest {
-    /** Checks that the fixture list is the jurisdictions of the lookup file, in its order. */
+    /** Checks that the list is the jurisdictions of the lookup file, in its order. */
     @Test
-    fun theFixtureListIsThatOfTheLookupFile() {
+    fun `lists the jurisdictions of the lookup file in its order`() {
         assertEquals(lookupFilePlaces(), SUPPORTED_PLACES)
         assertEquals(11, SUPPORTED_PLACES.size)
         assertEquals(5, SUPPORTED_PLACES.count { it.kind == PlaceKind.CITY })
@@ -20,7 +20,7 @@ class PlaceChoiceTest {
 
     /** Checks that two places are chosen, in the list's order, and that one is taken back. */
     @Test
-    fun twoPlacesAreChosenAndOneIsTakenBack() {
+    fun `chooses two places in the order of the list and takes one back`() {
         val two = PlaceChoice(SUPPORTED_PLACES).choose("texas").choose("austin-tx")
 
         assertEquals(listOf("austin-tx", "texas"), keys(two))
@@ -29,7 +29,7 @@ class PlaceChoiceTest {
 
     /** Checks that the chosen places follow the order of the list, not that of their keys. */
     @Test
-    fun theChosenPlacesFollowTheOrderOfTheList() {
+    fun `orders the chosen places as the list does, not by their keys`() {
         val reversed = PlaceChoice(SUPPORTED_PLACES.asReversed())
 
         val two = reversed.choose("austin-tx").choose("texas")
@@ -39,7 +39,7 @@ class PlaceChoiceTest {
 
     /** Checks that only a place on the list can be chosen. */
     @Test
-    fun onlyAPlaceOnTheListIsChosen() {
+    fun `chooses only a place that is on the list`() {
         val one = PlaceChoice(SUPPORTED_PLACES).choose("texas")
 
         assertEquals(one, one.choose("made-up-place"))
@@ -51,7 +51,7 @@ class PlaceChoiceTest {
 
     /** Checks that a denied permission leaves the list and the choice, and choosing goes on. */
     @Test
-    fun aDeniedPermissionLeavesTheListAndTheChoice() {
+    fun `leaves the list and the choice after a denied permission, and choosing goes on`() {
         val before = PlaceChoice(SUPPORTED_PLACES).choose("texas")
 
         val after = before.afterLocationDenied()

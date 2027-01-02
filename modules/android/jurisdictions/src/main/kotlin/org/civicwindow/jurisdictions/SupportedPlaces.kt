@@ -1,9 +1,9 @@
 package org.civicwindow.jurisdictions
 
 /**
- * A fixture list of the supported places: the eleven jurisdictions of
- * `connectors/registry/zip_lookup.json`, in the file's order. Screen 2 is to show it until the app
- * reads the file.
+ * The supported places: the eleven jurisdictions of `connectors/registry/zip_lookup.json`, in the
+ * file's order. It is the list to choose from by hand, which works without the file; a test holds
+ * it against the file.
  */
 val SUPPORTED_PLACES: List<Place> = listOf(
     Place("austin-tx", "Austin", PlaceKind.CITY, "TX"),
