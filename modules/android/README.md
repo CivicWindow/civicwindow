@@ -1,6 +1,6 @@
 # Android/Product subsystem
 
-**Status:** Ownership map. Five build modules exist: `discovery`, with a home screen that shows the app name, and `interests`, `jurisdictions`, `evidence` and `evidence-export`, whose READMEs say what each holds. `notifications` and `onboarding` have no code and no build file yet.
+**Status:** Ownership map. Six build modules exist: `discovery`, with a home screen that shows the app name, and `interests`, `jurisdictions`, `evidence`, `evidence-export` and `notifications`, whose READMEs say what each holds. `onboarding` has no code and no build file yet.
 
 **Owned areas:** `app/ and modules/android/`. Native Android composition, onboarding, jurisdiction and interest selection, discovery, evidence inspection, notifications and export.
 

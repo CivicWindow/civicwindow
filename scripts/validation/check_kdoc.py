@@ -39,6 +39,7 @@ yet:
 - ``modules/android/evidence/src``: #100
 - ``modules/android/interests/src``: #100
 - ``modules/android/jurisdictions/src``: #100
+- ``modules/android/notifications/src``: #100
 - ``modules/ai``: #51
 - ``modules/data`` and ``connectors``: #140
 
