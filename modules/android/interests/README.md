@@ -11,7 +11,7 @@
 - **Contract versions:** [interest profile contract](../../../contracts/interest_profile_contract.md) v0.1.
 - **Dependencies:** no other project, and no library but the test libraries. The storage is reached through an interface of this module; an adapter in `app` fulfils it. Opening the database, the screen and a test across a restart are still open (#68, #66).
 - **Failure behavior:** a kind or text that breaks a rule of section 2 of the contract is refused, the list stays as it was, and no reason holds any part of the text.
-- **Checks:** `./gradlew :modules:android:interests:testDebugUnitTest :modules:android:interests:ktlintCheck :modules:android:interests:lintDebug`. CI runs the full build for `dev` and `main`; its KDoc check does not cover this module yet (#100).
+- **Checks:** `./gradlew :modules:android:interests:testDebugUnitTest :modules:android:interests:ktlintCheck :modules:android:interests:lintDebug`. CI runs the full build for `dev` and `main`; its KDoc check covers this module's `src/main`, not its test code (#100).
 - **Evidence:** unit tests with a stand-in for the storage; no device run.
 
 `src/main` holds the list and `src/test` its tests; `src/androidTest` is a reserved location. Build boundaries follow the actual dependency graph rather than the number of folders.

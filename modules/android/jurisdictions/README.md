@@ -11,7 +11,7 @@
 - **Contract versions:** none; no contract describes the choice. The supported places are the eleven of [`zip_lookup.json`](../../../connectors/registry/zip_lookup.json).
 - **Dependencies:** no other project, and no library but the test libraries. The match of a ZIP code is reached through an interface of this module.
 - **Failure behavior:** only a place on the list can be chosen; a denied permission or an unusable lookup leaves the list and the choice as they were; no result holds the typed text.
-- **Checks:** `./gradlew :modules:android:jurisdictions:testDebugUnitTest :modules:android:jurisdictions:ktlintCheck :modules:android:jurisdictions:lintDebug`. CI runs the full build for `dev` and `main`; its KDoc check does not cover this module yet (#100).
+- **Checks:** `./gradlew :modules:android:jurisdictions:testDebugUnitTest :modules:android:jurisdictions:ktlintCheck :modules:android:jurisdictions:lintDebug`. CI runs the full build for `dev` and `main`; its KDoc check covers this module's `src/main`, not its test code (#100).
 - **Evidence:** unit tests with a stand-in for the ZIP match; no device run.
 
 `src/main` holds the choice and `src/test` its tests; `src/androidTest` is a reserved location. Build boundaries follow the actual dependency graph rather than the number of folders.

@@ -16,6 +16,7 @@ import org.civicwindow.discovery.DiscoveryHome
  * It shows the discovery home screen and passes it the app name from this module's resources.
  */
 class MainActivity : ComponentActivity() {
+    /** Creates the activity and sets its Compose content. */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
