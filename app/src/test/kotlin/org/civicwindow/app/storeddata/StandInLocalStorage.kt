@@ -75,6 +75,16 @@ class StandInLocalStorage(
     }
 
     /** Raises an error: the tests don't use this call. */
+    override suspend fun choosePlace(place: Jurisdiction) {
+        error(NOT_USED)
+    }
+
+    /** Raises an error: the tests don't use this call. */
+    override suspend fun listChosenPlaces(): List<Jurisdiction> {
+        error(NOT_USED)
+    }
+
+    /** Raises an error: the tests don't use this call. */
     override suspend fun storeInterest(interest: Interest): String {
         error(NOT_USED)
     }

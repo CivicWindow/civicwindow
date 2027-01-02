@@ -34,7 +34,7 @@ data class ZipShare(val placeKey: String, val share: Double)
 
 /**
  * A place that may cover the typed ZIP code. [partial] means that it covers only a part. To store
- * the user's choice, pass [name] unchanged and the text of [kind] to `storeJurisdiction`.
+ * the user's choice, pass [name] unchanged and the text of [kind] to `choosePlace`.
  */
 data class ZipMatch(
     val key: String,

@@ -1,10 +1,11 @@
 package org.civicwindow.data.localstorage
 
-// DRAFT (L340 Phase A, part J; L333 adds storeRetrieval and StoredRecord.fetchEventId). Written,
-// never compiled.
+// L340, part J; L333 adds storeRetrieval and StoredRecord.fetchEventId, L311 the chosen places.
+// STORAGE_DESIGN.md says what is tested and what isn't.
 //
-// The storage interface: store and read jurisdictions, interests and records, and one deleteAll
-// call that deletes everything the app keeps (row L329). The retrieval log is RetrievalLog.kt.
+// The storage interface: store and read jurisdictions, chosen places, interests and records, and
+// one deleteAll call that deletes everything the app keeps (row L329). The retrieval log is
+// RetrievalLog.kt.
 //
 // A StoredRecord holds the L327 civic-record fields that have a column (v0.2), and the identifier
 // of the retrieval that brought it. The three L327 properties with no column (official_page_link,
@@ -42,11 +43,21 @@ data class StoredRecord(
 
 interface LocalStorage {
     /**
-     * Stores a jurisdiction (the user's selection). Storing the same name again changes nothing.
+     * Stores a jurisdiction. Storing the same name again changes nothing. It doesn't make the
+     * place a chosen one: [choosePlace] does.
      */
     suspend fun storeJurisdiction(jurisdiction: Jurisdiction)
 
     suspend fun listJurisdictions(): List<Jurisdiction>
+
+    /**
+     * Saves a place the user chose, with the name and the kind handed over. Choosing the same name
+     * again changes nothing. A record of the place, stored before or after, changes nothing here.
+     */
+    suspend fun choosePlace(place: Jurisdiction)
+
+    /** The places the user chose, by name. A place that only a record names isn't in the list. */
+    suspend fun listChosenPlaces(): List<Jurisdiction>
 
     /**
      * Stores an interest and returns its identifier. An interest that breaks a rule of
