@@ -6,7 +6,7 @@ Keep modules focused on declared responsibilities. Validate inputs at boundaries
 
 A written standard alone is not an executable check, so each rule below is paired with the check that enforces it. A rule whose check has not run says "Proposed; check not yet run". A rule that no tool checks says "review is the check".
 
-The State column says which checks a CI job runs. Gradle commands and the KDoc check's command run from the repository root, and the other Python commands from the `ml` folder, on Windows 10 and 11 with PowerShell 7. The set-up of the tools is in the [development environment guide](../docs/operations/DEV_ENVIRONMENT.md#what-to-install).
+The State column says which checks a CI job runs. Gradle commands and the `python scripts/...` commands run from the repository root, and the `uv` commands from the `ml` folder, on Windows 10 and 11 with PowerShell 7. The set-up of the tools is in the [development environment guide](../docs/operations/DEV_ENVIRONMENT.md#what-to-install).
 
 ## Kotlin and Android
 
