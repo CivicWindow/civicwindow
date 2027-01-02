@@ -10,7 +10,7 @@
 - **Outputs:**
   - `rank` gives one `MatcherResult` (ML result contract v0.1, approved; what it marks proposed, and its section 8, stay open), with at most 1000 matches. Its unranked count says how many records had no vector from the loaded model.
   - `index` stores the records' vectors and returns a status.
-- **Public interface:** `SemanticMatcher`, `DefaultSemanticMatcher`, `DEFAULT_BATCH_SIZE`, `InterestInput`, `RecordText`, `MatcherAssets`, `UnreadableAssets`. Ports: `TextTokenizer` and `MatcherAssetsReader`, and `VectorIndex` from `:contracts`. Failure records: `Port`, `PortFailure` and `FailureRecorder`.
+- **Public interface:** `SemanticMatcher`, `DefaultSemanticMatcher`, `DEFAULT_BATCH_SIZE`, `InterestInput`, `RecordText`, `MatcherAssets`, `UnreadableAssets`, `TextTooLong`. Ports: `TextTokenizer` and `MatcherAssetsReader`, and `VectorIndex` from `:contracts`. Failure records: `Port`, `PortFailure` and `FailureRecorder`.
 - **Dependencies:** `:contracts`, `:modules:ai:inference-runtime`; a `VectorIndex` implementation (the storage layer's). No network.
 - **Failure behavior:**
   - A failure of `rank` is a result with a status and no matches. Two things throw instead, as programming errors: an interest id that is not valid in `rank`, and more than `batchSize` records in `index`. The one runtime case that the inference-runtime architecture names as an `IllegalArgumentException` also throws.

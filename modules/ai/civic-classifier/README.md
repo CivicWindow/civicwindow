@@ -6,7 +6,7 @@
 - **Purpose:** Produces civic topic labels and confidence from approved record inputs; training/evaluation provenance and uncertainty must be explicit. It classifies a record's title into topic labels on the device.
 - **Inputs:** up to `batchSize` pairs of record reference and title. The default is 32, which is not measured.
 - **Outputs:** one `ClassifierResult` for each input, in input order (ML result contract v0.1, approved; what it marks proposed, and its section 8, stay open).
-- **Public interface:** `CivicClassifier`, `DefaultCivicClassifier`, `DEFAULT_BATCH_SIZE`, `ClassifierInput`, `ClassifierParameters`, `Activation`, `ClassifierAssets`, `UnreadableAssets`. Ports: `TextTokenizer` and `ClassifierAssetsReader`. Failure records: `Port`, `PortFailure` and `FailureRecorder`.
+- **Public interface:** `CivicClassifier`, `DefaultCivicClassifier`, `DEFAULT_BATCH_SIZE`, `ClassifierInput`, `ClassifierParameters`, `Activation`, `ClassifierAssets`, `UnreadableAssets`, `TextTooLong`. Ports: `TextTokenizer` and `ClassifierAssetsReader`. Failure records: `Port`, `PortFailure` and `FailureRecorder`.
 - **Dependencies:** `:contracts` and `:modules:ai:inference-runtime`. It uses no inference library directly, and no network.
 - **Failure behavior:**
   - A failure is a result with a status and no labels, never with some of them.
