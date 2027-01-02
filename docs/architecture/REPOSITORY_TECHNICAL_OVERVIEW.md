@@ -12,7 +12,7 @@ This repository's root is the single source root. Optional local clones or linke
 
 ## Who owns the work
 
-| Planned role | Primary source area | Responsibility at the boundary |
+| Role | Primary source area | Responsibility at the boundary |
 |---|---|---|
 | AI/ML lead | `modules/ai/`, `ml/` | Classifier, matching and inference behavior; model provenance, evaluation and accepted model inputs |
 | Android/Product lead | `app/`, `modules/android/` | Application host, user flows, on-device presentation, accessibility and device behavior |
@@ -20,7 +20,7 @@ This repository's root is the single source root. Optional local clones or linke
 
 The pitch uses a three-to-five-person staffing model. The repository design has three permanent role lanes for the three-person case; added contributors would work within those lanes unless the architecture is deliberately revised. All three roles receive complete `governance/`, `schemas/`, `contracts/` and `docs/` in their planned working views. They also need their declared root build files, role configuration, fixtures, scripts, tools and accepted cross-role dependencies. Sparse checkout limits visible paths; it does not make a module buildable or restrict permission. The role build files (project lists) are written; CI runs the full build, not a role build. The exact sparse checkout paths and clean-checkout proof are still pending. See [role onboarding](../operations/ROLE_ONBOARDING.md) and [build profiles](../operations/BUILD_PROFILES.md).
 
-Shared interface changes require affected producer and consumer review. Integration, release and backup duties are assigned among the three leads; this design does not add a fourth engineering role. The project owner retains decisions on staffing, repository publication and unresolved architecture choices. See [ownership and coverage](../operations/OWNERSHIP_AND_COVERAGE.md).
+Shared interface changes require affected producer and consumer review. Integration, release and backup duties are assigned among the three leads; this design does not add a fourth engineering role. The project owner retains decisions on staffing and unresolved architecture choices. See [ownership and coverage](../operations/OWNERSHIP_AND_COVERAGE.md).
 
 ## Branches and GitHub route
 
@@ -75,4 +75,4 @@ The design requires clean-checkout checks for each role, contract compatibility,
 | Ticket isolation and selective promotion | v0.6 §9; v0.7 §5; [ticket workflow](../operations/TICKET_WORKFLOW.md) | GitHub issues, pull requests and CI checks are in use; no check yet shows that a candidate holds only the selected work |
 | Fixed release source and hotfix return | v0.6 §§9–10; v0.7 §6; [release process](../operations/RELEASE_PROCESS.md) | Policy only; no release artifacts or retained evidence |
 
-**Next decisions, outside this overview item:** Prove the selected toolchain and the first module graph (CI builds them), define shared schemas/contracts and the remaining parts of each role profile, assign people and coverage, and prove the workflow with real checks. Application build details and pitch-aligned product behavior are mapped in the [application build plan](APPLICATION_BUILD_PLAN.md).
+**Next decisions, outside this overview item:** Prove the selected toolchain and the first module graph (CI builds them), define shared schemas/contracts and the remaining parts of each role profile, and prove the workflow with real checks. Application build details and pitch-aligned product behavior are mapped in the [application build plan](APPLICATION_BUILD_PLAN.md).
