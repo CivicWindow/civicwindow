@@ -1,11 +1,12 @@
 package org.civicwindow.data.statelegislative
 
 import org.civicwindow.data.normalization.ConnectorRecord
+import org.civicwindow.data.normalization.cleanTitle
 
 // No network import.
 //
 // Maps one bill to a civic record (L327 v0.2) as L330's ConnectorRecord. The rules are
-// open_states_model.py's map_bill. Nothing is stripped or repaired.
+// open_states_model.py's map_bill. Only a title is stripped or repaired (L373).
 
 const val API_HOST = "v3.openstates.org"
 const val API_ROOT = "https://v3.openstates.org"
@@ -43,7 +44,8 @@ object OpenStatesMapper {
 
     /**
      * `municipality` is the state's name; `openstates_url` is never read, so it never reaches
-     * `official_page_link`. An absent or empty title is left out.
+     * `official_page_link`. The title is cleaned by L373's shared rule and left out when
+     * missing.
      */
     fun map(entry: OpenStatesEntry, bill: RawBill, retrievedAt: String): ConnectorRecord {
         val sourceId = bill.id ?: throw OpenStatesException(FailureClass.MISSING_FIELD)
@@ -53,10 +55,7 @@ object OpenStatesMapper {
         }
         if (!billId.matches(sourceId)) throw OpenStatesException(FailureClass.UNEXPECTED_SHAPE)
         if (!utcSecond.matches(retrievedAt)) throw OpenStatesException(FailureClass.BAD_ENTRY)
-        val title = bill.title?.takeIf { it.isNotEmpty() }
-        if (title != null && !textLine.matches(title)) {
-            throw OpenStatesException(FailureClass.TITLE_SHAPE)
-        }
+        val title = cleanTitle(bill.title)
         return ConnectorRecord(
             municipality = entry.stateName,
             sourceId = sourceId,
