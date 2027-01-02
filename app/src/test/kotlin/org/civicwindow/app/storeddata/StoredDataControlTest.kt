@@ -20,17 +20,15 @@ private const val MARKER = "made-up-marker"
 class StoredDataControlTest {
     private val everyKind = StoredKind.entries.toSet()
 
-    /** Checks that an empty storage gives the result for "nothing stored". */
     @Test
-    fun anEmptyStorageHasNothingStored() = runTest {
+    fun `says that nothing is stored when the storage is empty`() = runTest {
         val control = StoredDataControl(StandInLocalStorage())
 
         assertEquals(StoredData.NothingStored, control.stored())
     }
 
-    /** Checks that each kind is listed when it is stored alone, and all three together. */
     @Test
-    fun eachKindAloneAndAllThreeAreListed() = runTest {
+    fun `lists each kind that is stored alone, and all three together`() = runTest {
         val interest = Interest("topic", "made-up topic")
         val place = Jurisdiction("made-up place")
         val alone = mapOf(
@@ -45,9 +43,8 @@ class StoredDataControlTest {
         assertEquals(StoredData.Kinds(everyKind), StoredDataControl(filled()).stored())
     }
 
-    /** Checks that a failure of any of the three list calls gives "unreadable". */
     @Test
-    fun aListCallThatFailsGivesUnreadable() = runTest {
+    fun `says that the storage is unreadable when any list call fails`() = runTest {
         for (kind in StoredKind.entries) {
             val storage = filled()
             storage.listFailures[kind] = IllegalStateException("made up")
@@ -56,9 +53,8 @@ class StoredDataControlTest {
         }
     }
 
-    /** Checks that a confirmation nobody asked for calls nothing. */
     @Test
-    fun confirmingWithoutAskingCallsNothing() = runTest {
+    fun `calls nothing when nobody asked before the confirmation`() = runTest {
         val storage = filled()
 
         assertEquals(DeletionResult.NotAsked, StoredDataControl(storage).confirm())
@@ -66,9 +62,8 @@ class StoredDataControlTest {
         assertEquals(0, storage.listCalls)
     }
 
-    /** Checks that leaving takes the question back and deletes nothing. */
     @Test
-    fun leavingTakesTheQuestionBack() = runTest {
+    fun `deletes nothing after the question is left`() = runTest {
         val storage = filled()
         val control = StoredDataControl(storage)
 
@@ -80,9 +75,8 @@ class StoredDataControlTest {
         assertEquals(StoredData.Kinds(everyKind), control.stored())
     }
 
-    /** Checks that asking and then confirming deletes everything with one call. */
     @Test
-    fun askedAndConfirmedDeletesOnce() = runTest {
+    fun `deletes everything once when asked and then confirmed`() = runTest {
         val storage = filled()
         val control = StoredDataControl(storage)
 
@@ -93,9 +87,8 @@ class StoredDataControlTest {
         assertEquals(StoredData.NothingStored, control.stored())
     }
 
-    /** Checks that a second confirmation after the first deletes nothing. */
     @Test
-    fun confirmingTwiceDeletesOnce() = runTest {
+    fun `deletes once when a second confirmation follows the first`() = runTest {
         val storage = filled()
         val control = StoredDataControl(storage)
         control.ask()
@@ -107,7 +100,7 @@ class StoredDataControlTest {
 
     /** Checks that nothing is asked, taken back or deleted again while a deletion runs. */
     @Test
-    fun aSecondConfirmationWhileTheFirstRunsDeletesNothing() = runTest {
+    fun `deletes nothing when a second confirmation comes while the first runs`() = runTest {
         val storage = filled()
         val gate = CompletableDeferred<Unit>()
         storage.gate = gate
@@ -128,9 +121,8 @@ class StoredDataControlTest {
         assertTrue(control.ask())
     }
 
-    /** Checks that a failed deletion is named and runs again only when asked for again. */
     @Test
-    fun aFailedDeletionCanBeAskedForAgain() = runTest {
+    fun `says that the deletion failed and runs it again only when asked again`() = runTest {
         val storage = filled()
         storage.deleteFailure = IllegalStateException("made up")
         val control = StoredDataControl(storage)
@@ -143,9 +135,8 @@ class StoredDataControlTest {
         assertEquals(2, storage.deleteCalls)
     }
 
-    /** Checks that each kind that is still there after the deletion is named. */
     @Test
-    fun whatIsLeftAfterTheDeletionIsNamed() = runTest {
+    fun `names each kind that is still there after the deletion`() = runTest {
         for (kind in StoredKind.entries) {
             val storage = filled()
             storage.kept = setOf(kind)
@@ -156,9 +147,8 @@ class StoredDataControlTest {
         }
     }
 
-    /** Checks that a deletion that can't be checked is never called "deleted". */
     @Test
-    fun aFailedReadingAfterTheDeletionIsNotDeleted() = runTest {
+    fun `never says deleted when the reading after the deletion fails`() = runTest {
         for (kind in StoredKind.entries) {
             val storage = filled()
             storage.listFailures[kind] = IllegalStateException("made up")
@@ -170,9 +160,8 @@ class StoredDataControlTest {
         }
     }
 
-    /** Checks that a cancellation of the deletion is not taken for a failure. */
     @Test
-    fun aCancellationOfTheDeletionGoesOnUpward() = runTest {
+    fun `passes on a cancellation of the deletion instead of calling it a failure`() = runTest {
         val storage = filled()
         storage.deleteFailure = CancellationException("made up")
         val control = StoredDataControl(storage)
@@ -182,9 +171,8 @@ class StoredDataControlTest {
         assertTrue(control.ask())
     }
 
-    /** Checks that a cancellation of a list call, before or after the deletion, goes on. */
     @Test
-    fun aCancellationOfAListCallGoesOnUpward() = runTest {
+    fun `passes on a cancellation of a list call before and after the deletion`() = runTest {
         for (kind in StoredKind.entries) {
             val storage = filled()
             storage.listFailures[kind] = CancellationException("made up")
@@ -198,9 +186,8 @@ class StoredDataControlTest {
         }
     }
 
-    /** Checks that no result holds anything read from the storage or from an exception. */
     @Test
-    fun noResultHoldsAnythingReadOrThrown() = runTest {
+    fun `keeps anything read or thrown out of every result`() = runTest {
         val storage = filled(MARKER)
         val control = StoredDataControl(storage)
         val results = mutableListOf<Any>()
