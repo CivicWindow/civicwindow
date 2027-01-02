@@ -6,7 +6,7 @@ Keep modules focused on declared responsibilities. Validate inputs at boundaries
 
 A written standard alone is not an executable check, so each rule below is paired with the check that enforces it. A rule whose check has not run says "Proposed; check not yet run". A rule that no tool checks says "review is the check".
 
-The State column says which checks a CI job runs. Gradle commands run from the repository root, and Python commands from the `ml` folder, on Windows 10 and 11 with PowerShell 7. The set-up of the tools is in the [development environment guide](../docs/operations/DEV_ENVIRONMENT.md#what-to-install).
+The State column says which checks a CI job runs. Gradle commands and the KDoc check's command run from the repository root, and the other Python commands from the `ml` folder, on Windows 10 and 11 with PowerShell 7. The set-up of the tools is in the [development environment guide](../docs/operations/DEV_ENVIRONMENT.md#what-to-install).
 
 ## Kotlin and Android
 
@@ -16,7 +16,7 @@ The State column says which checks a CI job runs. Gradle commands run from the r
 | Android code passes Android Lint, including the checks on the SDK levels | [ADR-0006](../docs/adr/0006-kotlin-android-style.md), [ADR-0003](../docs/adr/0003-android-sdk-levels.md) | Android Lint, configured in `config/lint/lint.xml` | `./gradlew lintDebug` (CI job `android-static-analysis`) | check runs in CI |
 | A KDoc comment on every public class and function | [ADR-0006](../docs/adr/0006-kotlin-android-style.md) | `scripts/validation/check_kdoc.py`, on the folders its CI step names | `python scripts/validation/check_kdoc.py <folder>` (CI job `python-checks`) | check runs in CI on the folders its CI step names; review is the check on every other folder |
 | Static analysis with detekt | [ADR-0006](../docs/adr/0006-kotlin-android-style.md) | detekt is added later | none; no workflow or command names it now | not yet part of the build |
-| Unit tests pass | [ADR-0009](../docs/adr/0009-test-libraries-and-coverage.md) | JUnit 4 with Kotlin test assertions | `./gradlew testDebugUnitTest :build-logic:test` (CI job `android-unit-tests`) | check runs in CI |
+| Unit tests pass | [ADR-0009](../docs/adr/0009-test-libraries-and-coverage.md) | JUnit 4 with Kotlin test assertions | `./gradlew testDebugUnitTest :contracts:test :build-logic:test` (CI job `android-unit-tests`) | check runs in CI |
 | Device tests compile; they run on a physical device | [ADR-0009](../docs/adr/0009-test-libraries-and-coverage.md) | AndroidX Test and Compose UI test | `./gradlew assembleDebugAndroidTest` (CI job `android-build`); the run itself is by hand on a device | the compile check runs in CI; no run on a device is recorded |
 | Coverage is measured and reported, with no failing threshold | [ADR-0009](../docs/adr/0009-test-libraries-and-coverage.md) | JaCoCo through the Android Gradle Plugin | `./gradlew createDebugUnitTestCoverageReport` (CI job `android-unit-tests`) | check runs in CI |
 | The app permits no cleartext traffic | [security decisions](../docs/security/README.md) | the app's network security configuration, `network_security_config.xml` | none: review is the check | review is the check |
@@ -39,7 +39,7 @@ The State column says which checks a CI job runs. Gradle commands run from the r
 | A dependency or plugin version is written once, in `gradle/libs.versions.toml` | [ADR-0007](../docs/adr/0007-module-and-build-structure.md), rule 1 | the Gradle build fails on an alias the catalog does not declare; a version written elsewhere is caught by review | `./gradlew assembleDebug` | check runs in CI; review is the check on a version written outside the catalog |
 | Shared build rules live in convention plugins in `build-logic`, not in copies | [ADR-0007](../docs/adr/0007-module-and-build-structure.md), rule 2 | the Gradle build | `./gradlew assembleDebug` | check runs in CI |
 | Dependency locking and dependency verification are used | [ADR-0007](../docs/adr/0007-module-and-build-structure.md), rule 3 | Gradle | [`gradle/README.md`](../gradle/README.md) lists the files; the verification metadata is checked in, the Gradle dependency lock files are not | partly made |
-| A role build selects its projects explicitly and fails when one is missing | [ADR-0007](../docs/adr/0007-module-and-build-structure.md), rule 4 | `settings.gradle.kts` and `role-configs/` | `./gradlew -Pcivicwindow.role=<ai-ml\|android\|data-platform> <task>` | Proposed; check not yet run |
+| A role build selects its projects explicitly and fails when one is missing | [ADR-0007](../docs/adr/0007-module-and-build-structure.md), rule 4 | `settings.gradle.kts` and `role-configs/` | `./gradlew -Pcivicwindow.role=<ai-ml\|android\|data-platform> <task>` | Proposed; the build has passed once, for `android` (`role/android` at `29e96214`); no run for the other two roles is recorded, and no workflow runs it |
 
 ## Across the repository
 
@@ -74,7 +74,7 @@ A pull request that adds a tool, a package or a dependency names four things in 
 
 **How it is checked**
 - Code-owner review: `.github/CODEOWNERS` names who reviews a change.
-- The version catalog and the lock files: the Gradle build fails on an alias the catalog does not declare, and `uv sync --locked` fails when the lock file is out of date with `ml/pyproject.toml`. `ml/uv.lock` is made by the first `uv sync`.
+- The version catalog and the lock files: the Gradle build fails on an alias the catalog does not declare, and `uv sync --locked` fails when the lock file is out of date with `ml/pyproject.toml`. `ml/uv.lock` is checked in.
 - Dependabot: `.github/dependabot.yml` proposes updates to what the catalog and the lock file pin.
 - The licence: review is the check.
 
