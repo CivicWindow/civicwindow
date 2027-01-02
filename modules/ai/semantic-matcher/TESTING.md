@@ -32,6 +32,7 @@ Run them through Gradle. `SemanticMatcherTest` reads the contract's example `mat
 | an output that is not finite or is all zeros; one failing record is left out of a batch and the others are stored | `MatcherRulesTest` |
 | two model files give two model identities in the result | `MatcherRulesTest` |
 | the unranked count, and its absence when every record is ranked; a record deleted from the index is not ranked | `MatcherRulesTest` |
+| `rank` lists at most the 1000 closest records, and one beyond them is not in the unranked count (`aRankListsTheThousandClosestAndCountsOnlyTheRecordsWithoutAVector`) | `MatcherRulesTest` |
 | the batch limit: 32 records in one hold of the model, 33 refused with no run | `MatcherRulesTest` |
 | record ids: the length limit in code points, unpaired surrogates, equality; `index` skips only the record with a refused id | `MatcherRulesTest` |
 | a wrong vector length gives `index_failed`; a status is read only from its exact name | `MatcherRulesTest` |

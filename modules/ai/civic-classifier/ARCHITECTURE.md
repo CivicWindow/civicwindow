@@ -61,7 +61,7 @@ The classifier keeps the assets of one model. It uses them again while the runti
 | `labelIds` | the label of each output index, in output order; not empty; no two alike; each one 1 to 2048 code points, no unpaired surrogate, no whitespace, no vertical bar |
 | `threshold` | from 0 to 1 |
 | `temperature` | above 0 and finite |
-| `activation` | `SIGMOID` or `SOFTMAX`. Whether the first model is single-label or multi-label is not decided |
+| `activation` | `SIGMOID` or `SOFTMAX`. The module takes either, and the training code in `ml/training` trains a multi-label classifier |
 
 A value outside its rule throws `IllegalArgumentException` when the parameters are built, with a fixed message that does not name the value. The assets reader may throw `UnreadableAssets` for files it cannot read, or any other exception. If it throws one, every valid input of the call gets `model_load_failed`.
 
@@ -137,7 +137,7 @@ The classifier and the matcher can share one runtime, which holds one model at a
 
 ## Versions
 
-The result types follow the ML result contract, version v0.1. It is a draft and is not approved. This module's interface has no version number yet.
+The result types follow the ML result contract, version v0.1. It is approved; what it marks proposed, and its section 8, stay open. This module's interface has no version number yet.
 
 ## Not decided
 

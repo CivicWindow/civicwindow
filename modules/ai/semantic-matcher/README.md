@@ -8,7 +8,7 @@
   - `rank`: an interest's id and text, and the references of the records to rank.
   - `index`: up to `batchSize` record references, each with the words to embed: the record's title and nothing else. The default is 32, which is not measured.
 - **Outputs:**
-  - `rank` gives one `MatcherResult` (ML result contract v0.1, a draft), with at most 1000 matches. Its unranked count says how many records had no vector from the loaded model.
+  - `rank` gives one `MatcherResult` (ML result contract v0.1, approved; what it marks proposed, and its section 8, stay open), with at most 1000 matches. Its unranked count says how many records had no vector from the loaded model.
   - `index` stores the records' vectors and returns a status.
 - **Public interface:** `SemanticMatcher`, `DefaultSemanticMatcher`, `DEFAULT_BATCH_SIZE`, `InterestInput`, `RecordText`, `MatcherAssets`, `UnreadableAssets`. Ports: `TextTokenizer` and `MatcherAssetsReader`, and `VectorIndex` from `:contracts`. Failure records: `Port`, `PortFailure` and `FailureRecorder`.
 - **Dependencies:** `:contracts`, `:modules:ai:inference-runtime`; a `VectorIndex` implementation (the storage layer's). No network.

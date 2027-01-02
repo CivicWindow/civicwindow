@@ -1,4 +1,4 @@
-// The Kotlin form of the ML result contract (v0.1, a draft, not approved).
+// The Kotlin form of the ML result contract, v0.1.
 // It imports no civic-record type: a record's identifiers are opaque text.
 package org.civicwindow.contracts.ml
 

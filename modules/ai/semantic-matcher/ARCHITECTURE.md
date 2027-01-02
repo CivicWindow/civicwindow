@@ -101,4 +101,4 @@ The matcher keeps the assets (tokenizer and threshold) of one loaded model. The 
 - The uncertain threshold and the batch size: neither is measured.
 - Whether `InterestInput` takes over the fields of the interest-profile contract v0.1, which is approved.
 - Whether a title or an interest text longer than the model's input limit is cut or refused. A tokenizer that refuses it gives `input_invalid` for that text.
-- The ML result contract is v0.1, a draft.
+- The ML result contract v0.1 is approved; what it marks proposed, and its section 8, stay open.
