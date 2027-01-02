@@ -30,8 +30,38 @@ ksp {
 dependencies {
     api(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.room.runtime)
+    implementation(libs.kotlinx.serialization.json)
     ksp(libs.androidx.room.compiler)
     androidTestImplementation(libs.androidx.room.testing)
+}
+
+// Packs the ZIP lookup file as a Java resource. The repository holds it once, in
+// connectors/registry. The task writes the line ends that git stores, so a build on Windows
+// packs the same bytes as CI. Without the file the build fails, and the message names it.
+abstract class PackZipLookup : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val lookup: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val folder: DirectoryProperty
+
+    @TaskAction
+    fun pack() {
+        val packed = folder.file("civicwindow/zip_lookup.json").get().asFile
+        packed.parentFile.mkdirs()
+        packed.writeText(lookup.get().asFile.readText().replace("\r\n", "\n"))
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val taskName = "pack${variant.name.replaceFirstChar { it.uppercase() }}ZipLookup"
+        val pack = tasks.register<PackZipLookup>(taskName) {
+            lookup.set(rootProject.file("connectors/registry/zip_lookup.json"))
+        }
+        variant.sources.resources?.addGeneratedSourceDirectory(pack, PackZipLookup::folder)
+    }
 }
 
 // Prints one line per unit test with its result, so the CI log shows which tests ran.
@@ -56,5 +86,16 @@ tasks.withType<Test>().configureEach {
     inputs
         .file(rootProject.file("contracts/src/test/resources/interest_profile_examples.tsv"))
         .withPropertyName("interestExamples")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// ZipLookupFileTest compares the packed file with the committed one, and a sentence with the note.
+tasks.withType<Test>().configureEach {
+    inputs
+        .files(
+            rootProject.file("connectors/registry/zip_lookup.json"),
+            rootProject.file("connectors/registry/zip_lookup_format.md")
+        )
+        .withPropertyName("zipLookupFile")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }

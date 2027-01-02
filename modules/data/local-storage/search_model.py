@@ -31,6 +31,7 @@ CREATE TABLE jurisdiction (
 CREATE TABLE interest_profile (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     interest_kind TEXT NOT NULL, interest_text TEXT NOT NULL);
+CREATE TABLE chosen_place (name TEXT PRIMARY KEY NOT NULL, kind TEXT);
 CREATE TABLE fetch_event (
     id INTEGER PRIMARY KEY AUTOINCREMENT, source_key TEXT NOT NULL);
 CREATE TABLE source_artifact (

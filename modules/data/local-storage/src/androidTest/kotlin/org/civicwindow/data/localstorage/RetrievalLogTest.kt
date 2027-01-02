@@ -229,6 +229,19 @@ class RetrievalLogTest {
         assertNull(storage.lastSuccess(SOURCE))
     }
 
+    // The events go in out of time order, so only the query's own order gives the right status.
+    @Test
+    fun allSourcesHaveTheStatusThatEachHasAlone() = runBlocking {
+        val failed = RetrievalOutcome.FAILED
+        succeed(3)
+        storage.recordOutcome(event(failed, 4, failureClass = "timeout", source = OTHER))
+        storage.recordOutcome(event(RetrievalOutcome.EMPTY_SUCCESS, 1, source = OTHER))
+        storage.recordOutcome(event(failed, 2, failureClass = "timeout"))
+        val oneByOne = listOf(SOURCE, OTHER).map { storage.sourceStatus(it, at(12), 86_400) }
+        assertEquals(oneByOne, storage.listSourceStatuses(at(12), 86_400))
+        assertEquals(listOf(at(3), at(4)), oneByOne.map { it.lastAttempt?.finishedAt })
+    }
+
     private companion object {
         const val SOURCE = "examplesource"
         const val OTHER = "othersource"
