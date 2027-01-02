@@ -39,6 +39,7 @@ Run them through Gradle. `SemanticMatcherTest` reads the contract's example `mat
 | a throwing tokenizer, assets reader or index gives its status, and only the part and the cause's type are recorded; a text the tokenizer refuses as too long gives `input_invalid`, nothing is recorded, and in `index` it does not hide a tokenizer failure; a JVM `Error` passes through | `PortFailureTest` |
 | the assets are read once for an unchanged manifest entry, and again when the parameters file changes | `AssetsCacheTest` |
 | an interest id that is not valid throws before anything else, and the message holds neither the id nor the text; the longest valid id is accepted | `InterestIdTest` |
+| the string of an `InterestInput` holds the id and not the text | `InterestInputTest` |
 | a blank interest text gives `input_invalid` and no model is used; `index` skips only the records with blank words | `BlankTextTest` |
 
 ## What is not covered

@@ -7,8 +7,17 @@ import org.civicwindow.contracts.ml.RecordRef
 import org.civicwindow.contracts.ml.ResultStatus
 import org.civicwindow.contracts.ml.isValidInterestId
 
-/** An interest to rank for. The interest-profile contract v0.1 says what an interest is. */
-data class InterestInput(val interestId: String, val text: String)
+/**
+ * An interest to rank for. The interest-profile contract v0.1 says what an interest is.
+ *
+ * @property interestId the interest's id, which the result carries.
+ * @property text the interest's words. The property holds them, so it goes into no log line or
+ *   error message.
+ */
+data class InterestInput(val interestId: String, val text: String) {
+    /** Returns the interest's id, and leaves its text out. */
+    override fun toString(): String = "InterestInput(interestId=$interestId)"
+}
 
 /**
  * The words to embed for one record: its title and nothing else. The record's own text is not
