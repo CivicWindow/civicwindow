@@ -68,6 +68,7 @@ class ResultJsonWriterTest {
         assertEquals(listOf(REFUSED_RECORD_ID), messages)
     }
 
+    /** One certain and one uncertain label are written as the committed example has them. */
     @Test
     fun mixedLabelsEqualTheExample() {
         val labels =
@@ -81,6 +82,7 @@ class ResultJsonWriterTest {
         )
     }
 
+    /** A confidence equal to its threshold is written as not uncertain, with its chunk index. */
     @Test
     fun labelAtTheThresholdEqualsTheExample() {
         val labels = listOf(LabelResult("topic_c", 0.5, 0.5, false, 2))
@@ -96,6 +98,7 @@ class ResultJsonWriterTest {
         assertEquals(example("classifier_valid_model_missing"), written(withId("record-1004")))
     }
 
+    /** Each match carries its threshold and uncertain mark, as the committed example does. */
     @Test
     fun matchesWithAThresholdEqualTheExample() {
         val matches =
@@ -125,48 +128,57 @@ class ResultJsonWriterTest {
         assertEquals(example("matcher_valid_index_failed"), written(result))
     }
 
+    /** The count of records without a vector is the last member of the result. */
     @Test
     fun unrankedCountIsWrittenLast() {
         val json = written(matched(emptyList(), unrankedCount = 2))
         assertTrue(json.endsWith("\"unranked_count\":2}"))
     }
 
+    /** A result with no count has no `unranked_count` member, not even one of zero. */
     @Test
     fun absentUnrankedCountIsLeftOut() {
         assertFalse("unranked_count" in written(matched(emptyList())))
     }
 
+    /** An ok result with no labels still holds the member, as an empty list. */
     @Test
     fun emptyLabelListIsWritten() {
         assertTrue("\"labels\":[]" in written(classified("record-1001", emptyList())))
     }
 
+    /** A match that names a chunk writes it after its uncertain mark. */
     @Test
     fun chunkIndexOfAMatchIsWritten() {
         val match = MatchResult(RecordRef("record-2001"), 0.7, 1, 0.5, false, 3)
         assertTrue("\"uncertain\":false,\"chunk_index\":3}" in written(matched(listOf(match))))
     }
 
+    /** A record id of 256 characters, the schema's most, is written unchanged. */
     @Test
     fun longestIdIsWritten() {
         assertWritten("x".repeat(256))
     }
 
+    /** One character past the limit gives no JSON, one count and one fixed message. */
     @Test
     fun tooLongIdIsRefused() {
         assertRefusedOnce(writer.write(withId("x".repeat(257))))
     }
 
+    /** A high surrogate with no low one after it is not written as JSON. */
     @Test
     fun loneHighSurrogateIsRefused() {
         assertRefusedOnce(writer.write(withId(Char(0xD800).toString())))
     }
 
+    /** A low surrogate with no high one before it is not written as JSON. */
     @Test
     fun loneLowSurrogateIsRefused() {
         assertRefusedOnce(writer.write(withId(String(charArrayOf(Char(0xDE00), 'a')))))
     }
 
+    /** A result whose record id is empty is not written. */
     @Test
     fun emptyIdIsRefused() {
         assertRefusedOnce(writer.write(withId("")))
@@ -217,6 +229,7 @@ class ResultJsonWriterTest {
         }
     }
 
+    /** A score of minus zero is written as 0, with no sign. */
     @Test
     fun negativeZeroIsWrittenAsZero() {
         val json = written(matched(listOf(MatchResult(RecordRef("record-2001"), -0.0, 1))))

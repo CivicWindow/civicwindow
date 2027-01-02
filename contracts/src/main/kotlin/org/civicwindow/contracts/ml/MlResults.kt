@@ -30,6 +30,7 @@ enum class ResultStatus(val wireName: String) {
                 this == INFERENCE_FAILED ||
                 this == INDEX_FAILED
 
+    /** Reads a status back from the text that a result carries. */
     companion object {
         /**
          * The status whose [wireName] is [name], exactly as written. Any other name throws
