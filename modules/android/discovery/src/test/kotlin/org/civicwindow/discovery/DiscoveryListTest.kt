@@ -83,7 +83,13 @@ class DiscoveryListTest {
 
     @Test
     fun `the record's other values are carried over, and absent ones stay absent`() {
-        for ((number, identifier) in listOf(3 to "EX 0003", 19 to "EX 0019")) {
+        val full = item(1)
+        assertEquals("Sample City 01", full.municipality)
+        assertEquals("city", full.jurisdictionKind)
+        assertEquals("Sample Planning Board", full.bodyName)
+        assertEquals("7.01", full.itemIdentifier)
+        assertEquals("Sample item 01", full.title)
+        for((number, identifier) in listOf(3 to "EX 0003", 19 to "EX 0019")) {
             val item = item(number)
             assertEquals("Sample State", item.municipality)
             assertEquals("state", item.jurisdictionKind)
