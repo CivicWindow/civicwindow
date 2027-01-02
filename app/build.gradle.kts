@@ -3,11 +3,11 @@
 // Android Lint check this module in `check` and in the `android-static-analysis` job of CI, which
 // runs for `dev` and `main`; detekt is added later.
 //
-// The application. It composes the discovery module, reads and deletes the stored data through
-// Data's local-storage module, and holds the launcher activity, the manifest and the app
-// resources. Every version comes from the version catalog and the Compose Bill of Materials
-// (ADR-0007, rule 1), so none is written here. The application id is the project's choice; no
-// standard covers it.
+// The application. It composes the discovery module, connects the interest list to Data's storage,
+// reads and deletes the stored data through Data's local-storage module, and holds the launcher
+// activity, the manifest and the app resources. Every version comes from the version catalog and
+// the Compose Bill of Materials (ADR-0007, rule 1), so none is written here. The application id is
+// the project's choice; no standard covers it.
 
 plugins {
     id("civicwindow.android-application")
@@ -24,6 +24,7 @@ android {
 
 dependencies {
     implementation(project(":modules:android:discovery"))
+    implementation(project(":modules:android:interests"))
     implementation(project(":modules:data:local-storage"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

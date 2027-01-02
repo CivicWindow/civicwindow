@@ -6,9 +6,8 @@ package org.civicwindow.interests
  * By the contract (`contracts/interest_profile_contract.md`, section 2): the storage gives the id,
  * as text; a change keeps it; the id of a removed interest is never given to another one.
  *
- * Assumed, until the storage's own calls can be read (issue #460): the names and types of the four
- * calls, and that [change] and [remove] give false for an unknown id. Issue #68 fits the two
- * together.
+ * [change] and [remove] give false for an unknown id. In the app, `StorageInterestStore` fulfils
+ * this interface with the calls of Data's `LocalStorage`.
  */
 interface InterestStore {
     /** Gives the stored interests. */
