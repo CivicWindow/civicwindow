@@ -23,7 +23,7 @@
 **Who has to agree** (a proposal):
 - This page: the Android/Product and AI/ML leads read it (#472).
 - The request below, and storing text from a source where permission to reuse was not found: the project owner.
-- Storing texts as they were published: see "Before a text is stored".
+- Storing texts as they were published, and keeping earlier versions: see "Before a text is stored".
 
 **The request that would show the city text. It has not been made.** It is to be a ticket of its own.
 - Legistar Web API, client `madison` (the city's name in the API's addresses), operation `GET v1/{Client}/Matters/{MatterId}/Versions` ("Gets Matter Text versions for one Matter record.", on the API's own Help page, as saved).
@@ -33,7 +33,7 @@
 
 ## Before a text is stored
 
-- **The project owner decides two things, and the app stores no text before that:** whether texts are stored as they were published, and whether only the newest text of a record is kept. The design today keeps every earlier version (`modules/data/local-storage/STORAGE_DESIGN.md`, "Failure behavior"). Both questions stand on issue #472 (comment 8303594852).
+- **Two questions are open with the project owner, and the app stores no text before they are answered:** whether texts are stored as they were published, and whether only the newest text of a record is kept. The design today keeps every earlier version (`modules/data/local-storage/STORAGE_DESIGN.md`, "Failure behavior"). Both questions stand on issue #472 (comment 8303594852).
 - The script that made the stored city replies never keeps four groups of matter fields, `MatterText*`, `MatterEXText*`, `MatterRequester` and `MatterNotes` (`*` stands for any ending). A comment in the script says they carry staff emails (`connectors/validate_legistar.py`, above `RECENT_FIELDS`; it calls the field names unverified). Other free text (titles, bill text, agenda text) was not read for contact data, so any of it may hold some.
 - **Size.** `raw_text` can be over 3 million characters long (the longest counted is 3,135,167, in Washington), so whatever stores it or gives it to a model needs a size rule. This page gives no number for the rule: that is a decision for the leads.
 - The storage already has a `text` column (`modules/data/local-storage/STORAGE_DESIGN.md`, "The L327 mapping").
@@ -109,7 +109,7 @@ Every bill that has a vote has at least one vote date.
 
 Wisconsin API reply, 50 bills of the run of 2026-12-09: `from_organization.name` 50 of 50; `jurisdiction.name` 50 of 50; `first_action_date` 50 of 50; `latest_action_date` 50 of 50; `latest_passage_date` 14 of 50. None of the 50 holds a version, a document or a source link.
 
-- **Connector today:** it reads `id`, `identifier` and `title`, and no text, link, body or date (`modules/data/state-legislative/src/main/kotlin/org/civicwindow/data/statelegislative/OpenStatesMapper.kt`).
+- **Connector today:** it reads `id`, `identifier` and `title`, and no text, link, body or date (`modules/data/state-legislative/src/main/kotlin/org/civicwindow/data/statelegislative/OpenStatesMapper.kt`). Its record holds an API address that it builds from the id. It is not an official page and must not be shown as one.
 - **Why the version document first:** it is the legislature's own, and the connector is meant to contact the official source directly (`docs/design/SOFTWARE_DESIGN_DOCUMENT.md`, use case 2). The choice does not rest on a count, and the count does not speak against it: a version link on a `.gov` or `.us` host is there for every bill in the session files of Wisconsin, Florida, Georgia and North Carolina, for 27,920 of 27,926 in Texas and for 6,734 of 6,741 in Washington. The count shows how a host's name ends, not whose host it is.
 - **Against it:** the terms of the six legislature sites have not been read, and the documents' formats are not known.
 - **Against `raw_text`:** it is Open States' copy, and how it was made was not found in the sources read. It was counted in session JSON files, while the connector design reads only a CSV bulk file, which is handed to it and not fetched (`modules/data/state-legislative/CONNECTOR_DESIGN.md`, "Bulk" and "Adapter"). For Wisconsin, the state that design is set up for ("Mapping"), it was not counted: no such table was found at step 1.
