@@ -1,6 +1,6 @@
 # Enforcement: pytest runs the tests of this script and Ruff checks it, both in the
 # Python job of CI; the script itself runs in the two jobs of the repository checks
-# workflow. Review is the check for these rules until the first run.
+# workflow.
 """Check commit messages against the Commit messages rules of CONTRIBUTING.md.
 
 The script reads the commits in a range with ``git log`` and checks each message

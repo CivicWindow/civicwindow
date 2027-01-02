@@ -79,7 +79,7 @@ jobs:
 
       # The Kotlin folders that pass. The script's docstring names the others.
       - name: KDoc comments of the covered Kotlin folders
-        run: python ../scripts/validation/check_kdoc.py ../modules/android/discovery/src/main
+        run: python ../scripts/validation/check_kdoc.py ../modules/android/discovery/src/main ../build-logic ../contracts
 
       - name: Tests of the Data role
         run: uv run --locked --extra connectors pytest ../connectors ../modules/data
