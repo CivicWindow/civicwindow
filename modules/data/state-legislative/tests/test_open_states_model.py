@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import json
+import re
 import sys
 import urllib.parse
 from pathlib import Path
@@ -314,12 +315,10 @@ def test_absent_title_is_left_out():
         ("identifier", "AB" + chr(0x1F) + "1", "identifier_whitespace"),
         ("id", "ocd-bill/synthetic 1", "identifier_whitespace"),
         ("id", "synthetic-0001", "unexpected_shape"),
-        ("title", " leading space", "title_shape"),
-        ("title", "two\nlines", "title_shape"),
     ],
 )
 def test_nothing_is_repaired(field, value, failure):
-    """OI-3, OI-5 and OP-1: a value the schema refuses stops the run."""
+    """OI-3 and OI-5: an identifier or id the schema refuses stops the run."""
     bill = dict(BILLS["bills"][0], **{field: value})
     result = connector(Pages([bill])).collect(1)
     assert (result.records, result.failure_class) == ([], failure)
@@ -330,12 +329,118 @@ def test_nothing_is_repaired(field, value, failure):
     ["one\rtwo", "one" + chr(0x2028) + "two", "one" + chr(0x85) + "two"],
     ids=["cr", "u2028", "u0085"],
 )
-def test_line_breaks_other_than_newline_stay_in_a_title(title):
-    """[GK]: the checker's ``.`` refuses only a newline."""
+def test_line_breaks_other_than_newline_become_one_space_in_a_title(title):
+    """L373: a line break other than a newline becomes one space; the record is kept."""
     bill = dict(BILLS["bills"][0], title=title)
     result = connector(Pages([bill])).collect(1)
     assert result.failure_class is None
-    assert result.records[0]["title"] == title
+    assert result.records[0]["title"] == "one two"
+
+
+@pytest.mark.parametrize(
+    ("title", "cleaned"),
+    [(" leading space", "leading space"), ("two\nlines", "two lines")],
+    ids=["leading_space", "newline"],
+)
+def test_an_odd_title_is_cleaned_and_later_bills_are_kept(title, cleaned):
+    """L373: the record is kept with its cleaned title and the run goes on."""
+    bills = [dict(BILLS["bills"][0], title=title), BILLS["bills"][1]]
+    result = connector(Pages(bills)).collect(2)
+    assert result.failure_class is None
+    titles = [record["title"] for record in result.records]
+    assert titles == [cleaned, BILLS["bills"][1]["title"]]
+
+
+@pytest.mark.parametrize("path", ["api", "bulk"])
+def test_a_title_left_empty_keeps_its_record_on_both_paths(path):
+    """L373: the second title holds only listed characters; three records come back."""
+    titles = ["first", "\u0020\u0085\u00a0", "third"]
+    bills = [dict(BILLS["bills"][n], title=title) for n, title in enumerate(titles)]
+    if path == "api":
+        result = connector(Pages(bills)).collect(3)
+    else:
+        rows = "".join(
+            f"{bill['id']},{bill['identifier']},{bill['title']},x\r\n" for bill in bills
+        )
+        bulk = model.BulkFile((BULK_HEADER + rows).encode("utf-8"), BULK["obtained_at"])
+        result = connector(Pages(bills, model.Reply(429))).collect(3, bulk)
+    assert result.failure_class is None
+    titles = [record.get("title") for record in result.records]
+    assert titles == ["first", None, "third"]
+
+
+def test_a_title_that_is_a_number_still_stops_the_api_run():
+    """L373: a title that isn't a string stays a stop: the source's format changed."""
+    result = connector(Pages([dict(BILLS["bills"][0], title=5)])).collect(1)
+    assert (result.records, result.failure_class) == ([], "unexpected_shape")
+
+
+SPACES = frozenset(code for code in range(0x110000) if chr(code).isspace())
+# AI's cases 1 to 14, a low surrogate on its own, then the fallback cases F-15 to F-18
+# and F-21. Every title is made up and every unusual character is an escape.
+CLEAN_CASES = [
+    (("Budget hearing",), "Budget hearing"),
+    (("  Budget hearing ",), "Budget hearing"),
+    (("Budget\u0020\u0020\u0020hearing",), "Budget hearing"),
+    (("Budget\u000d\u000ahearing",), "Budget hearing"),
+    (("Budget\u0085hearing",), "Budget hearing"),
+    (("Budget\u2028\u2029hearing",), "Budget hearing"),
+    (("\u001fBudget\u00a0hearing\u3000",), "Budget hearing"),
+    (("Budget\u0009\u0020\u000b\u000chearing",), "Budget hearing"),
+    (("Budget\u200bhearing",), "Budget\u200bhearing"),
+    (("BUDGET - Hearing, No. 2",), "BUDGET - Hearing, No. 2"),
+    (("Park \U0001f333 plan",), "Park \U0001f333 plan"),
+    (("\u0020\u0085\u00a0",), None),
+    (("",), None),
+    (("Budget \ud83c hearing",), None),
+    (("Budget \udf33 hearing",), None),
+    ((None, "Road\u000arepair"), "Road repair"),
+    (("\u0085", "Road repair"), "Road repair"),
+    ((" Zoning ", "Road repair"), "Zoning"),
+    (("\u000a", " "), None),
+    (("Budget \ud83c hearing", "Road repair"), "Road repair"),
+]
+CLEANED_TITLES = [result for _, result in CLEAN_CASES if result is not None] + ["A B"]
+
+
+@pytest.mark.parametrize(("candidates", "expected"), CLEAN_CASES)
+def test_clean_title(candidates, expected):
+    """L373: a title is cleaned; a missing candidate falls back to the next."""
+    assert model.clean_title(*candidates) == expected
+
+
+def test_clean_title_turns_each_listed_character_into_one_space():
+    """L373: the list is str.isspace()'s 29, and cleaning twice changes nothing."""
+    assert len(SPACES) == 29
+    assert model.LISTED == SPACES
+    for code in SPACES:
+        assert model.clean_title("A" + chr(code) + "B") == "A B"
+    for title in CLEANED_TITLES:
+        assert model.clean_title(title) == title
+
+
+def test_only_the_listed_characters_are_cleaned_or_refused_as_a_first_character():
+    """L373: shown by result for U+0000 to U+FFFF, without the surrogates."""
+    codes = [code for code in range(0x10000) if not 0xD800 <= code <= 0xDFFF]
+    turned = {c for c in codes if model.clean_title("A" + chr(c) + "B") == "A B"}
+    refused = {c for c in codes if model.TEXT_LINE.match(chr(c) + "x") is None}
+    assert turned == SPACES
+    assert refused == SPACES
+
+
+def test_clean_title_results_pass_both_title_patterns():
+    """L373: no second check can refuse a result of the rule."""
+    path = repo_file(Path("modules/data/normalization/normalization_model.py"))
+    assert path is not None
+    spec = importlib.util.spec_from_file_location("normalization_titles", path)
+    assert spec is not None
+    assert spec.loader is not None
+    normalization = importlib.util.module_from_spec(spec)
+    sys.modules["normalization_titles"] = normalization
+    spec.loader.exec_module(normalization)
+    for title in CLEANED_TITLES:
+        assert model.TEXT_LINE.match(title) is not None
+        assert re.fullmatch(normalization.PATTERNS["title"], title) is not None
 
 
 def test_duplicate_ids_stop_the_run():
@@ -359,7 +464,7 @@ BULK_HEADER = (
         ("ocd-bill/synthetic-0001\r\n", "missing_field", None),
         # An open quote takes in the rest of the text and is saved.
         ('ocd-bill/synthetic-0001,AB1,"open title', None, "open title"),
-        ('ocd-bill/synthetic-0001,AB1,"open title\r\n', "title_shape", None),
+        ('ocd-bill/synthetic-0001,AB1,"open title\r\n', None, "open title"),
         (
             'ocd-bill/synthetic-0001,AB1,t,x\r\nocd-bill/synthetic-0002,AB2,"open\r\n',
             None,
@@ -498,7 +603,6 @@ def test_kotlin_text_carries_the_same_names():
         model.MISSING_FIELD,
         model.DUPLICATE_IDS,
         model.IDENTIFIER_WHITESPACE,
-        model.TITLE_SHAPE,
         model.BULK_UNMAPPED,
     ):
         assert f'"{value}"' in text

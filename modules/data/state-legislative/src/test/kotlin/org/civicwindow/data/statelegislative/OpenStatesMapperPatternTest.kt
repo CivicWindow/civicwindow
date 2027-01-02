@@ -1,7 +1,9 @@
 package org.civicwindow.data.statelegislative
 
+import org.civicwindow.data.normalization.cleanTitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // Pins which characters the mapper's patterns refuse, so a change to a pattern can be shown to
@@ -66,7 +68,7 @@ class OpenStatesMapperPatternTest {
     }
 
     @Test
-    fun titleStartRefusesExactlyTheSpaceSet() {
+    fun textLineStartRefusesExactlyTheSpaceSet() {
         val refused = codePoints()
             .filterNot { OpenStatesMapper.textLine.matches(text(it) + "x") }
             .toSet()
@@ -74,7 +76,7 @@ class OpenStatesMapperPatternTest {
     }
 
     @Test
-    fun titleRestRefusesNewlineOnly() {
+    fun textLineRestRefusesNewlineOnly() {
         val refused = codePoints()
             .filterNot { OpenStatesMapper.textLine.matches("x" + text(it)) }
             .toList()
@@ -82,10 +84,35 @@ class OpenStatesMapperPatternTest {
     }
 
     @Test
-    fun nothingEmptyAndNoTrailingNewlinePasses() {
+    fun emptyOrTrailingNewlineIdentifierStopsAndATitleIsCleaned() {
         assertEquals(FailureClass.IDENTIFIER_WHITESPACE, failure(identifier = ""))
         assertEquals(FailureClass.IDENTIFIER_WHITESPACE, failure(identifier = "AB1\n"))
-        assertEquals(FailureClass.TITLE_SHAPE, failure(title = "t\n"))
+        assertEquals("t", OpenStatesMapper.map(ENTRY, RawBill(ID, "AB1", "t\n"), AT).title)
+    }
+
+    /** L373: every result of the shared rule passes `textLine`, so no second check is needed. */
+    @Test
+    fun cleanedTitlesPassTextLine() {
+        val results = listOf(
+            "Budget hearing",
+            "Budget" + text(0x200B) + "hearing",
+            "BUDGET - Hearing, No. 2",
+            "Park " + text(0x1F333) + " plan",
+            "A B",
+            "Road repair",
+            "Zoning"
+        )
+        for (title in results) {
+            assertEquals(title, cleanTitle(title))
+            assertTrue(OpenStatesMapper.textLine.matches(title))
+        }
+    }
+
+    /** L373: on its own, a code point leaves no title exactly when it is in the space set. */
+    @Test
+    fun cleanTitleLeavesNothingOfExactlyTheSpaceSet() {
+        val missing = codePoints().filter { cleanTitle(text(it)) == null }.toSet()
+        assertEquals(SPACES, missing)
     }
 
     @Test

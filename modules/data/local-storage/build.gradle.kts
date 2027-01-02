@@ -48,3 +48,11 @@ tasks.withType<Test>().configureEach {
         .withPropertyName("zipLookupCases")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+// InterestStorageTest reads the interest contract's examples, for the same reason.
+tasks.withType<Test>().configureEach {
+    inputs
+        .file(rootProject.file("contracts/src/test/resources/interest_profile_examples.tsv"))
+        .withPropertyName("interestExamples")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
