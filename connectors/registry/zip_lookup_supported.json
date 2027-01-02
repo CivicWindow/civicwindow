@@ -3,8 +3,8 @@
   "version": "v0.1",
   "supported_set": {
     "record": "docs/adr/0010-supported-jurisdiction-set.md",
-    "blob": "b32cac965278c759dd688816992ad7dd070b1140",
-    "status": "Proposed"
+    "blob": "9160cad70fb625de5d7058a1477b7eb4f7c1809b",
+    "status": "Accepted"
   },
   "census_files": {
     "place": {
