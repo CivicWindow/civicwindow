@@ -27,7 +27,7 @@ class PortFailureTest {
     private class TestError : Error()
 
     @Test
-    fun aThrowingTokenizerFailsThatRecordAndKeepsTheOthers() {
+    fun `a throwing tokenizer fails its own record, and only the cause's type is recorded`() {
         val tokenizer =
             TextTokenizer { text ->
                 require(text != "private words") { text }
@@ -50,7 +50,7 @@ class PortFailureTest {
 
     /** The text is at fault, not the tokenizer, so no failure is noted. */
     @Test
-    fun aTextThatIsTooLongIsInvalidInputAndTheOthersKeepTheirResult() {
+    fun `a text that is too long gives input invalid and the others keep their result`() {
         val tokenizer =
             TextTokenizer { text ->
                 if (text == "private words") throw TextTooLong()
@@ -69,7 +69,7 @@ class PortFailureTest {
     }
 
     @Test
-    fun aThrowingAssetsReaderIsALoadFailureForEveryRecord() {
+    fun `a throwing assets reader gives every record model load failed`() {
         val reader = ClassifierAssetsReader { error("private words") }
         val fixture =
             ClassifierFixture(folder.root, parameters, floatArrayOf(0f), reader = reader)
@@ -88,7 +88,7 @@ class PortFailureTest {
     }
 
     @Test
-    fun aJvmErrorIsNotTurnedIntoAResult() {
+    fun `a JVM error is not turned into a result`() {
         val tokenizer = TextTokenizer { throw TestError() }
         val fixture =
             ClassifierFixture(folder.root, parameters, floatArrayOf(0f), tokenizer = tokenizer)

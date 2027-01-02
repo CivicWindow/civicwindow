@@ -36,7 +36,7 @@ class SemanticMatcherTest {
         .replace("4".repeat(64), NO_COMPANIONS)
 
     @Test
-    fun fiveRecordsAreRankedInScoreOrderAndMatchTheContractExample() {
+    fun `ranks five records in score order, as the contract example has them`() {
         val fixture = filled()
 
         val result = fixture.matcher.rank(interest, records)
@@ -47,7 +47,7 @@ class SemanticMatcherTest {
     }
 
     @Test
-    fun aVectorMadeByAnotherModelFileIsNotRanked() {
+    fun `a vector made by another model file is not ranked`() {
         val fixture = MatcherFixture(folder.root)
         fixture.store(records[0], 0.2)
         fixture.store(records[1], 0.9, ModelPair("f".repeat(64), NO_COMPANIONS))
@@ -60,7 +60,7 @@ class SemanticMatcherTest {
     }
 
     @Test
-    fun theSameModelWithOtherCompanionsIsNotRanked() {
+    fun `a vector from the same model with other companion files is not ranked`() {
         val fixture = MatcherFixture(folder.root)
         fixture.store(records[0], 0.9, ModelPair(fixture.modelHash, "f".repeat(64)))
 

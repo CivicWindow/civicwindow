@@ -83,7 +83,7 @@ class MatcherRulesTest {
     }
 
     @Test
-    fun eachRuntimeFailureHasItsStatus() {
+    fun `each runtime failure has its status`() {
         val table =
             listOf(
                 ModelRuntimeException.InvalidModelId("x") to ResultStatus.MODEL_MISSING,
@@ -114,7 +114,7 @@ class MatcherRulesTest {
      * these values, so the matcher cannot be used to test the tolerance.
      */
     @Test
-    fun aCosineWithinTheToleranceIsWrittenAsTheBoundAndPastItIsRefused() {
+    fun `a cosine within the tolerance is written as the bound, and one past it is refused`() {
         assertEquals(1.0, Ranking.clamped(1.0 + 5e-5))
         assertEquals(-1.0, Ranking.clamped(-1.0 - 5e-5))
         assertNull(Ranking.clamped(1.0 + 2e-4))
@@ -124,7 +124,7 @@ class MatcherRulesTest {
     }
 
     @Test
-    fun aNonFiniteOutputIsAnInferenceFailureWithNoList() {
+    fun `a non-finite output gives inference failed and no matches`() {
         val values = listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)
         for (value in values) {
             val broken = fixture(output = floatArrayOf(value, 0f))
@@ -138,7 +138,7 @@ class MatcherRulesTest {
 
     /** No vector is stored here: with one, the score alone would already give this status. */
     @Test
-    fun anInterestWithAnAllZeroOutputIsAnInferenceFailureWithNoList() {
+    fun `an all-zero output for the interest gives inference failed and no matches`() {
         for (zero in listOf(0f, -0f)) {
             val fixture = fixture(output = floatArrayOf(zero, 0f))
 
@@ -151,7 +151,7 @@ class MatcherRulesTest {
     }
 
     @Test
-    fun oneRecordWithAnAllZeroOutputIsLeftOutAndTheOtherIsStored() {
+    fun `a record with an all-zero output is left out and the other is stored`() {
         var runs = 0
         val fixture =
             fixture(
@@ -169,7 +169,7 @@ class MatcherRulesTest {
     }
 
     @Test
-    fun scoresThatAreEqualAsWrittenAreATie() {
+    fun `orders scores that are equal once written by record id`() {
         val fixture = fixture()
         fixture.store(records[1], 0.6400003)
         fixture.store(records[0], 0.6400000)
@@ -181,7 +181,7 @@ class MatcherRulesTest {
     }
 
     @Test
-    fun withAThresholdAMatchIsUncertainExactlyWhenItsScoreIsBelowIt() {
+    fun `with a threshold, a match is uncertain exactly when its score is below it`() {
         val reader =
             MatcherAssetsReader {
                 MatcherAssets(
@@ -199,7 +199,7 @@ class MatcherRulesTest {
     }
 
     @Test
-    fun twoModelFilesGiveTwoIdentitiesInTheResult() {
+    fun `two model files give two model identities in the result`() {
         val first = fixture()
         val second = fixture(modelText = "another substitute matcher")
 
@@ -209,7 +209,7 @@ class MatcherRulesTest {
     }
 
     @Test
-    fun aRecordWithoutAVectorIsCounted() {
+    fun `a record without a vector is counted as unranked`() {
         val fixture = fixture()
         fixture.store(records[0], 0.2)
 
@@ -263,7 +263,7 @@ class MatcherRulesTest {
 
     /** The cut is by score. A record beyond it is in neither the list nor the count. */
     @Test
-    fun aRankListsTheThousandClosestAndCountsOnlyTheRecordsWithoutAVector() {
+    fun `lists the 1000 closest and counts only the records without a vector as unranked`() {
         val fixture = fixture()
         // The higher the number, the closer the record. The farthest are stored first.
         val stored = (1..1002).map { exampleRecord("$it") }
@@ -285,7 +285,7 @@ class MatcherRulesTest {
      * not ranked. The cascade of a deleted record belongs to the storage layer.
      */
     @Test
-    fun aRecordDeletedFromTheIndexIsUnrankedAndDeleteAllLeavesNothing() {
+    fun `a record deleted from the index is unranked, and deleting all leaves nothing`() {
         val fixture = fixture()
         fixture.matcher.index(texts.take(2))
 
@@ -302,7 +302,7 @@ class MatcherRulesTest {
     }
 
     @Test
-    fun aDimensionMismatchIsAnIndexFailure() {
+    fun `a dimension mismatch from the index gives index failed`() {
         val index =
             object : VectorIndex {
                 override fun vectors(
@@ -330,7 +330,7 @@ class MatcherRulesTest {
     }
 
     @Test
-    fun aLoadFailureThrownByARunIsOnlyARunFailureAndKeepsTheModel() {
+    fun `a load failure thrown by a run gives inference failed and still names the model`() {
         val failing = fixture(beforeRun = { throw ModelRuntimeException.LoadFailed(id, "X") })
 
         val result = failing.matcher.rank(interest, records)
@@ -340,7 +340,7 @@ class MatcherRulesTest {
     }
 
     @Test
-    fun oneRecordThatFailsToRunIsLeftOutAndTheOthersAreStored() {
+    fun `a record that fails to run is left out and the others are stored`() {
         var runs = 0
         val fixture =
             fixture(
@@ -360,7 +360,7 @@ class MatcherRulesTest {
     }
 
     @Test
-    fun theBatchSizeIsThirtyTwoByDefaultAndLimitsACall() {
+    fun `the batch size is 32 by default and a call over the batch size throws`() {
         assertEquals(32, fixture().matcher.batchSize)
         val small = fixture(batchSize = 1)
 
@@ -369,7 +369,7 @@ class MatcherRulesTest {
 
     /** The limit is kept, not split; a full batch holds the model once. */
     @Test
-    fun thirtyTwoRecordsRunInOneHoldAndThirtyThreeAreRefusedWithNoRun() {
+    fun `runs 32 records in one hold of the model and refuses 33 with no run`() {
         val many = (1..33).map { RecordText(exampleRecord("${3000 + it}"), "record words") }
         var runs = 0
         val full = fixture(beforeRun = { runs++ })
@@ -387,7 +387,7 @@ class MatcherRulesTest {
 
     /** Half-even, from the double's exact binary value. */
     @Test
-    fun writingIsHalfEvenAndRawScoresThatWriteEqualAreATie() {
+    fun `rounds half to even and orders scores that are then equal by record id`() {
         assertEquals(0.007812, Ranking.written(0.0078125))
         assertEquals(0.007812, Ranking.written(0.0078125f.toDouble()))
 
@@ -405,7 +405,7 @@ class MatcherRulesTest {
 
     /** One retry after UnloadFailed, which can succeed. */
     @Test
-    fun anUnloadFailureIsRetriedOnceAndTheRetryCanSucceed() {
+    fun `a failed unload is retried once and the retry can succeed`() {
         val fixture = fixture(unloadFailures = 1)
         fixture.store(records[0], 0.5)
 
@@ -417,7 +417,7 @@ class MatcherRulesTest {
 
     /** A second UnloadFailed is model_load_failed, after exactly two attempts. */
     @Test
-    fun anUnloadFailureOnTheRetryTooIsModelLoadFailed() {
+    fun `a failed unload on the retry too gives model load failed`() {
         val fixture = fixture(unloadFailures = 2)
         fixture.store(records[0], 0.5)
 
@@ -430,7 +430,7 @@ class MatcherRulesTest {
 
     /** Equal scores by UTF-16 code unit. */
     @Test
-    fun equalScoresAreOrderedByUtf16CodeUnit() {
+    fun `orders equal scores by the UTF-16 code units of the record ids`() {
         assertEquals(listOf("B", "a"), tieOrder("a", "B"))
         // 0xD83D is below 0xFF61, so the pair comes first. By code point it would come last.
         // This is also the pass case for unpaired surrogates: a valid pair is not refused.
@@ -439,7 +439,7 @@ class MatcherRulesTest {
 
     /** L is the schema's 256, and an id outside 1 to L is refused before a run. */
     @Test
-    fun aRecordIdOutsideOneToLCodePointsIsInputInvalidBeforeAnyRun() {
+    fun `an empty or too long record id gives input invalid before any run`() {
         val refused = ResultStatus.INPUT_INVALID to 0
         assertEquals(256, RECORD_ID_MAX_CODE_POINTS)
 
@@ -450,7 +450,7 @@ class MatcherRulesTest {
 
     /** L counts code points, as the schema does, not UTF-16 units. */
     @Test
-    fun theLimitCountsNonBmpCharactersAsOneEach() {
+    fun `the record id limit counts a character outside the BMP as one`() {
         // 256 of them are 512 units and pass; 257 are refused.
         val atLimit = smile.repeat(RECORD_ID_MAX_CODE_POINTS)
         val pastLimit = smile.repeat(RECORD_ID_MAX_CODE_POINTS + 1)
@@ -461,7 +461,7 @@ class MatcherRulesTest {
 
     /** An unpaired surrogate is refused before any run. */
     @Test
-    fun aRecordIdWithAnUnpairedSurrogateIsInputInvalidBeforeAnyRun() {
+    fun `a record id with an unpaired surrogate gives input invalid before any run`() {
         val refused = ResultStatus.INPUT_INVALID to 0
 
         assertEquals(refused, rankOne(Char(0xD800).toString()))
@@ -470,7 +470,7 @@ class MatcherRulesTest {
 
     /** index() skips only the record whose id is refused. */
     @Test
-    fun indexSkipsOnlyTheRecordsWithARefusedId() {
+    fun `index skips only the records with a refused id`() {
         val fixture = fixture()
         val empty = RecordText(RecordRef(""), "record words")
         val lone = RecordText(RecordRef(Char(0xD800).toString()), "record words")
@@ -484,7 +484,7 @@ class MatcherRulesTest {
 
     /** A value class in collections; equal ids are equal, different ids not. */
     @Test
-    fun aRecordRefIsEqualByItsIdInAListASetAndAMap() {
+    fun `a record ref is equal by its id in a list, a set and a map`() {
         val one = RecordRef("record-2001")
         val same = RecordRef("record-2001")
         val other = RecordRef("record-2002")
@@ -502,7 +502,7 @@ class MatcherRulesTest {
 
     /** An ok result with every record ranked has no count; a failure can't hold one. */
     @Test
-    fun onlyAnOkResultWithAnUnrankedRecordHasACount() {
+    fun `a result with every record ranked has no count, and a failed one cannot hold one`() {
         val fixture = fixture()
         records.take(2).forEach { fixture.store(it, 0.5) }
 
@@ -517,7 +517,7 @@ class MatcherRulesTest {
 
     /** A status is read only from its exact wire name. */
     @Test
-    fun aStatusIsReadOnlyFromItsExactWireNameAndAnUnknownOneIsRefused() {
+    fun `reads a status from its exact wire name only and refuses any other`() {
         for (status in ResultStatus.values()) {
             assertEquals(status, ResultStatus.fromWire(status.wireName))
         }

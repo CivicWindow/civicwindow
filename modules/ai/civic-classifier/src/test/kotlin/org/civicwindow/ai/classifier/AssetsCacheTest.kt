@@ -99,7 +99,7 @@ class AssetsCacheTest {
         classifier.classify(listOf(ClassifierInput(exampleRecord("1001"), "text"))).single()
 
     @Test
-    fun sameEntryReadsTheAssetsOnce() {
+    fun `reads the assets once while the manifest entry is unchanged`() {
         val classifier = classifier()
 
         assertEquals(ResultStatus.OK, classifyOne(classifier).status)
@@ -110,7 +110,7 @@ class AssetsCacheTest {
 
     /** The raw score 0 is a confidence of 0.5, between the two thresholds. */
     @Test
-    fun changedParametersFileGivesTheNewAssets() {
+    fun `reads the assets again and uses them when the parameters file changes`() {
         val classifier = classifier()
 
         val before = classifyOne(classifier)

@@ -45,7 +45,7 @@ class CivicClassifierTest {
         .replace("3".repeat(64), fixture.companionsHash)
 
     @Test
-    fun aConfidentLabelIsNotUncertainAndTheResultMatchesTheContractExample() {
+    fun `a confident label is not uncertain and the result matches the contract example`() {
         val fixture = fixture(floatArrayOf(logit(0.12), logit(0.91)))
 
         val result = classify(fixture)
@@ -66,7 +66,7 @@ class CivicClassifierTest {
     )
 
     @Test
-    fun anOverflowingSoftmaxIsAnInferenceFailureAndNotAnException() {
+    fun `an overflowing softmax gives an inference failure and no exception`() {
         val result = classifyWithTinyTemperature(Activation.SOFTMAX)
 
         assertEquals(ResultStatus.INFERENCE_FAILED, result.status)
@@ -74,7 +74,7 @@ class CivicClassifierTest {
     }
 
     @Test
-    fun anOverflowingSigmoidIsNotReportedAsAConfidenceOfOne() {
+    fun `an overflowing sigmoid gives an inference failure, not a confidence of one`() {
         val result = classifyWithTinyTemperature(Activation.SIGMOID)
 
         assertEquals(ResultStatus.INFERENCE_FAILED, result.status)
@@ -82,7 +82,7 @@ class CivicClassifierTest {
     }
 
     @Test
-    fun aLabelBelowTheThresholdIsMarkedAndKeptAndOneAtTheThresholdIsNot() {
+    fun `a label below the threshold is marked and kept, and one at it is not marked`() {
         // A raw score of 0 gives exactly 0.5, the test threshold.
         val result = classify(fixture(floatArrayOf(logit(0.12), 0.0f)))
 

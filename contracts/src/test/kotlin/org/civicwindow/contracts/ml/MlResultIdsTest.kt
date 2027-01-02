@@ -45,34 +45,34 @@ class MlResultIdsTest {
 
     /** The limit counts code points, not UTF-16 units. */
     @Test
-    fun textAtTheLimitIsAccepted() {
+    fun `all three rules accept a text of 2048 code points`() {
         assertAllAccept("2048 letters", "a".repeat(2048))
         assertAllAccept("2048 pairs", smile.repeat(2048))
     }
 
     /** All three rules refuse 2049 code points, whether letters or surrogate pairs. */
     @Test
-    fun textOverTheLimitIsRefused() {
+    fun `all three rules refuse a text of 2049 code points`() {
         assertAllRefuse("2049 letters", "a".repeat(2049))
         assertAllRefuse("2049 pairs", smile.repeat(2049))
     }
 
     /** No interest id, label id or taxonomy version may be empty. */
     @Test
-    fun emptyTextIsRefused() {
+    fun `all three rules refuse an empty text`() {
         assertAllRefuse("empty", "")
     }
 
     /** Half of a surrogate pair is no character, so all three rules refuse it. */
     @Test
-    fun anUnpairedSurrogateIsRefused() {
+    fun `all three rules refuse an unpaired surrogate`() {
         assertAllRefuse("high alone", highSurrogate.toString())
         assertAllRefuse("low before a letter", "${lowSurrogate}a")
     }
 
     /** No value starts with whitespace, also U+0085 and U+FEFF, which isWhitespace() misses. */
     @Test
-    fun whitespaceFirstIsRefused() {
+    fun `all three rules refuse a text that starts with whitespace or a byte order mark`() {
         assertAllRefuse("space", " a")
         assertAllRefuse("no-break space", "${noBreakSpace}a")
         assertAllRefuse("next line", "${nextLine}a")
@@ -81,14 +81,14 @@ class MlResultIdsTest {
 
     /** A rule that uses `$` in a pattern can miss the one at the end. */
     @Test
-    fun aLineFeedIsRefused() {
+    fun `all three rules refuse a line feed, also at the end of a text`() {
         assertAllRefuse("in the middle", "a\nb")
         assertAllRefuse("at the end", "a\n")
     }
 
     /** Each of these breaks a line, as a line feed does, so all three rules refuse it. */
     @Test
-    fun anyOtherLineBreakIsRefused() {
+    fun `all three rules refuse a carriage return, next line and both Unicode separators`() {
         assertAllRefuse("carriage return", "a\rb")
         assertAllRefuse("next line", "a${nextLine}b")
         assertAllRefuse("line separator", "a${lineSeparator}b")
@@ -97,7 +97,7 @@ class MlResultIdsTest {
 
     /** The ids and the version used in the committed examples pass their rules. */
     @Test
-    fun theValuesOfTheExamplesAreAccepted() {
+    fun `the ids and the version of the examples pass their rules`() {
         assertTrue(isValidInterestId("interest-example-1"))
         assertTrue(isValidLabelId("topic_a"))
         assertTrue(isValidTaxonomyVersion("pending-L111"))
@@ -105,31 +105,31 @@ class MlResultIdsTest {
 
     /** The limit in code is the number that the schemas give as the most. */
     @Test
-    fun theLimitIsTheSchemas() {
+    fun `the length limit is the 2048 that the schemas give`() {
         assertEquals(2048, RESULT_TEXT_MAX_CODE_POINTS)
     }
 
     /** A taxonomy version may hold a space between words, and neither kind of id may. */
     @Test
-    fun aSpaceInTheMiddleIsForATaxonomyVersionOnly() {
+    fun `only a taxonomy version may hold a space in the middle`() {
         assertEach("a b", interest = false, label = false, taxonomy = true)
     }
 
     /** A taxonomy version may end with a space, and neither kind of id may. */
     @Test
-    fun aSpaceAtTheEndIsForATaxonomyVersionOnly() {
+    fun `only a taxonomy version may end with a space`() {
         assertEach("a ", interest = false, label = false, taxonomy = true)
     }
 
     /** A label id may not hold the bar that an interest id and a taxonomy version may. */
     @Test
-    fun aVerticalBarIsRefusedInALabelIdOnly() {
+    fun `only a label id refuses a vertical bar`() {
         assertEach("a|b", interest = true, label = false, taxonomy = true)
     }
 
     /** A no-break space counts as a space: only a taxonomy version may hold it. */
     @Test
-    fun aNoBreakSpaceInTheMiddleIsForATaxonomyVersionOnly() {
+    fun `only a taxonomy version may hold a no-break space in the middle`() {
         assertEach("a${noBreakSpace}b", interest = false, label = false, taxonomy = true)
     }
 }

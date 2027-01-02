@@ -20,7 +20,7 @@ class ClassifierParametersTest {
     ) = ClassifierParameters(taxonomyVersion, labelIds, 0.5, 1.0, Activation.SIGMOID)
 
     @Test
-    fun aBadTaxonomyVersionIsRefusedAndNotNamed() {
+    fun `refuses a bad taxonomy version with a message that does not name it`() {
         listOf("", " v1", "v1\ndraft").forEach { version ->
             val error =
                 assertFailsWith<IllegalArgumentException> {
@@ -32,7 +32,7 @@ class ClassifierParametersTest {
 
     /** The bad label is second, so every label is checked. */
     @Test
-    fun aBadLabelIdIsRefusedAndNotNamed() {
+    fun `refuses a bad label id after a good one with a message that does not name it`() {
         listOf("", "bad label", "topic|b", "a".repeat(2049)).forEach { label ->
             val error =
                 assertFailsWith<IllegalArgumentException> {
@@ -43,7 +43,7 @@ class ClassifierParametersTest {
     }
 
     @Test
-    fun theLongestLabelIdAndAVersionWithASpaceAreAccepted() {
+    fun `accepts the longest label id and a taxonomy version with a space`() {
         val label = "a".repeat(2048)
 
         val accepted = parameters("v1 draft", listOf(label))
@@ -53,7 +53,7 @@ class ClassifierParametersTest {
     }
 
     @Test
-    fun aReaderThatBuildsBadParametersIsALoadFailureForEveryRecord() {
+    fun `a reader that builds bad parameters gives a load failure for every record`() {
         val tokenizer =
             TextTokenizer { listOf(LongTensor("ids", listOf(1, 1), longArrayOf(1))) }
         val reader =

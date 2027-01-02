@@ -98,59 +98,59 @@ class ClassifierRulesTest {
     }
 
     @Test
-    fun invalidModelIdIsModelMissing() =
+    fun `an invalid model id gives model missing`() =
         assertStatus(ResultStatus.MODEL_MISSING, ModelRuntimeException.InvalidModelId("x"))
 
     @Test
-    fun manifestUnavailableIsModelLoadFailed() = assertStatus(
+    fun `an unavailable manifest gives model load failed`() = assertStatus(
         ResultStatus.MODEL_LOAD_FAILED,
         ModelRuntimeException.ManifestUnavailable(id, "X")
     )
 
     @Test
-    fun noManifestEntryIsModelMissing() =
+    fun `a model with no manifest entry gives model missing`() =
         assertStatus(ResultStatus.MODEL_MISSING, ModelRuntimeException.NoManifestEntry(id))
 
     @Test
-    fun invalidModelPathIsModelMissing() =
+    fun `an invalid model path gives model missing`() =
         assertStatus(ResultStatus.MODEL_MISSING, ModelRuntimeException.InvalidModelPath(id))
 
     @Test
-    fun modelFileMissingIsModelMissing() =
+    fun `a missing model file gives model missing`() =
         assertStatus(ResultStatus.MODEL_MISSING, ModelRuntimeException.ModelFileMissing(id))
 
     @Test
-    fun sizeMismatchIsModelHashMismatch() =
+    fun `a wrong file size gives model hash mismatch`() =
         assertStatus(ResultStatus.MODEL_HASH_MISMATCH, ModelRuntimeException.SizeMismatch(id))
 
     @Test
-    fun hashMismatchIsModelHashMismatch() =
+    fun `a wrong file hash gives model hash mismatch`() =
         assertStatus(ResultStatus.MODEL_HASH_MISMATCH, ModelRuntimeException.HashMismatch(id))
 
     @Test
-    fun incompatibleModelIsModelIncompatible() = assertStatus(
+    fun `an incompatible model gives model incompatible`() = assertStatus(
         ResultStatus.MODEL_INCOMPATIBLE,
         ModelRuntimeException.IncompatibleModel(id, "other")
     )
 
     @Test
-    fun loadFailedIsModelLoadFailed() =
+    fun `a failed load gives model load failed`() =
         assertStatus(ResultStatus.MODEL_LOAD_FAILED, ModelRuntimeException.LoadFailed(id, "X"))
 
     @Test
-    fun modelNotLoadedIsInferenceFailed() =
+    fun `a model that is not loaded gives inference failed`() =
         assertStatus(ResultStatus.INFERENCE_FAILED, ModelRuntimeException.ModelNotLoaded(id))
 
     @Test
-    fun badInputIsInputInvalid() =
+    fun `a bad input for the runtime gives input invalid`() =
         assertStatus(ResultStatus.INPUT_INVALID, ModelRuntimeException.BadInput("x"))
 
     @Test
-    fun runFailedIsInferenceFailed() =
+    fun `a failed run gives inference failed`() =
         assertStatus(ResultStatus.INFERENCE_FAILED, ModelRuntimeException.RunFailed(id, "X"))
 
     @Test
-    fun unloadFailedIsRetriedOnceAndThenModelLoadFailed() {
+    fun `a failed unload is retried once and then gives model load failed`() {
         val runtime = FailingRuntime(ModelRuntimeException.UnloadFailed(id, Exception()))
         val classifier = DefaultCivicClassifier(runtime, id, { error("not reached") })
 
@@ -161,7 +161,7 @@ class ClassifierRulesTest {
     }
 
     @Test
-    fun softmaxWithATemperatureOfTwoGivesTheHandComputedRow() {
+    fun `softmax with a temperature of two gives the hand-computed confidences`() {
         // [2, 0] / 2 = [1, 0]; e / (e + 1) and 1 / (e + 1).
         val used = parameters.copy(temperature = 2.0, activation = Activation.SOFTMAX)
 
@@ -172,7 +172,7 @@ class ClassifierRulesTest {
     }
 
     @Test
-    fun aNonFiniteOutputIsAnInferenceFailureWithNoList() {
+    fun `a non-finite output gives inference failed and no labels`() {
         val values = listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)
         for (value in values) {
             val result = classify(fixture(floatArrayOf(value, 0f)))
@@ -183,7 +183,7 @@ class ClassifierRulesTest {
     }
 
     @Test
-    fun aRefusedCompanionIsModelHashMismatch() {
+    fun `a refused companion file gives model hash mismatch and no model`() {
         val result = classify(fixture(manifestCompanionHash = "f".repeat(64)))
 
         assertEquals(ResultStatus.MODEL_HASH_MISMATCH, result.status)
@@ -191,7 +191,7 @@ class ClassifierRulesTest {
     }
 
     @Test
-    fun numbersAreWrittenToSixDecimalsAndEqualWrittenNumbersAreATie() {
+    fun `rounds to six decimals and orders labels that are then equal by their id`() {
         assertEquals(0.91, UncertaintyRule.written(0.91f.toDouble()))
         fun logit(probability: Double) = ln(probability / (1.0 - probability)).toFloat()
 
@@ -204,7 +204,7 @@ class ClassifierRulesTest {
     }
 
     @Test
-    fun theResultNamesTheModelThatWasLoaded() {
+    fun `the result names the model that was loaded`() {
         val first = fixture()
         val second = fixture(modelText = "another substitute classifier")
 
@@ -214,7 +214,7 @@ class ClassifierRulesTest {
     }
 
     @Test
-    fun aLoadFailureThrownByARunIsOnlyARunFailureAndKeepsTheModel() {
+    fun `a load failure thrown by a run gives inference failed and still names the model`() {
         val failing =
             fixture(beforeRun = { throw ModelRuntimeException.LoadFailed(id, "X") })
 
@@ -225,7 +225,7 @@ class ClassifierRulesTest {
     }
 
     @Test
-    fun theBatchSizeIsThirtyTwoByDefaultAndLimitsACall() {
+    fun `the batch size is 32 by default and a call over the batch size throws`() {
         assertEquals(32, fixture().classifier.batchSize)
         val small =
             ClassifierFixture(
@@ -242,7 +242,7 @@ class ClassifierRulesTest {
 
     /** The limit is kept, not split; a full batch holds the model once. */
     @Test
-    fun thirtyTwoInputsRunInOneHoldAndThirtyThreeAreRefusedWithNoRun() {
+    fun `runs 32 inputs in one hold of the model and refuses 33 with no run`() {
         val many = (1..33).map { ClassifierInput(exampleRecord("${3000 + it}"), "text") }
         var runs = 0
         val full = fixture(beforeRun = { runs++ })
@@ -262,10 +262,10 @@ class ClassifierRulesTest {
 
     /**
      * One retry after UnloadFailed, which can succeed. The failing case is
-     * [unloadFailedIsRetriedOnceAndThenModelLoadFailed].
+     * [`a failed unload is retried once and then gives model load failed`].
      */
     @Test
-    fun anUnloadFailureIsRetriedOnceAndTheRetryCanSucceed() {
+    fun `a failed unload is retried once and the retry can succeed`() {
         val retried = fixture(unloadFailures = 1)
 
         val result = classify(retried)
@@ -276,7 +276,7 @@ class ClassifierRulesTest {
 
     /** An id outside 1 to L code points is input_invalid, with no run. */
     @Test
-    fun aRecordIdOutsideOneToLCodePointsIsInputInvalidWithNoRun() {
+    fun `an empty or too long record id gives input invalid with no run`() {
         val refused = ResultStatus.INPUT_INVALID to 0
 
         assertEquals(refused, classifyOne(""))
@@ -286,7 +286,7 @@ class ClassifierRulesTest {
 
     /** L counts code points, as the schema does, not UTF-16 units. */
     @Test
-    fun theLimitCountsNonBmpCharactersAsOneEach() {
+    fun `the record id limit counts a character outside the BMP as one`() {
         val atLimit = smile.repeat(RECORD_ID_MAX_CODE_POINTS)
         val pastLimit = smile.repeat(RECORD_ID_MAX_CODE_POINTS + 1)
 
@@ -296,7 +296,7 @@ class ClassifierRulesTest {
 
     /** An unpaired surrogate is input_invalid with no run; a valid pair is not. */
     @Test
-    fun aRecordIdWithAnUnpairedSurrogateIsInputInvalidWithNoRun() {
+    fun `a record id with an unpaired surrogate gives input invalid with no run`() {
         val refused = ResultStatus.INPUT_INVALID to 0
 
         assertEquals(refused, classifyOne(Char(0xD800).toString()))
@@ -306,7 +306,7 @@ class ClassifierRulesTest {
 
     /** The size check counts refused records; 33 with one refused still throw. */
     @Test
-    fun thirtyThreeInputsWithOneRefusedAreRefusedWithNoRun() {
+    fun `a refused record counts toward the batch size, so 33 inputs still throw`() {
         val many = (1..32).map { ClassifierInput(exampleRecord("${5000 + it}"), "text") }
         val withRefused = many + ClassifierInput(RecordRef(""), "text")
         var runs = 0
@@ -323,7 +323,7 @@ class ClassifierRulesTest {
      * ids and blank texts are input_invalid with model = null; only valid records run.
      */
     @Test
-    fun aMixedBatchKeepsEachResultAtItsInputsIndex() {
+    fun `a mixed batch keeps each result at its input's index`() {
         val inputs =
             listOf(
                 ClassifierInput(RecordRef("6001"), "text"),
@@ -350,7 +350,7 @@ class ClassifierRulesTest {
 
     /** Only refused records means no load and no run, model null. */
     @Test
-    fun onlyRefusedRecordsAreInputInvalidWithNoLoad() {
+    fun `a batch of only refused records gives input invalid with no load`() {
         val inputs =
             listOf(
                 ClassifierInput(RecordRef(""), "text"),
@@ -371,7 +371,7 @@ class ClassifierRulesTest {
 
     /** In a mixed batch whose load fails, a refused record stays input_invalid. */
     @Test
-    fun aMixedBatchWhoseLoadFailsKeepsTheRefusalAndGivesTheValidOnesTheLoadStatus() {
+    fun `a failed load keeps a refused record input invalid and gives the others its status`() {
         val runtime = FailingRuntime(ModelRuntimeException.LoadFailed(id, "X"))
         val classifier = DefaultCivicClassifier(runtime, id, { error("not reached") })
         val inputs = listOf(ClassifierInput(RecordRef(""), "text"), input)
