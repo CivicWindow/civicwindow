@@ -25,3 +25,5 @@
 - **Acceptance criteria:** issue #38. Whether they are met is not judged here.
 - **State:** there is no model, tokenizer or assets reader, and this module holds no vector index, so nothing can be ranked. No threshold is measured, so a match normally carries no uncertain mark.
 - **More:** [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [TESTING.md](TESTING.md) for the tests.
+
+Before accepting work, define the real inputs/outputs, approved contract versions, dependencies, failure behavior, checks and evidence in a module manifest and architecture/testing documents. Build boundaries follow the actual dependency graph rather than the number of folders.
