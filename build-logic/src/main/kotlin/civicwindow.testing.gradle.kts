@@ -39,6 +39,7 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
+/** Returns the catalog's library entry for [alias]; an alias that is not listed fails. */
 fun lib(alias: String) = libs.findLibrary(alias).get()
 
 val instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -74,6 +75,7 @@ val androidTestLibraries = listOf(
     "mockk-android"
 )
 
+/** Adds every library of [androidTestLibraries] as an androidTestImplementation dependency. */
 fun addAndroidTestLibraries() {
     androidTestLibraries.forEach { alias ->
         dependencies.add("androidTestImplementation", lib(alias))

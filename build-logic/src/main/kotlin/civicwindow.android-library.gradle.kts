@@ -19,6 +19,7 @@ plugins {
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
+/** Returns the catalog version [name] as an integer; a missing or non-numeric one fails. */
 fun catalogInt(name: String): Int = libs.findVersion(name).get().requiredVersion.toInt()
 
 extensions.configure<LibraryExtension> {
