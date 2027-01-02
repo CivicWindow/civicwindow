@@ -1,6 +1,6 @@
 # ML result contract (classifier and matcher), v0.1
 
-**Status:** approved. The AI/ML lead and, as its consumer, the Android/Product lead approved v0.1 on pull request #218 (issue #31). What is marked proposed, and section 8, stay open. The two modules that produce these results are not built yet (#38).
+**Status:** approved. The AI/ML lead and, as its consumer, the Android/Product lead approved v0.1 on pull request #218 (issue #31). What is marked proposed, and section 8, stay open. The two modules that produce these results come with issue #38.
 **Author:** AI/ML lead. **Required reviewers:** Android/Product and AI/ML leads; `contracts/` is reviewed by all three teams (`.github/CODEOWNERS`).
 **Builds on:** the civic record contract (`contracts/civic_record_contract.md`), itself a draft.
 
