@@ -33,7 +33,7 @@
 
 ## Before a text is stored
 
-- **The project owner decides whether texts are stored as they were published, and the app stores no text before that.**
+- **The project owner decides two things, and the app stores no text before that:** whether texts are stored as they were published, and whether only the newest text of a record is kept. The design today keeps every earlier version (`modules/data/local-storage/STORAGE_DESIGN.md`, "Failure behavior"). Both questions stand on issue #472 (comment 8303594852).
 - The script that made the stored city replies never keeps four groups of matter fields, `MatterText*`, `MatterEXText*`, `MatterRequester` and `MatterNotes` (`*` stands for any ending). A comment in the script says they carry staff emails (`connectors/validate_legistar.py`, above `RECENT_FIELDS`; it calls the field names unverified). Other free text (titles, bill text, agenda text) was not read for contact data, so any of it may hold some.
 - **Size.** `raw_text` can be over 3 million characters long (the longest counted is 3,135,167, in Washington), so whatever stores it or gives it to a model needs a size rule. This page gives no number for the rule: that is a decision for the leads.
 - The storage already has a `text` column (`modules/data/local-storage/STORAGE_DESIGN.md`, "The L327 mapping").
@@ -45,7 +45,7 @@
 | `text` | none. `MatterText*`, `MatterEXText*`, `MatterRequester` and `MatterNotes` are dropped before storing (the same comment) | yes: staff emails, as that comment says |
 | `official_page_link` | none found. The record's link is an API address, not a public page (`modules/data/legistar/src/main/kotlin/org/civicwindow/data/legistar/LegistarRecord.kt`) | no |
 | `body_name` | `MatterBodyName`; for events `EventBodyName` | no |
-| `meeting_date` | events only: `EventDate`, `EventTime`. A matter record has none | no |
+| `meeting_date` | events only: `EventDate`, `EventTime`. A matter record has none among the kept fields | no |
 | other dates | `MatterIntroDate`, `MatterLastModifiedUtc`, `EventLastModifiedUtc` | no |
 | title (not the text) | `MatterTitle`, `MatterName` | free text, may name a person |
 
@@ -65,7 +65,7 @@
 - **Counted in:** 50 matters and 50 events of each city, from the run of 2026-12-14, whose reply files are not committed to the repository. It says what these records hold, not what a city always sends.
 - **`MatterName` cannot be relied on.** Charlotte and Austin fill it in none of their 50 counted matters, Madison in 9, and Seattle's 44 are each exactly 9 characters long. `MatterTitle` is filled in all 200.
 
-- **Connector today:** it reads four fields and no title (`LegistarRecord.kt`). Issue #258 adds the title.
+- **Connector today:** from a reply it reads one field, `MatterId`, and no title (`modules/data/legistar/src/main/kotlin/org/civicwindow/data/legistar/JsonReplyParser.kt`). Its record holds four: the city's name, that id, the API address and the retrieval time (`LegistarRecord.kt`). Issue #258 adds the title.
 - **Terms:** no terms of use found, and no permission to reuse or redistribute found (`docs/data/LEGISTAR_SOURCE_TERMS.md`, "Access terms").
 - **Not proposed:** the dropped fields of the matter record (no extra request, but by that comment they carry staff emails, and what else they hold is not known), and attachment files ("available for Internet viewing" on the Help page; they would need text extraction).
 
@@ -109,6 +109,7 @@ Every bill that has a vote has at least one vote date.
 
 Wisconsin API reply, 50 bills of the run of 2026-12-09: `from_organization.name` 50 of 50; `jurisdiction.name` 50 of 50; `first_action_date` 50 of 50; `latest_action_date` 50 of 50; `latest_passage_date` 14 of 50. None of the 50 holds a version, a document or a source link.
 
+- **Connector today:** it reads `id`, `identifier` and `title`, and no text, link, body or date (`modules/data/state-legislative/src/main/kotlin/org/civicwindow/data/statelegislative/OpenStatesMapper.kt`).
 - **Why the version document first:** it is the legislature's own, and the connector is meant to contact the official source directly (`docs/design/SOFTWARE_DESIGN_DOCUMENT.md`, use case 2). The choice does not rest on a count, and the count does not speak against it: a version link on a `.gov` or `.us` host is there for every bill in the session files of Wisconsin, Florida, Georgia and North Carolina, for 27,920 of 27,926 in Texas and for 6,734 of 6,741 in Washington. The count shows how a host's name ends, not whose host it is.
 - **Against it:** the terms of the six legislature sites have not been read, and the documents' formats are not known.
 - **Against `raw_text`:** it is Open States' copy, and how it was made was not found in the sources read. It was counted in session JSON files, while the connector design reads only a CSV bulk file, which is handed to it and not fetched (`modules/data/state-legislative/CONNECTOR_DESIGN.md`, "Bulk" and "Adapter"). For Wisconsin, the state that design is set up for ("Mapping"), it was not counted: no such table was found at step 1.
@@ -128,7 +129,7 @@ The archive gives **the text of a whole agenda, not of one item**. No connector 
 | `meeting_date` | the file name and year folder (the same page, "How the 20 agendas are chosen") | all 20 agenda ids are three letters and four digits, and all 20 document addresses hold a year folder; no date was worked out | no |
 | other dates | the retrieval time, set by us | not counted; the source-terms page says a row of the manifest (the run's list of its agendas) holds one ("What is committed") | no |
 
-- By the same section, a stored row holds no title either.
+- By the same section, a manifest row holds no title either.
 - **Terms:** no terms page found; permission to reuse or redistribute not found (`docs/data/AGENDA_SOURCE_TERMS.md`, "Access terms").
 
 ## What a screen can show with a title alone
@@ -136,12 +137,12 @@ The archive gives **the text of a whole agenda, not of one item**. No connector 
 - **It can show** the title, labelled as a title; the jurisdiction; the retrieval time; and topic labels worked out from the title only, marked with their uncertainty.
 - **It cannot show** an excerpt, or source text beside the model's inference (`docs/design/SOFTWARE_DESIGN_DOCUMENT.md`, screen 5), and an Evidence Pack (a set of records the user selects) would hold no excerpt. A city record has no official link either, and its API address must not be shown as one (`schemas/civic_record/civic_record.schema.json`, `source_link`).
 - **An excerpt of a title is not an excerpt of a text.** A title is the source's one-line name for a matter. In the excerpt's place it would read as words from the record's body, and a check that the excerpt matches the record would pass while showing nothing about the content. Leave the place empty and say that no text was retrieved.
-- Body and meeting date are not stored today, even where the source gives them (`modules/data/normalization/NORMALIZATION_DESIGN.md`, "Validation"). Nor is the official link. Each needs storage work; `text` does not.
+- Body and meeting date are not stored today, even where the source gives them (`modules/data/normalization/NORMALIZATION_DESIGN.md`, "Validation"). Nor is the official link. Each needs storage work. `text` has its column; keeping only the newest text would need a change.
 
 ## What the stored replies cannot show
 
 - Whether a city matter has a text, how long it is and what it holds: the request above, and the one after it.
-- Whether a city has a public page for a matter or an event: none of the stored fields is one. A search of the repository at `43984832` for "InSite" found two lines, both quoting what the API returns ("marked as public and available for view on InSite"), and no address field. The stored replies were cut to the fields listed above, so a dropped field could hold such an address.
+- Whether a city has a public page for a matter or an event: none of the stored fields is one. A search of the repository at `43984832` for "InSite" found two lines, both quoting what the API returns ("marked as public and available for view on InSite"), and no address field. The stored replies were cut to a fixed list of fields, none of them an address, so a dropped field could hold such an address.
 - Whether the Open States API gives version links when asked: the stored runs asked for no extra parts (`docs/data/OPENSTATES_SOURCE_NOTES.md`, "Retrieval").
 - Whether a legislature's version document can be fetched and read.
 - Houston's text for one item.
