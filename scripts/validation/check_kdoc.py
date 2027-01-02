@@ -35,6 +35,10 @@ yet:
 
 - ``app/src``: #100
 - ``modules/android/discovery/src/androidTest``: #100
+- ``modules/android/evidence-export/src``: #100
+- ``modules/android/evidence/src``: #100
+- ``modules/android/interests/src``: #100
+- ``modules/android/jurisdictions/src``: #100
 - ``modules/ai``: #51
 - ``modules/data`` and ``connectors``: #140
 
