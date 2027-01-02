@@ -66,18 +66,16 @@ private fun topic(result: ClassifierOutput?): Topic {
     return Topic.Labels(requireNotNull(result.labels) { "an OK classifier result has no labels" })
 }
 
-private fun reason(match: RankedMatch, interest: Interest): MatchReason {
-    return MatchReason(
-        interestId = interest.id,
-        interestText = interest.text,
-        score = match.score,
-        rank = match.rank,
-        uncertain = match.uncertain
-    )
-}
+private fun reason(match: RankedMatch, interest: Interest): MatchReason = MatchReason(
+    interestId = interest.id,
+    interestText = interest.text,
+    score = match.score,
+    rank = match.rank,
+    uncertain = match.uncertain
+)
 
-private fun item(record: DiscoveryRecord, topic: Topic, reason: MatchReason): DiscoveryItem {
-    return DiscoveryItem(
+private fun item(record: DiscoveryRecord, topic: Topic, reason: MatchReason): DiscoveryItem =
+    DiscoveryItem(
         recordId = record.id,
         sourceState = record.sourceState,
         municipality = record.municipality,
@@ -91,4 +89,3 @@ private fun item(record: DiscoveryRecord, topic: Topic, reason: MatchReason): Di
         topic = topic,
         reason = reason
     )
-}

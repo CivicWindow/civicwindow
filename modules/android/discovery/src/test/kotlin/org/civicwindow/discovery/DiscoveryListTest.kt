@@ -142,6 +142,40 @@ class DiscoveryListTest {
     }
 
     @Test
+    fun `the items follow the order of the matches, not of the ids`() {
+        val matches = checkNotNull(matcher.matches)
+        val reversed =
+            matches.reversed().mapIndexed { index, match ->
+                match.copy(rank = index + 1, score = matches[index].score)
+            }
+
+        val items = items(matcher.copy(matches = reversed))
+
+        assertEquals((1..20).map(::fixture), items.map { it.recordId })
+        assertEquals((1..20).toList(), items.map { it.reason.rank })
+    }
+
+    @Test
+    fun `labels keep their given order and uncertain mark`() {
+        val given =
+            listOf(TopicLabel("zoning", 0.91, true), TopicLabel("transportation", 0.12, false))
+        val results = listOf(ClassifierOutput(fixture(1), ModelStatus.OK, given))
+
+        val items = items(results = results)
+
+        assertEquals(Topic.Labels(given), items.single { it.recordId == fixture(1) }.topic)
+    }
+
+    @Test
+    fun `a status that is not OK gives no items, even with matches`() {
+        val missing = matcher.copy(status = ModelStatus.MODEL_MISSING)
+
+        val list = discoveryList(records, classifier, missing, interest)
+
+        assertEquals(DiscoveryList.NotRanked(ModelStatus.MODEL_MISSING), list)
+    }
+
+    @Test
     fun `another interest's result is refused, and the message holds no text`() {
         val other = matcher.copy(interestId = "interest-other")
 
@@ -167,8 +201,11 @@ class DiscoveryListTest {
 
     private fun fixture(number: Int): String = "fixture-" + number.toString().padStart(2, '0')
 
-    private fun items(result: MatcherOutput = matcher): List<DiscoveryItem> {
-        val list = discoveryList(records, classifier, result, interest)
+    private fun items(
+        result: MatcherOutput = matcher,
+        results: List<ClassifierOutput> = classifier
+    ): List<DiscoveryItem> {
+        val list = discoveryList(records, results, result, interest)
         assertIs<DiscoveryList.Items>(list)
         return list.items
     }
