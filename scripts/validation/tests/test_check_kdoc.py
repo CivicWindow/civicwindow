@@ -215,3 +215,88 @@ def test_missing_folder_and_folder_without_kotlin_fail(tmp_path) -> None:
 def test_file_that_cannot_be_read_fails(tmp_path) -> None:
     """Fail when a file that the check cannot read to its end passes."""
     assert run(tmp_path, "/* never closed\nfun a() {}\n") == 2
+
+
+def test_constructor_after_parameters_or_a_supertype_is_the_outer_one() -> None:
+    """Fail when a nested header that has one of them takes the next constructor."""
+    parameters = """
+/** Outer. */
+class Outer() {
+    /** Nested. */
+    class Nested(val a: Int)
+
+    constructor(x: Int) : this() {
+        fun local() = x
+    }
+}
+"""
+    supertype = """
+/** Base. */
+open class Base
+
+/** Outer. */
+class Outer() {
+    /** Nested. */
+    class Nested : Base()
+
+    private constructor(x: Int) : this() {
+        fun local() = x
+    }
+}
+"""
+    assert names(parameters) == []
+    assert names(supertype) == []
+
+
+def test_constructor_after_an_object_is_the_outer_one() -> None:
+    """Fail when an object or companion object takes the next constructor."""
+    named = """
+/** Outer. */
+class Outer() {
+    /** Tag. */
+    object Tag
+
+    constructor(x: Int) : this() {
+        fun local() = x
+    }
+}
+"""
+    companion = """
+/** Outer. */
+class Outer() {
+    /** Shared. */
+    companion object
+
+    constructor(x: Int) : this() {
+        fun local() = x
+    }
+}
+"""
+    assert names(named) == []
+    assert names(companion) == []
+
+
+def test_bare_class_keeps_the_constructor_on_the_next_line() -> None:
+    """Fail when a bare class, generic or not, loses its own constructor."""
+    plain = """
+/** Outer. */
+class Outer {
+    /** Nested. */
+    class Nested
+    constructor(val x: Int) {
+        fun inner() = x
+    }
+}
+"""
+    generic = """
+/** Outer. */
+class Outer {
+    /** Nested. */
+    class Nested<T : Any>
+    constructor(val x: T) {
+        fun inner() = x
+    }
+}
+"""
+    assert names(plain) == ["inner"]
+    assert names(generic) == ["inner"]
