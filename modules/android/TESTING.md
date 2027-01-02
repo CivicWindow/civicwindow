@@ -1,6 +1,6 @@
 # Android/Product testing expectations
 
-**Status:** Test plan. The Android role build is defined in `role-configs/android.properties`; CI runs the full build, not the role build. One device test exists, in `discovery`; CI compiles it and does not run it. `app` has no unit test yet.
+**Status:** Test plan. The Android role build is defined in `role-configs/android.properties`; CI runs the full build, not the role build. Three device tests exist in `app/` and `modules/android/`: two in `app`, one in `discovery`. CI is set to compile them and runs none. `app` has no unit test yet.
 
 **Required concerns:** UI state, privacy, offline downloaded-record behavior, failed/uncertain inference, refresh/retrieval recovery, notification permissions and device behavior.
 
