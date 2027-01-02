@@ -177,7 +177,7 @@ The checks of the `android` role, one command for each CI job (`android-build`, 
 
 `assembleDebugAndroidTest` compiles the device tests; they run by hand on a physical device (see [Physical device setup](#physical-device-setup)). ktlint checks the format of Kotlin files and Android Lint checks Android code. detekt is added later, as the [build-logic README](../../build-logic/README.md) says; no command here runs it.
 
-The KDoc check, a step of `python-checks`, from the repository root: `python scripts/validation/check_kdoc.py modules/android/discovery/src/main`.
+The KDoc check, a step of `python-checks`, from the repository root: `python scripts/validation/check_kdoc.py modules/android/discovery/src/main build-logic contracts`. It also reads the Kotlin that a Gradle build leaves under `build/`, so run it on a tree without build output.
 
 The Python checks (the job `python-checks`), from the `ml` folder. The job checks `ml/`, which the `ai-ml` role owns, the `data-platform` role's `connectors/` and `modules/data/` folders, and the shared `scripts/` folder:
 
