@@ -37,6 +37,10 @@ rootProject.name = "civicwindow"
 val allProjects = listOf(
     ":app",
     ":modules:android:discovery",
+    ":modules:android:interests",
+    ":modules:android:jurisdictions",
+    ":modules:android:evidence",
+    ":modules:android:evidence-export",
     ":contracts",
     ":modules:ai:inference-runtime",
     ":modules:ai:civic-classifier",
