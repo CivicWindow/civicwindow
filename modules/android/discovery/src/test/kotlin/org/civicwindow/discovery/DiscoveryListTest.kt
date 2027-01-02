@@ -89,7 +89,7 @@ class DiscoveryListTest {
         assertEquals("Sample Planning Board", full.bodyName)
         assertEquals("7.01", full.itemIdentifier)
         assertEquals("Sample item 01", full.title)
-        for((number, identifier) in listOf(3 to "EX 0003", 19 to "EX 0019")) {
+        for ((number, identifier) in listOf(3 to "EX 0003", 19 to "EX 0019")) {
             val item = item(number)
             assertEquals("Sample State", item.municipality)
             assertEquals("state", item.jurisdictionKind)
