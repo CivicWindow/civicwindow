@@ -10,7 +10,7 @@ class ZipChoicesTest {
 
     /** Checks that a partial match keeps its mark, a full one has none, and the order stays. */
     @Test
-    fun aPartialMatchKeepsItsMarkInTheMatchersOrder() {
+    fun `keeps a partial match marked, a full one unmarked, and the order`() {
         val expected = ZipChoices.Places(
             listOf(
                 ZipPlace(place("texas"), partial = false),
@@ -23,7 +23,7 @@ class ZipChoicesTest {
 
     /** Checks that the mark and the order come from the matcher, not from the kind of place. */
     @Test
-    fun aPartialStateStaysBeforeAFullCity() {
+    fun `takes the mark and the order from the matcher, not from the kind of place`() {
         val expected = ZipChoices.Places(
             listOf(
                 ZipPlace(place("texas"), partial = true),
@@ -36,32 +36,32 @@ class ZipChoicesTest {
 
     /** Checks that a ZIP code without a supported place has a result that names none. */
     @Test
-    fun anUnsupportedCodeGivesNoSupportedPlace() {
+    fun `gives a ZIP code without a supported place a result that names none`() {
         assertEquals(ZipChoices.NoSupportedPlace, choices(StandInZipMatcher.NO_PLACE))
     }
 
     /** Checks that a text that is no ZIP code has a result of its own. */
     @Test
-    fun aTextThatIsNoZipCodeGivesNotAZipCode() {
+    fun `gives a text that is no ZIP code a result of its own`() {
         assertEquals(ZipChoices.NotAZipCode, choices(StandInZipMatcher.NOT_A_CODE))
     }
 
     /** Checks that an unusable lookup is a fourth result and that the manual list still works. */
     @Test
-    fun anUnusableLookupLeavesTheListUsable() {
+    fun `makes an unusable lookup a fourth result and leaves the manual list working`() {
         assertEquals(ZipChoices.LookupUnusable, choices(StandInZipMatcher.UNUSABLE))
         assertEquals(listOf(place("texas")), PlaceChoice(SUPPORTED_PLACES).choose("texas").chosen)
     }
 
     /** Checks that a candidate off the list is not dropped, also next to one that is on it. */
     @Test
-    fun aCandidateThatIsNotOnTheListGivesLookupUnusable() {
+    fun `does not drop a candidate off the list, also next to one that is on it`() {
         assertEquals(ZipChoices.LookupUnusable, choices(StandInZipMatcher.UNKNOWN_PLACE))
     }
 
     /** Checks that none of the four results holds the typed text. */
     @Test
-    fun noResultHoldsTheTypedText() {
+    fun `keeps the typed text out of all four results`() {
         val texts = listOf(
             StandInZipMatcher.TWO_PLACES,
             StandInZipMatcher.NO_PLACE,

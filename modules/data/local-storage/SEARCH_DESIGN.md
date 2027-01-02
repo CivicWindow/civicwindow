@@ -83,7 +83,7 @@ L332 ships `RecordSearch`'s own vector index only. The adapter that implements c
 
 ## Delete-all and lifetime
 
-`LocalStorageDao.deleteAll` runs, in one transaction, children first: **`record_embedding`, `agenda_item_fts`, `agenda_item`**, then `source_artifact`, `fetch_event`, `interest_profile`, `jurisdiction`. The vectors are `agenda_item`'s children. The full-text table is cleared while its content rows still exist, because an index with a content table reads the content row to remove an entry [GK].
+`LocalStorageDao.deleteAll` runs, in one transaction, children first: **`record_embedding`, `agenda_item_fts`, `agenda_item`**, then `source_artifact`, `fetch_event`, `interest_profile`, `jurisdiction`, `chosen_place`. The vectors are `agenda_item`'s children. The full-text table is cleared while its content rows still exist, because an index with a content table reads the content row to remove an entry [GK].
 
 **An open item:** deleting `agenda_item` then fires Room's delete trigger for entries already removed. Whether that leaves the index sound is unverified; the model and the device test each run FTS4's integrity check after delete-all. The delete line stays, because the offline check needs a delete line for every entity.
 

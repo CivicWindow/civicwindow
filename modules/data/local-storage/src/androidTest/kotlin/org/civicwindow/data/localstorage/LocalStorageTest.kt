@@ -39,7 +39,7 @@ class LocalStorageTest {
     }
 
     @Test
-    fun jurisdictionSelectionIsStoredAndReadBack() = runBlocking {
+    fun jurisdictionIsStoredAndReadBack() = runBlocking {
         storage.storeJurisdiction(Jurisdiction(name = "Example City", kind = "municipal"))
         assertEquals(listOf(Jurisdiction("Example City", "municipal")), storage.listJurisdictions())
     }
@@ -49,6 +49,33 @@ class LocalStorageTest {
         storage.storeJurisdiction(Jurisdiction(name = "Example City"))
         storage.storeJurisdiction(Jurisdiction(name = "Example City"))
         assertEquals(1, storage.listJurisdictions().size)
+    }
+
+    @Test
+    fun chosenPlacesAreStoredOnceAndReadBack() = runBlocking {
+        val town = Jurisdiction(name = "Sample Town", kind = "city")
+        val city = Jurisdiction(name = "Example City", kind = "city")
+        storage.choosePlace(town)
+        storage.choosePlace(city)
+        storage.choosePlace(city.copy(kind = null))
+        assertEquals(listOf(city, town), storage.listChosenPlaces())
+    }
+
+    @Test
+    fun aRecordStoredFirstDoesNotChangeTheChoice() = runBlocking {
+        storage.storeRecord(
+            StoredRecord(
+                municipality = "Example City",
+                sourceId = "559",
+                sourceLink = "https://example.invalid/api/matters/559",
+                retrievedAt = "2026-12-01T10:00:00Z"
+            )
+        )
+        assertTrue(storage.listChosenPlaces().isEmpty())
+        val city = Jurisdiction(name = "Example City", kind = "city")
+        storage.choosePlace(city)
+        assertEquals(listOf(city), storage.listChosenPlaces())
+        assertEquals(listOf(Jurisdiction("Example City")), storage.listJurisdictions())
     }
 
     @Test
@@ -120,6 +147,7 @@ class LocalStorageTest {
 
     @Test
     fun deleteAllLeavesEveryTableEmpty() = runBlocking {
+        storage.choosePlace(Jurisdiction(name = "Example City"))
         storage.storeJurisdiction(Jurisdiction(name = "Example City"))
         storage.storeInterest(Interest(kind = "topic", text = "bus routes"))
         storage.storeRetrieval(
@@ -147,6 +175,7 @@ class LocalStorageTest {
         assertTrue(dao.listSourceArtifacts().isEmpty())
         assertTrue(dao.listAgendaItems().isEmpty())
         assertTrue(database.fetchEventDao().listForSource("examplesource").isEmpty())
+        assertTrue(dao.listChosenPlaces().isEmpty())
     }
 
     // The other tests use a database in memory. This one uses the app's file name, in the test
@@ -157,9 +186,13 @@ class LocalStorageTest {
         val city = Jurisdiction(name = "Example City", kind = "municipal")
         context.deleteDatabase(LocalDatabase.FILE_NAME)
         try {
-            openLocalStorage(context).use { it.storage.storeJurisdiction(city) }
+            openLocalStorage(context).use {
+                it.storage.storeJurisdiction(city)
+                it.storage.choosePlace(city)
+            }
             openLocalStorage(context).use {
                 assertEquals(listOf(city), it.storage.listJurisdictions())
+                assertEquals(listOf(city), it.storage.listChosenPlaces())
             }
         } finally {
             context.deleteDatabase(LocalDatabase.FILE_NAME)

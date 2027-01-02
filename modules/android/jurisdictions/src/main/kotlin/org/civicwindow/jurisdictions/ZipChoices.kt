@@ -25,7 +25,8 @@ sealed interface ZipAnswer {
 }
 
 /**
- * The match of a typed ZIP code, as this module takes it. Data's lookup is connected to it later.
+ * The match of a typed ZIP code, as this module takes it. In the app, `ZipLookupMatcher` connects
+ * Data's lookup to it.
  */
 fun interface ZipMatcher {
     /** Returns the lookup's answer for [typed]. */
