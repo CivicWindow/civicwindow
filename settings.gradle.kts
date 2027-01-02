@@ -41,6 +41,7 @@ val allProjects = listOf(
     ":modules:android:jurisdictions",
     ":modules:android:evidence",
     ":modules:android:evidence-export",
+    ":modules:android:notifications",
     ":contracts",
     ":modules:ai:inference-runtime",
     ":modules:ai:civic-classifier",
