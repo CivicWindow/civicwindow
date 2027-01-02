@@ -58,6 +58,15 @@ Apply the rows in this order; the first that fits wins.
 - With a **supplied** hash, a record whose item fields changed but whose hash did not is taken as identical.
 - There is no unique index; the check and the insert are in one transaction. No schema change: version 1.
 
+## Titles
+
+A title is part of the content hash, so the rule that makes it stands here. The caller applies it before a record reaches this step; this step checks a title and doesn't change it. **A change to either rule needs the agreement of the Data and AI/ML teams.** It changes the hash of every record whose title changes, and each of them is then stored a second time.
+
+- **Cleaning, for every source (L373):** `cleanTitle` replaces each run of white space and line breaks (29 listed characters) with one space and removes one at either end. A title is missing when it is absent, empty after that, or holds half of a character pair. Given several texts, it takes the first that isn't missing.
+- **Legistar (L372):** `legistarTitle` makes the title from the matter's `MatterName` and `MatterTitle`, each cleaned first. It is the name. If the name is missing, it is the matter's title. If the name is only a file number, it is the matter's title too, unless that is missing or itself only a file number: then the name stays. Only a file number means that the whole text is up to six letters, then perhaps a dot, perhaps a space, then five or more digits. With neither, the record is kept without a title.
+
+**Nothing calls `legistarTitle` yet.** The Legistar connector doesn't carry the two fields, and the refresh module that will make the title isn't built.
+
 ## Content hash
 
 A supplied hash is kept. Otherwise SHA-256 over `municipality`, `source_id`, `source_link`, `item_identifier`, `title`, `text`, in that order, each present field as `name=<UTF-8 byte length>:<bytes>` and a line feed. `retrieved_at`, `body_name`, `meeting_date`, `official_page_link` and `jurisdiction_kind` are excluded.
@@ -76,6 +85,7 @@ A supplied hash is kept. Otherwise SHA-256 over `municipality`, `source_id`, `so
 | criterion | how | reach |
 |---|---|---|
 | Link and hash unchanged | `normalization_model.py`, its tests and fixtures; `NormalizerTest.kt` | the model, and the module's unit tests, which the CI job `android-unit-tests` runs |
+| The two title rules | `TitleCleaningTest.kt` and `LegistarTitleTest.kt`, with made-up titles | the module's unit tests, which the CI job `android-unit-tests` runs |
 | Identical inputs give one stored record | the same | the model, and the module's unit tests with a stand-in for the storage, which the CI job `android-unit-tests` runs; the Room query and transaction need a device and have no recorded run |
 | Failed and empty stored differently; each table row holds | the same, `fixtures/normalization_cases.json` | the model, and the module's unit tests, which the CI job `android-unit-tests` runs: rows 1 and 2 with a stand-in for the storage, rows 3 to 5 at the planning step |
 | Records and outcome written together or not at all | the same | the model, and the module's unit tests with a stand-in for the storage, which the CI job `android-unit-tests` runs; the Room transaction needs a device and has no recorded run |
