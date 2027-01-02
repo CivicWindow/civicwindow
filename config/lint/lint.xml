@@ -6,8 +6,7 @@
   Documentation: Android Lint, "Configure lint checks" (the lint.xml file and issue severities).
   The levels these checks guard are the project's SDK levels, declared once in the version catalog.
   open: both check ids come from general knowledge of the Android Lint documentation and are not checked
-  against it; they are checked again at the first build. The target level (36) is below the compile level
-  (37), so the first build also shows whether the out-of-date check fires on the current levels.
+  against it. The target level (36) is below the compile level (37).
 -->
 <lint>
     <!-- Out-of-date target SDK: the target level is behind the newest level Lint knows about. -->

@@ -9,10 +9,6 @@
 // finding) and ktlintFormat (rewrites files; it is not part of `check`). The check covers each
 // project's Kotlin sources and its *.gradle.kts files; build output is excluded.
 //
-// open: the plugin's property names, its task names and its default coverage of *.gradle.kts files,
-// and ktlint 1.8.0 and plugin 14.2.0 with Kotlin 2.4.21 and AGP 9.3.3, are checked again at the
-// first build.
-//
 // Coverage: civicwindow.base applies this plugin, and the civicwindow.android-application,
 // civicwindow.android-library and civicwindow.kotlin-library plugins apply civicwindow.base. The
 // root build files and build-logic itself are not covered by it; review is the check for those
