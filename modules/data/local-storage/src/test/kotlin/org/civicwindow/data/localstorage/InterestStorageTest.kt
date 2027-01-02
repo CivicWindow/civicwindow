@@ -1,6 +1,7 @@
 package org.civicwindow.data.localstorage
 
 import java.io.File
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -118,7 +119,7 @@ class InterestStorageTest {
     }
 
     /** What the interest queries of [LocalStorageDao] would do, over a list. */
-    private class ListStorageDao : LocalStorageDao() {
+    internal class ListStorageDao : LocalStorageDao() {
         private val rows = mutableListOf<InterestProfileEntity>()
         private var lastId = 0L
 
@@ -178,13 +179,17 @@ class InterestStorageTest {
         override suspend fun deleteJurisdictions() = error("not used")
     }
 
-    private class UnusedFilterDao : FilterDao() {
+    internal class UnusedFilterDao : FilterDao() {
         override suspend fun filterByJurisdiction(jurisdictionName: String?) = error("not used")
     }
 
     private class UnusedFetchEventDao : FetchEventDao() {
         override suspend fun listForSource(sourceKey: String) = error("not used")
 
+        override suspend fun listAll() = error("not used")
+
         override suspend fun sourceKeyOf(id: Long) = error("not used")
+
+        override fun newestEventId(): Flow<Long?> = error("not used")
     }
 }

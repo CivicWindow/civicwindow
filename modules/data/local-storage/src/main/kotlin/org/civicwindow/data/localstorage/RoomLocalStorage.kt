@@ -1,5 +1,8 @@
 package org.civicwindow.data.localstorage
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 // DRAFT (L340 Phase A, part J; L333 adds the retrieval log). Written, never compiled. No migration
 // code (version 1).
 //
@@ -70,6 +73,16 @@ class RoomLocalStorage(
         staleAfterSeconds: Long
     ): SourceStatus =
         computeSourceStatus(sourceKey, listOutcomes(sourceKey), now, staleAfterSeconds)
+
+    override suspend fun listSourceStatuses(
+        now: String,
+        staleAfterSeconds: Long
+    ): List<SourceStatus> = fetchEventDao.listAll()
+        .map { toEvent(it) }
+        .groupBy { it.sourceKey }
+        .map { (key, events) -> computeSourceStatus(key, events, now, staleAfterSeconds) }
+
+    override fun newestEvent(): Flow<Long?> = fetchEventDao.newestEventId().distinctUntilChanged()
 
     // The time given as `now` and the threshold do not change which event was the last success.
     override suspend fun lastSuccess(sourceKey: String): String? =
