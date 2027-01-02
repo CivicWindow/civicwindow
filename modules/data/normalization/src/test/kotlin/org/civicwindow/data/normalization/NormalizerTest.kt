@@ -92,6 +92,10 @@ private class FakeStorage :
 
     override suspend fun listJurisdictions(): List<Jurisdiction> = error("not used")
 
+    override suspend fun choosePlace(place: Jurisdiction) = error("not used")
+
+    override suspend fun listChosenPlaces(): List<Jurisdiction> = error("not used")
+
     override suspend fun storeInterest(interest: Interest) = error("not used")
 
     override suspend fun listInterests() = error("not used")

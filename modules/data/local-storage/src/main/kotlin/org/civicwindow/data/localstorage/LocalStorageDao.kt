@@ -6,9 +6,10 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 
-// DRAFT (L329 Phase A; L333 adds the fetch_event insert, storeRetrievalRows and its delete line;
-// L330 makes the record insert inside storeRetrievalRows insert-if-absent; L332 adds the delete
-// lines of record_embedding and agenda_item_fts). Written, never compiled.
+// L329; L333 adds the fetch_event insert, storeRetrievalRows and its delete line; L330 makes the
+// record insert inside storeRetrievalRows insert-if-absent; L332 adds the delete lines of
+// record_embedding and agenda_item_fts; L311 adds the calls for chosen_place. STORAGE_DESIGN.md
+// says what is tested and what isn't.
 //
 // deleteAll() is the one call that deletes everything the app keeps. It runs one
 // `DELETE FROM <table>` query per entity, in one transaction, children first. The offline check
@@ -30,6 +31,15 @@ abstract class LocalStorageDao {
 
     @Query("SELECT * FROM jurisdiction ORDER BY name")
     abstract suspend fun listJurisdictions(): List<JurisdictionEntity>
+
+    @Insert
+    abstract suspend fun insertChosenPlace(row: ChosenPlaceEntity)
+
+    @Query("SELECT * FROM chosen_place WHERE name = :name")
+    abstract suspend fun findChosenPlace(name: String): ChosenPlaceEntity?
+
+    @Query("SELECT * FROM chosen_place ORDER BY name")
+    abstract suspend fun listChosenPlaces(): List<ChosenPlaceEntity>
 
     @Insert
     abstract suspend fun insertInterest(row: InterestProfileEntity): Long
@@ -91,6 +101,9 @@ abstract class LocalStorageDao {
     @Query("DELETE FROM jurisdiction")
     abstract suspend fun deleteJurisdictions()
 
+    @Query("DELETE FROM chosen_place")
+    abstract suspend fun deleteChosenPlaces()
+
     /**
      * Finds the jurisdiction by name or creates it, in one transaction. The unique index on
      * `jurisdiction.name` (Entities.kt) backs the "same name changes nothing" rule.
@@ -102,6 +115,14 @@ abstract class LocalStorageDao {
             return existing.id
         }
         return insertJurisdiction(JurisdictionEntity(name = name, kind = kind))
+    }
+
+    /** Saves a chosen place, in one transaction. A name that is there already stays as it is. */
+    @Transaction
+    open suspend fun storeChosenPlaceRow(row: ChosenPlaceEntity) {
+        if (findChosenPlace(row.name) == null) {
+            insertChosenPlace(row)
+        }
     }
 
     /**
@@ -170,7 +191,8 @@ abstract class LocalStorageDao {
 
     /**
      * Deletes every table, children first: `record_embedding`, `agenda_item_fts`, `agenda_item`,
-     * `source_artifact`, `fetch_event`, `interest_profile`, `jurisdiction` (L332's order).
+     * `source_artifact`, `fetch_event`, `interest_profile`, `jurisdiction` (L332's order), and
+     * last `chosen_place`, which no other table refers to.
      */
     @Transaction
     open suspend fun deleteAll() {
@@ -181,5 +203,6 @@ abstract class LocalStorageDao {
         deleteFetchEvents()
         deleteInterestProfiles()
         deleteJurisdictions()
+        deleteChosenPlaces()
     }
 }
