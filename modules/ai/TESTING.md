@@ -1,6 +1,6 @@
 # AI/ML testing expectations
 
-**Status:** Test plan; no executable role build exists yet.
+**Status:** Test plan. The AI/ML role build is defined in `role-configs/ai-ml.properties`, and its modules have unit tests. No model has run through them.
 
 **Required concerns:** Taxonomy/label provenance, preprocessing, model interfaces, held-out evaluation, mobile latency/memory and real-device inference where applicable.
 

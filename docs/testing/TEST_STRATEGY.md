@@ -59,7 +59,7 @@ On every pull request into `dev` or `main`, CI runs `testDebugUnitTest`, `assemb
 | layer | where it lives | command | note |
 |---|---|---|---|
 | unit, Kotlin on Android | `src/test/kotlin/` | `testDebugUnitTest`, for example `:app:testDebugUnitTest` | part of `check` |
-| unit, Kotlin JVM | `src/test/kotlin/` in `:contracts` and `:modules:data:legistar`, and `build-logic/src/test/kotlin/` | `test` | `:contracts` has a contract test and its examples in `src/test/`; its `src/main` is empty by design. `build-logic` is an included build with its own `test` task; the root build calls it as `:build-logic:test` |
+| unit, Kotlin JVM | `src/test/kotlin/` in `:contracts` and `:modules:data:legistar`, and `build-logic/src/test/kotlin/` | `test` | `:contracts` has a contract test and its examples, and tests of its Kotlin code, in `src/test/`; its `src/main` holds the Kotlin form of the ML result contract v0.1 and the vector index interface. `build-logic` is an included build with its own `test` task; the root build calls it as `:build-logic:test` |
 | unit, Python | `ml/tests/` | `pytest`, run from `ml/` | |
 | contract, producer and consumer | `tests/contracts/` | none yet | planned |
 | integration | `tests/integration/` | none yet | planned |

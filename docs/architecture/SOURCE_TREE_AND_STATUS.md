@@ -7,7 +7,7 @@ CivicWindow/                         Current single source root
 ├── .github/                         Issue, review and CI controls (the CI workflows run on every pull request into dev and main)
 ├── governance/                      Shared policies for every role
 ├── schemas/                         Shared versioned data definitions (civic record, ML results)
-├── contracts/                       Shared code interfaces (contract pages; no Kotlin interfaces yet)
+├── contracts/                       Shared code interfaces (contract pages; Kotlin only for the ML results and the vector index)
 ├── docs/                            Shared product, design, technical, operations
 ├── role-configs/                    Role build files, one per role
 ├── app/                             Android host, minimal first screen
@@ -24,14 +24,14 @@ CivicWindow/                         Current single source root
 └── dist/                            Local generated output; excluded from Git
 ```
 
-The 14 feature areas are already represented as directories. Every feature has `src/main` and `src/test`; Android areas also have `src/androidTest`. The Android app has the same three source/test tiers. `contracts/src/main/kotlin/org/civicwindow/contracts` and `contracts/src/test` reserve the common interface locations. These locations contain directory markers only until approved code and tests exist; `app/` and `modules/android/discovery/` (a first minimal source), `modules/ai/inference-runtime/`, the four modules in `modules/data/` and `contracts/src/test` already hold code or tests.
+The 14 feature areas are already represented as directories. Every feature has `src/main` and `src/test`; Android areas also have `src/androidTest`. The Android app has the same three source/test tiers. `contracts/src/main/kotlin/org/civicwindow/contracts` and `contracts/src/test` reserve the common interface locations. These locations contain directory markers only until approved code and tests exist; `app/` and `modules/android/discovery/` (a first minimal source), `modules/ai/inference-runtime/`, `modules/ai/civic-classifier/`, `modules/ai/semantic-matcher/`, the four modules in `modules/data/`, `contracts/src/main` and `contracts/src/test` already hold code or tests.
 
 | Layer | Present now | Still required to make it operational |
 |---|---|---|
 | Shared rules and project overview | Initial meaningful Markdown documents | Ratification and owner review |
-| Schemas and Kotlin contracts | Schemas for the civic record and the ML results; the contract pages [civic record](../../contracts/civic_record_contract.md), [interest profile](../../contracts/interest_profile_contract.md) and [ML result](../../contracts/ml_result_contract.md), each with its status in its status line; no Kotlin interfaces | Agreed fields, interface behavior, versions and validation |
+| Schemas and Kotlin contracts | Schemas for the civic record and the ML results; the contract pages [civic record](../../contracts/civic_record_contract.md), [interest profile](../../contracts/interest_profile_contract.md) and [ML result](../../contracts/ml_result_contract.md), each with its status in its status line; Kotlin only for the ML results and the vector index | Agreed fields, interface behavior, versions and validation |
 | Role environments | Ownership and process documentation; the `.properties` role files in `role-configs/` (project lists) | The rest of each role profile (owned source, tools, check commands), accepted inputs, clean-checkout proof |
-| Feature areas | 14 definitions and source directories; `discovery` (minimal), `inference-runtime` and the four data modules have source, tests and a build file | Code, module manifests, tests and accepted dependencies |
+| Feature areas | 14 definitions and source directories; `discovery` (minimal), `inference-runtime`, `civic-classifier`, `semantic-matcher` and the four data modules have source, tests and a build file | Code, module manifests, tests and accepted dependencies |
 | Git collaboration | The published repository with its branch rules and review controls; GitHub issues and the organization Project as the tracker; the CI workflows in `.github/workflows/` | Role views: the recorded sparse checkout paths of each role (see the [worktree guide](../operations/WORKTREE_GUIDE.md)) |
 | Release and distribution | Process documentation, local `dist/` | Real candidate manifest, builds, checks, hashes and retained artifacts |
 | Faculty cloud folder | Mapping described in planning | Chosen service, approved snapshots, sharing and submitted link |
