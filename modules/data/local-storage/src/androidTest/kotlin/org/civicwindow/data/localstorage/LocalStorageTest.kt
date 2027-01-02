@@ -3,7 +3,11 @@ package org.civicwindow.data.localstorage
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -143,5 +147,43 @@ class LocalStorageTest {
         assertTrue(dao.listSourceArtifacts().isEmpty())
         assertTrue(dao.listAgendaItems().isEmpty())
         assertTrue(database.fetchEventDao().listForSource("examplesource").isEmpty())
+    }
+
+    // The other tests use a database in memory. This one uses the app's file name, in the test
+    // package's own folder, and deletes that file before and after.
+    @Test
+    fun aStoredJurisdictionIsThereAfterTheFileIsOpenedAgain() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val city = Jurisdiction(name = "Example City", kind = "municipal")
+        context.deleteDatabase(LocalDatabase.FILE_NAME)
+        try {
+            openLocalStorage(context).use { it.storage.storeJurisdiction(city) }
+            openLocalStorage(context).use {
+                assertEquals(listOf(city), it.storage.listJurisdictions())
+            }
+        } finally {
+            context.deleteDatabase(LocalDatabase.FILE_NAME)
+        }
+    }
+
+    // The event is stored while the flow is being collected, so the second value can only come
+    // from the database's own notice of the write.
+    @Test
+    fun aNewEventGivesANewValue() = runBlocking {
+        val log: RetrievalLog =
+            RoomLocalStorage(database.dao(), database.filterDao(), database.fetchEventDao())
+        val event = FetchEvent(
+            sourceKey = "examplesource",
+            finishedAt = "2026-12-01T10:00:00Z",
+            outcome = RetrievalOutcome.EMPTY_SUCCESS
+        )
+        var stored: Long? = null
+        val seen = withTimeout(10_000) {
+            log.newestEvent()
+                .onEach { if (it == null) stored = log.recordOutcome(event) }
+                .take(2)
+                .toList()
+        }
+        assertEquals(listOf(null, stored), seen)
     }
 }

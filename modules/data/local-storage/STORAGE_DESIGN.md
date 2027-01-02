@@ -73,6 +73,7 @@ Column types are [P]: text for strings and for the time and hash fields (the L32
 - **A jurisdiction selection** is a stored `jurisdiction` row. No column marks "selected"; the SDD names none (see Open questions).
 - **An interest** is one `interest_profile` row. Its identifier is the row's `id` as text: `storeInterest` returns it, and `listInterests` gives it with each interest. `changeInterest` replaces the kind and text of one interest and keeps the identifier; `removeInterest` deletes one interest and no other. Both return `false`, and change nothing, when no stored interest has the identifier. The key is `AUTOINCREMENT`, so an identifier isn't given to a second interest, also not after `deleteAll`. An interest whose kind or text breaks a rule of section 2 of the [interest profile contract](../../../contracts/interest_profile_contract.md) is refused before anything is written, on storing and on changing: `InterestRefusedException` names the rule and holds no part of the kind or the text.
 - **`deleteAll`** runs one `DELETE FROM <table>` query for each of the seven tables in one transaction, children first (`record_embedding`, `agenda_item_fts`, `agenda_item`, `source_artifact`, `fetch_event`, `interest_profile`, `jurisdiction`). The two search tables come before `agenda_item` (L332): the vectors are its children, and the full-text table reads its content rows to remove an entry [GK]. **Rule:** every entity has a delete line. The offline check compares the two sets and fails when a table has none, so a table added later cannot be left out.
+- **Opening the storage (L397).** `openLocalStorage(context)` opens the app's database file, `LocalDatabase.FILE_NAME`, and returns an `AppStorage`: `storage` (`LocalStorage`), `log` (`RetrievalLog`) and `search` (`RecordSearch`, [SEARCH_DESIGN.md](SEARCH_DESIGN.md)) over that one file. No type of Room stands in its signature, so a module that depends on this one needs no Room. Each call opens the file anew: the app calls it once, and its application object keeps the instance. The device test that closes the file and opens it again hasn't been run.
 
 ## Versioning
 
@@ -91,7 +92,7 @@ Room schema **version 1**, `exportSchema = true`, **no migration code** (ruling 
 
 ## Dependencies
 
-AndroidX Room 2.8.5, the baseline. Room's runtime, its annotation processor (through KSP) and, for the instrumented tests, Room's testing artifact are declared by the module's build file. The other test libraries (AndroidX test, JUnit 4) are to come from the testing convention plugin that the module's base plugin applies. The build file declares no coroutines library, and the module compiles without one. No version is written in this module.
+AndroidX Room 2.8.5, the baseline. Room's runtime, its annotation processor (through KSP) and, for the instrumented tests, Room's testing artifact are declared by the module's build file. The other test libraries (AndroidX test, JUnit 4) are to come from the testing convention plugin that the module's base plugin applies. The build file declares the coroutines library as `api`, because `RetrievalLog.newestEvent` returns a `Flow`: a module that depends on this one gets that type with it. No version is written in this module.
 
 ## Checks and evidence
 
