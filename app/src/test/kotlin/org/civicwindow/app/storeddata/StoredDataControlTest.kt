@@ -144,6 +144,8 @@ class StoredDataControlTest {
             control.ask()
 
             assertEquals(DeletionResult.SomethingLeft(setOf(kind)), control.confirm())
+            assertEquals(DeletionResult.NotAsked, control.confirm())
+            assertEquals(1, storage.deleteCalls)
         }
     }
 
@@ -156,6 +158,8 @@ class StoredDataControlTest {
             control.ask()
 
             assertEquals(DeletionResult.NotChecked, control.confirm())
+            assertEquals(DeletionResult.NotAsked, control.confirm())
+            assertEquals(1, storage.deleteCalls)
             assertTrue(control.ask())
         }
     }
@@ -168,6 +172,8 @@ class StoredDataControlTest {
         control.ask()
 
         assertFailsWith<CancellationException> { control.confirm() }
+        assertEquals(DeletionResult.NotAsked, control.confirm())
+        assertEquals(1, storage.deleteCalls)
         assertTrue(control.ask())
     }
 
@@ -181,6 +187,7 @@ class StoredDataControlTest {
             assertFailsWith<CancellationException> { control.stored() }
             control.ask()
             assertFailsWith<CancellationException> { control.confirm() }
+            assertEquals(DeletionResult.NotAsked, control.confirm())
             assertEquals(1, storage.deleteCalls)
             assertTrue(control.ask())
         }
