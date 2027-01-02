@@ -1,13 +1,13 @@
 # Interface record: civic record
 
-**Status:** Draft v0.2. Not approved. Evidence marks: a source line is cited; **[P]** is the drafter's proposal. The behavior is in `contracts/civic_record_contract.md`; the fields are in `schemas/civic_record/civic_record.schema.json`. Every example is synthetic and shows nothing about a real source.
+**Status:** Approved as v0.2, the same as the contract: see the status line of `contracts/civic_record_contract.md`. Evidence marks: a source line is cited; **[P]** is the drafter's proposal. The behavior is in `contracts/civic_record_contract.md`; the fields are in `schemas/civic_record/civic_record.schema.json`. Every example is synthetic and shows nothing about a real source.
 
 This record has the parts `docs/api-contracts/README.md` line 5 lists.
 
 | Part | Content |
 |---|---|
 | **Producer** | Connectors under Data Integration/Platform (`connectors/`, `modules/data/`). Real records were seen from two sources: the Legistar Web API (L323) and Open States (L325). Author: Data Integration/Platform |
-| **Consumers** | The tickets the row says L327 blocks: L114, L231, L328, L329 and L330 (`DATA_WORK_MAP.csv`, row L327). Required reviewers: the Android/Product and AI/ML leads (`docs/operations/OWNERSHIP_AND_COVERAGE.md` line 13). No source states what a consumer needs beyond the row's field list |
+| **Consumers** | The tickets the row says L327 blocks: L114, L231, L328, L329 and L330 (`DATA_WORK_MAP.csv`, row L327). Required reviewers: the Android/Product and AI/ML leads (`docs/operations/OWNERSHIP_AND_COVERAGE.md` line 13). The two reviews on #470 ask for no field beyond the row's list for v0.2 |
 | **Version** | v0.2: the last path part of the schema's `$id`. A change that adds an optional field raises the minor number [P]; anything else is breaking (`governance/SCHEMA_VERSIONING.md` line 5) |
 | **Sample valid payloads** | `schemas/civic_record/examples/civic_record_valid_api_source.json` (API source, the four fields L323 stored), `civic_record_valid_document_source.json` (document source, all fields; synthetic, though L324 now has results) and `civic_record_valid_item_identifier_space.json` (an item identifier with one inner space) |
 | **Sample invalid payloads** | `civic_record_invalid_*.json`, nine files: missing source link, missing source ID, missing retrieval time, missing municipality, link not HTTPS, empty source ID, retrieval time not UTC, unknown field, item identifier with a repeated space. Each has one defect |
@@ -28,4 +28,4 @@ Official links and source IDs always travel with the record (row L327). The sour
 - The official page's source and form: L328.
 - The document source's real shape. L324 has results (`docs/data/AGENDA_SOURCE_TERMS.md`), but example (2) is still synthetic, so the schema should be rechecked against those results.
 - Kotlin contract types: BL-PRJ-007.
-- Approval: the Android/Product and AI/ML leads, on the pull request (row L327, "Verified by").
+- Approval: the Android/Product and AI/ML leads, on the pull request (row L327, "Verified by"). For v0.2 it is given, on #470: see the status line of `contracts/civic_record_contract.md`.
