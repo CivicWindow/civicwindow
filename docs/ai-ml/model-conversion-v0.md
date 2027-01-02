@@ -114,4 +114,4 @@ These are the direct packages of the optional `conversion` extra in `ml/pyprojec
 - The reading of the licence pages was not legal advice. The Gemma Terms of Use and the page "Intended use statement" were not read.
 - The version of uv that ran the conversion is not recorded in the run's log.
 - The commit that the run used is not recorded in the run's log. The row "Commit" in the table "The run" says which script it is taken to be.
-- The fault in torch's math library is still there. The test and the script make one small call first so as not to meet it; the script has not been run since that call was added. Whether an exporter computed a constant in a faulty first call and wrote it into a converted file was not looked at.
+- The fault in torch's math library is still there. The test and the script make one small call first so as not to meet it; the script has been run with that call ([cross-test](../testing/CROSS_TEST_MONTH_1.md), section 2). Whether an exporter computed a constant in a faulty first call and wrote it into a converted file was not looked at.

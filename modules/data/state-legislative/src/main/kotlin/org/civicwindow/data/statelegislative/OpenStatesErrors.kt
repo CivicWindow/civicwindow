@@ -20,9 +20,6 @@ object FailureClass {
      */
     const val IDENTIFIER_WHITESPACE = "identifier_whitespace"
 
-    /** OP-1 (CONNECTOR_DESIGN.md): a title the L327 pattern refuses; never repaired. */
-    const val TITLE_SHAPE = "title_shape"
-
     /** No column map, or a header that lacks or repeats a mapped name; never by position. */
     const val BULK_UNMAPPED = "bulk_unmapped"
     const val BAD_ENTRY = "bad_entry"

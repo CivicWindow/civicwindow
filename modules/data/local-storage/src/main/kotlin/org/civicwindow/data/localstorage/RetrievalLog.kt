@@ -3,6 +3,7 @@ package org.civicwindow.data.localstorage
 import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeParseException
+import kotlinx.coroutines.flow.Flow
 
 // DRAFT (L333 Phase A). Written, never compiled. No network import.
 //
@@ -72,6 +73,22 @@ interface RetrievalLog {
 
     /** The status of one source at `now`, with the caller's staleness threshold. */
     suspend fun sourceStatus(sourceKey: String, now: String, staleAfterSeconds: Long): SourceStatus
+
+    /**
+     * The status of each source that has an event in the log, by the rules of [sourceStatus], in
+     * the order of the keys. A source that was never asked has no event and isn't in the list. An
+     * empty log gives an empty list.
+     */
+    suspend fun listSourceStatuses(now: String, staleAfterSeconds: Long): List<SourceStatus>
+
+    /**
+     * The number of the newest event, or null while the log is empty: once at the start, and
+     * again after each new event. Events in quick succession can come as one value. It says only
+     * that the statuses may have changed, so the caller then asks [listSourceStatuses]. A status
+     * also grows old with time alone, and this flow gives nothing then: a screen that stays open
+     * asks again with the time of that moment.
+     */
+    fun newestEvent(): Flow<Long?>
 
     /** The time of the source's last success, or null when it never succeeded. */
     suspend fun lastSuccess(sourceKey: String): String?

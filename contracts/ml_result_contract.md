@@ -1,8 +1,8 @@
 # ML result contract (classifier and matcher), v0.1
 
-**Status:** draft. Not approved, not built. It needs both leads' approval on its pull request (#31), and the Android/Product lead's review as consumer before the modules that use it merge.
+**Status:** approved. The AI/ML lead and, as its consumer, the Android/Product lead approved v0.1 on pull request #218 (issue #31). What is marked proposed, and section 8, stay open. The two modules that produce these results come with issue #38.
 **Author:** AI/ML lead. **Required reviewers:** Android/Product and AI/ML leads; `contracts/` is reviewed by all three teams (`.github/CODEOWNERS`).
-**Builds on:** the civic record contract (`contracts/civic_record_contract.md`), itself a draft.
+**Builds on:** the civic record contract (`contracts/civic_record_contract.md`); its status line says where it stands.
 
 Schemas: `schemas/ml_result/classifier_result.schema.json`, `schemas/ml_result/matcher_result.schema.json`. Examples: `schemas/ml_result/examples/`. Checker: `schemas/ml_result/check_ml_result.py`. Test: `ml/tests/test_ml_result_contract.py`. Bracketed codes ("AC A2") name the acceptance items of the audit checklist.
 
@@ -45,7 +45,7 @@ Producers: `modules/ai/civic-classifier` and `modules/ai/semantic-matcher`. Cons
 
 **Outputs:** a `NaN` or infinite model output gives `inference_failed` and no list. A `confidence` outside [0, 1] gives `inference_failed`; the classifier has no clamp.
 
-**Precision (proposed):** every written `confidence`, `score` and `threshold` is rounded to **6 decimals, half to even**. **The rounding comes after the clamp** (section 5): a score within the tolerance is first set to the bound, and the bound is then written. **Compare as written:** `uncertain`, order, ties and rank follow the rounded numbers the result writes. The schema and the checker do not check the decimal count; the producers' tests do.
+**Precision (proposed):** every written `confidence`, `score` and `threshold` is rounded to **6 decimals, half to even**. **The rounding comes after the clamp** (section 5): a score within the tolerance is first set to the bound, and the bound is then written. **Compare as written:** `uncertain`, order, ties and rank follow the rounded numbers the result writes. The schema and the checker do not check the decimal count; that is left to the producers' tests.
 
 ## 4. Classifier result (AC A2, A4, C2 to C5)
 | field | type | required | rule |
@@ -64,7 +64,7 @@ Producers: `modules/ai/civic-classifier` and `modules/ai/semantic-matcher`. Cons
 
 An uncertain label is shown as uncertain or withheld from automated topic claims, and the source record stays inspectable. No screen recomputes `uncertain`. `labels: []` with `ok` means the model ran and reports no topic.
 
-**Label set and threshold:** the label set is the one of the taxonomy version in `taxonomy_version`; [version v1](../ml/taxonomy/civic-topics-v1.md) has thirteen topics. The examples' `topic_a`, `topic_b`, `topic_c` and `pending-L111` are placeholders. **This contract fixes no threshold value:** it comes from evaluation (#34); `0.5` in the examples is a placeholder (AC A5).
+**Label set and threshold:** the label set is the one of the taxonomy version in `taxonomy_version`; [version v1](../ml/taxonomy/civic-topics-v1.md) has thirteen topics; it is still proposed, and its own page carries its status. The examples' `topic_a`, `topic_b`, `topic_c` and `pending-L111` are placeholders. **This contract fixes no threshold value:** it comes from evaluation (#34); `0.5` in the examples is a placeholder (AC A5).
 
 Example:
 ```json
@@ -98,7 +98,7 @@ One result answers one interest.
 - **Order:** score descending; equal scores by `record.id`, ascending in **UTF-16 code-unit order**, Kotlin's `String.compareTo` (code-point order is not used). The checker's key is the id's UTF-16BE bytes. The checker refuses, as `id_not_scalar`, any string at a path in its `SCALAR_ID_PATHS` list that holds an unpaired UTF-16 surrogate. The list names every record id and every label id; a test keeps it equal to the schemas. A deterministic tiebreak only: nothing parses an id or reads meaning into its order. Ranks stay distinct.
 - **Uncertain match:** possible in the shape. No cut is measured yet, so a producer leaves both fields out. **Absent means "not assessed", not confident.**
 - **Clamp (producer rule):** a score within **1e-4** outside [-1, 1] is set to the bound; further out is `inference_failed`. A written score is always inside [-1, 1].
-- **Vectors (producer rule):** each stored record vector carries both `sha256` and `companions_sha256` of what made it. Only vectors whose pair equals the loaded model's pair are ranked; others are re-embedded or left unranked, never ranked under the new hashes. The schema cannot check this; the matcher's and the index's tests do.
+- **Vectors (producer rule):** each stored record vector carries both `sha256` and `companions_sha256` of what made it. Only vectors whose pair equals the loaded model's pair are ranked; others are re-embedded or left unranked, never ranked under the new hashes. The schema cannot check this; that is left to the matcher's and the index's tests.
 
 Example:
 ```json
