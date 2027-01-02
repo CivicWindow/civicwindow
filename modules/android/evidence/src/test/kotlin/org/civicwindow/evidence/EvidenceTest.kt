@@ -20,9 +20,9 @@ class EvidenceTest {
 
     private fun compare(
         excerpt: String,
-        link: String = LINK,
+        link: String? = LINK,
         text: String? = TEXT,
-        storedLink: String = LINK
+        storedLink: String? = LINK
     ): EvidenceResult =
         compareEvidence(ShownEvidence(excerpt, link), StoredEvidence(text, storedLink))
 
@@ -112,6 +112,35 @@ class EvidenceTest {
         val result = compare("sample library plan", link = link, storedLink = link)
 
         assertEquals(EvidenceResult.Match, result)
+    }
+
+    @Test
+    fun `finds no fault of the link when the record has none and none is shown`() {
+        val result = compare("sample library plan", link = null, storedLink = null)
+
+        assertEquals(EvidenceResult.Match, result)
+        assertTrue(result.accepted)
+    }
+
+    @Test
+    fun `reports a broken link for a shown link when the record has none`() {
+        assertEquals(broken, compare("sample library plan", storedLink = null))
+        assertEquals(broken, compare("sample library plan", link = "", storedLink = null))
+    }
+
+    @Test
+    fun `reports a broken link when the link of the record is not shown`() {
+        assertEquals(broken, compare("sample library plan", link = null))
+        assertEquals(broken, compare("sample library plan", link = null, storedLink = ""))
+    }
+
+    @Test
+    fun `reports only the excerpt when there is no link on either side`() {
+        val other = compare("another text", link = null, storedLink = null)
+        val noText = compare("sample library plan", link = null, text = null, storedLink = null)
+
+        assertEquals(mismatched, other)
+        assertEquals(mismatched, noText)
     }
 
     @Test
