@@ -23,6 +23,7 @@ android {
 
 dependencies {
     implementation(project(":modules:android:discovery"))
+    implementation(project(":modules:data:local-storage"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.ui)
 }
