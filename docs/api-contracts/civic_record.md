@@ -1,6 +1,6 @@
 # Interface record: civic record
 
-**Status:** Draft v0.2. Not approved. Evidence marks: a source line is cited; **[P]** is the drafter's proposal. The behavior is in `contracts/civic_record_contract.md`; the fields are in `schemas/civic_record/civic_record.schema.json`. Every example is synthetic and shows nothing about a real source.
+**Status:** Approved as v0.2, the same as the contract: see the status line of `contracts/civic_record_contract.md`. Evidence marks: a source line is cited; **[P]** is the drafter's proposal. The behavior is in `contracts/civic_record_contract.md`; the fields are in `schemas/civic_record/civic_record.schema.json`. Every example is synthetic and shows nothing about a real source.
 
 This record has the parts `docs/api-contracts/README.md` line 5 lists.
 
@@ -28,4 +28,4 @@ Official links and source IDs always travel with the record (row L327). The sour
 - The official page's source and form: L328.
 - The document source's real shape. L324 has results (`docs/data/AGENDA_SOURCE_TERMS.md`), but example (2) is still synthetic, so the schema should be rechecked against those results.
 - Kotlin contract types: BL-PRJ-007.
-- Approval: the Android/Product and AI/ML leads, on the pull request (row L327, "Verified by").
+- Approval: the Android/Product and AI/ML leads, on the pull request (row L327, "Verified by"). For v0.2 it is given: see the status line of `contracts/civic_record_contract.md`.
