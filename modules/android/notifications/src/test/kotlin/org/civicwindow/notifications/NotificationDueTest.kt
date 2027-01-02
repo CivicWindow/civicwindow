@@ -33,7 +33,9 @@ class NotificationDueTest {
 
     @Test
     fun `gives each id once`() {
-        val result = due(listOf(match("record-1"), match("record-2"), match("record-1")))
+        val again = RefreshedRecord("record-1", listOf("interest-2"), false)
+
+        val result = due(listOf(match("record-1"), match("record-2"), again))
 
         assertEquals(records("record-1", "record-2"), result)
     }
