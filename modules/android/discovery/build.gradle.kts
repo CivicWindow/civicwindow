@@ -4,9 +4,9 @@
 // `android-static-analysis` job of CI, which runs for `dev` and `main`; detekt is added later.
 //
 // The discovery feature module: an Android library with Jetpack Compose. It depends on the
-// contracts project and on Data's local-storage module, for the status of a source. Every version
-// comes from the version catalog and the Compose Bill of Materials (ADR-0007, rule 1), so none is
-// written here.
+// contracts project and on Data's local-storage module, for the status of a source and the search
+// of the stored records. Every version comes from the version catalog and the Compose Bill of
+// Materials (ADR-0007, rule 1), so none is written here.
 
 plugins {
     id("civicwindow.android-library")
