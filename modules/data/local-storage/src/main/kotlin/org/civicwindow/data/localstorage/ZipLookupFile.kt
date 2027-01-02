@@ -1,5 +1,6 @@
 package org.civicwindow.data.localstorage
 
+import java.nio.charset.CharacterCodingException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -12,6 +13,12 @@ import kotlinx.serialization.json.doubleOrNull
 private const val PACKED_FILE = "/civicwindow/zip_lookup.json"
 private const val LOOKUP_FORMAT = "civicwindow-zip-lookup"
 private const val LOOKUP_VERSION = "v0.1"
+
+// What JSON allows without quotes, and what it allows inside them.
+private val UNQUOTED = Regex(
+    "true|false|null|-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?"
+)
+private val QUOTED = Regex("[^\\x00-\\x1F]*")
 
 /**
  * What the ZIP lookup file holds. [places] is the list of the supported places, in the order of
@@ -35,11 +42,18 @@ class ZipLookupFile internal constructor(
  * empty, not JSON, of another format or version, or does not hold together. That never means that
  * no place is supported.
  */
-fun readZipLookup(): ZipLookupFile = parseZipLookup(packedZipLookup()?.decodeToString())
+fun readZipLookup(): ZipLookupFile = parseZipLookup(packedZipLookup()?.let(::utf8TextOf))
 
 /** The bytes of the packed file, or null when it is missing. */
 internal fun packedZipLookup(): ByteArray? =
     ZipLookup::class.java.getResourceAsStream(PACKED_FILE)?.use { it.readBytes() }
+
+/** The bytes as text, or null when a byte isn't UTF-8. */
+internal fun utf8TextOf(bytes: ByteArray): String? = try {
+    bytes.decodeToString(throwOnInvalidSequence = true)
+} catch (_: CharacterCodingException) {
+    null
+}
 
 internal fun parseZipLookup(text: String?): ZipLookupFile {
     val root = usable(treeOf(usable(text)) as? JsonObject)
@@ -61,9 +75,20 @@ internal fun parseZipLookup(text: String?): ZipLookupFile {
 }
 
 private fun treeOf(text: String): JsonElement? = try {
-    Json.parseToJsonElement(text)
+    Json.parseToJsonElement(text).takeIf(::isStrict)
 } catch (_: SerializationException) {
     null
+}
+
+/**
+ * True when each value is one that JSON allows. The library also reads unquoted words, numbers
+ * such as `.5`, and a raw tab or line break inside quotes. No text of this file needs a tab or a
+ * line break, so an escaped one is refused as well.
+ */
+private fun isStrict(element: JsonElement): Boolean = when (element) {
+    is JsonArray -> element.all(::isStrict)
+    is JsonObject -> element.all { (key, value) -> QUOTED.matches(key) && isStrict(value) }
+    is JsonPrimitive -> (if (element.isString) QUOTED else UNQUOTED).matches(element.content)
 }
 
 private fun placeOf(item: JsonElement): ZipPlace {

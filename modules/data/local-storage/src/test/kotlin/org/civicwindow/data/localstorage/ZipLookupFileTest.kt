@@ -64,6 +64,18 @@ class ZipLookupFileTest {
     }
 
     @Test
+    fun `a file that is not strict JSON in UTF-8 is unavailable`() {
+        unavailable("an unquoted word", sample().replace("\"made-up.md\"", "made-up.md"))
+        unavailable("a share without its zero", sample().replace("0.5", ".5"))
+        unavailable("a raw tab in a text", sample().replace("Notice.", "Notice.\t"))
+        unavailable("text after the object", sample() + "x")
+        val bytes = sample().encodeToByteArray()
+        assertEquals(sample(), utf8TextOf(bytes))
+        bytes[bytes.indexOf('N'.code.toByte())] = 0xFF.toByte()
+        unavailable("a byte that is not UTF-8", utf8TextOf(bytes))
+    }
+
+    @Test
     fun `another format or version is unavailable`() {
         unavailable("format", sample().replace("civicwindow-zip-lookup", "another"))
         unavailable("version", sample().replace("v0.1", "v0.2"))
