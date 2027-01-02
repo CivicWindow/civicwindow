@@ -1,6 +1,6 @@
 # AI/ML subsystem
 
-**Status:** Ownership map; implementation and build modules are not present yet.
+**Status:** Ownership map; the build modules `inference-runtime`, `civic-classifier` and `semantic-matcher` are present, with code and unit tests, but no model or real runtime engine yet.
 
 **Owned areas:** `modules/ai/ and ml/`. On-device civic classification, semantic matching, inference adapters, taxonomy, data preparation, training, evaluation and model conversion.
 
