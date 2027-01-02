@@ -127,12 +127,11 @@ suspend fun searchStoredRecords(
     return SearchOutcome.Matches(results.map { matchOf(it, limit, now) })
 }
 
-private fun matchOf(result: SearchResult, limit: Duration, now: Instant): SearchMatch =
-    SearchMatch(
-        record = result.record,
-        storageNumber = result.agendaItemId.toString(),
-        source = sourceOf(result.refresh, limit, now)
-    )
+private fun matchOf(result: SearchResult, limit: Duration, now: Instant): SearchMatch = SearchMatch(
+    record = result.record,
+    storageNumber = result.agendaItemId.toString(),
+    source = sourceOf(result.refresh, limit, now)
+)
 
 private fun sourceOf(refresh: RefreshState, limit: Duration, now: Instant): MatchSource =
     when (refresh) {
