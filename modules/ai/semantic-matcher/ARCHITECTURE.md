@@ -93,7 +93,7 @@ The matcher keeps the assets (tokenizer and threshold) of one loaded model. The 
 - An interest's text and vector are never stored, logged or put in a result. A result holds the interest's id only.
 - A failure of the tokenizer, the assets reader or the index is recorded as the part's name and the cause's type. The message and the cause itself are dropped, because either could quote the text.
 - A failure of the runtime is turned into a status by its type alone.
-- `InterestInput` is a data class, so its `toString()` holds the interest's text. Callers must not log it.
+- `InterestInput.toString()` gives the interest's id only. The property `text` still holds the interest's text, so nobody logs that.
 
 ## Open
 

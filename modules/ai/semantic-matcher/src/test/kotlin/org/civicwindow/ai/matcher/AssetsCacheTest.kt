@@ -112,7 +112,7 @@ class AssetsCacheTest {
         matcher.rank(InterestInput("interest-example-1", "text"), listOf(record))
 
     @Test
-    fun sameEntryReadsTheAssetsOnce() {
+    fun `reads the assets once while the manifest entry is unchanged`() {
         val matcher = matcher()
 
         assertEquals(ResultStatus.OK, rankOne(matcher).status)
@@ -123,7 +123,7 @@ class AssetsCacheTest {
 
     /** The score 0.6 is between the two thresholds. */
     @Test
-    fun changedParametersFileGivesTheNewAssets() {
+    fun `reads the assets again and uses them when the parameters file changes`() {
         val matcher = matcher()
 
         val before = rankOne(matcher)

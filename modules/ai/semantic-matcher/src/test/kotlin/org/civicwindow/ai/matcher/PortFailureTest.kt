@@ -42,7 +42,7 @@ class PortFailureTest {
         }
 
     @Test
-    fun aThrowingTokenizerIsAnInferenceFailure() {
+    fun `a throwing tokenizer gives inference failed for rank and for index`() {
         val tokenizer = TextTokenizer { text -> throw IllegalArgumentException(text) }
         val fixture = MatcherFixture(folder.root, tokenizer = tokenizer)
 
@@ -72,7 +72,7 @@ class PortFailureTest {
 
     /** The text is at fault, not the tokenizer, so no failure is noted. */
     @Test
-    fun anInterestThatIsTooLongIsInvalidInputThatNamesTheModel() {
+    fun `an interest that is too long gives input invalid and names the model`() {
         val fixture = MatcherFixture(folder.root, tokenizer = byWords)
 
         val result = fixture.matcher.rank(InterestInput("interest-1", "long words"), records)
@@ -84,7 +84,7 @@ class PortFailureTest {
     }
 
     @Test
-    fun aRecordTooLongIsInvalidInputAndTheOthersAreStored() {
+    fun `a record that is too long gives input invalid and the others are stored`() {
         val fixture = MatcherFixture(folder.root, tokenizer = byWords)
 
         val status = fixture.matcher.index(textsOf("record words", "long words", "more words"))
@@ -96,7 +96,7 @@ class PortFailureTest {
     }
 
     @Test
-    fun aTextTooLongDoesNotHideABrokenTokenizer() {
+    fun `a text that is too long does not hide a broken tokenizer`() {
         val fixture = MatcherFixture(folder.root, tokenizer = byWords)
 
         val status = fixture.matcher.index(textsOf("long words", "broken words", "more words"))
@@ -110,7 +110,7 @@ class PortFailureTest {
     }
 
     @Test
-    fun aThrowingAssetsReaderIsALoadFailure() {
+    fun `a throwing assets reader gives model load failed for rank and for index`() {
         val reader = MatcherAssetsReader { error("private words") }
         val fixture = MatcherFixture(folder.root, reader = reader)
 
@@ -127,7 +127,7 @@ class PortFailureTest {
     }
 
     @Test
-    fun aThrowingVectorIndexIsAnIndexFailureForReadingAndWriting() {
+    fun `a throwing vector index gives index failed for reading and for writing`() {
         val fixture = MatcherFixture(folder.root, failingIndex = brokenIndex)
 
         val result = fixture.matcher.rank(interest, records)
@@ -147,7 +147,7 @@ class PortFailureTest {
     }
 
     @Test
-    fun aJvmErrorIsNotTurnedIntoAResult() {
+    fun `a JVM error is not turned into a result`() {
         val tokenizer = TextTokenizer { throw TestError() }
         val fixture = MatcherFixture(folder.root, tokenizer = tokenizer)
 

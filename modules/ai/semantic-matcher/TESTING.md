@@ -31,14 +31,15 @@ Run them through Gradle. `SemanticMatcherTest` reads the contract's example `mat
 | the cosine tolerance, rounding, ties as written, tie order by UTF-16 code unit, the uncertain mark at and below a threshold | `MatcherRulesTest` |
 | an output that is not finite or is all zeros; one failing record is left out of a batch and the others are stored | `MatcherRulesTest` |
 | two model files give two model identities in the result | `MatcherRulesTest` |
-| the unranked count, and its absence when every record is ranked; a record deleted from the index is not ranked | `MatcherRulesTest` |
-| `rank` lists at most the 1000 closest records, and one beyond them is not in the unranked count (`aRankListsTheThousandClosestAndCountsOnlyTheRecordsWithoutAVector`) | `MatcherRulesTest` |
+| the unranked count, and its absence when every record is ranked; a record deleted from the index is not ranked; a record given twice counts once; a vector of a record that was not asked for is not ranked | `MatcherRulesTest` |
+| `rank` lists at most the 1000 closest records, and one beyond them is not in the unranked count (`lists the 1000 closest and counts only the records without a vector as unranked`) | `MatcherRulesTest` |
 | the batch limit: 32 records in one hold of the model, 33 refused with no run | `MatcherRulesTest` |
 | record ids: the length limit in code points, unpaired surrogates, equality; `index` skips only the record with a refused id | `MatcherRulesTest` |
 | a wrong vector length gives `index_failed`; a status is read only from its exact name | `MatcherRulesTest` |
 | a throwing tokenizer, assets reader or index gives its status, and only the part and the cause's type are recorded; a text the tokenizer refuses as too long gives `input_invalid`, nothing is recorded, and in `index` it does not hide a tokenizer failure; a JVM `Error` passes through | `PortFailureTest` |
 | the assets are read once for an unchanged manifest entry, and again when the parameters file changes | `AssetsCacheTest` |
 | an interest id that is not valid throws before anything else, and the message holds neither the id nor the text; the longest valid id is accepted | `InterestIdTest` |
+| the string of an `InterestInput` holds the id and not the text | `InterestInputTest` |
 | a blank interest text gives `input_invalid` and no model is used; `index` skips only the records with blank words | `BlankTextTest` |
 
 ## What is not covered
@@ -46,7 +47,6 @@ Run them through Gradle. `SemanticMatcherTest` reads the contract's example `mat
 **By these tests, though the code handles it:**
 
 - an empty list, in `rank` or `index`
-- the same record asked for twice
 - an output that is missing, empty or not a float tensor
 - a runtime or engine that refuses the input of a run
 - an index that returns a vector of another length instead of throwing

@@ -43,6 +43,10 @@ interface VectorIndex {
      *   record store, and the call is refused. The caller reads the current records again
      *   before it retries.
      *
+     * A vector is made from the record's title only. The refusal of a record with neither a
+     * title nor text is the store's own check: it does not allow a vector made from a text, and
+     * the store cannot see what a vector was made from.
+     *
      * @throws IllegalArgumentException when a record is not in the record store, or has neither
      *   a title nor text there, or when a vector has a non-finite value or only zeros. Nothing
      *   is written. [StoredVector] itself refuses only an empty vector.
@@ -51,7 +55,10 @@ interface VectorIndex {
      */
     fun put(vectors: List<StoredVector>)
 
-    /** Deletes every vector of [record], under every pair. */
+    /**
+     * Deletes every vector of [record], under every pair. A record that the store does not
+     * hold, or that has no vector, changes nothing, and the call does not throw.
+     */
     fun deleteForRecord(record: RecordRef)
 
     /**

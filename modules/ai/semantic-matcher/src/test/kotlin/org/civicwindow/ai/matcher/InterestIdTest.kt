@@ -19,7 +19,7 @@ class InterestIdTest {
     private val record = exampleRecord("2001")
 
     @Test
-    fun aBadInterestIdThrowsAndNoModelIsUsed() {
+    fun `a bad interest id throws and no model is used`() {
         val fixture = MatcherFixture(folder.root)
         val unpairedSurrogate = Char(0xD83D).toString()
 
@@ -34,7 +34,7 @@ class InterestIdTest {
 
     /** A blank text or a bad record id alone would give a result. */
     @Test
-    fun theInterestIdIsCheckedFirst() {
+    fun `checks the interest id before the text and the record ids`() {
         val fixture = MatcherFixture(folder.root)
 
         assertFailsWith<IllegalArgumentException> {
@@ -43,7 +43,7 @@ class InterestIdTest {
     }
 
     @Test
-    fun theMessageHoldsNeitherTheIdNorTheText() {
+    fun `the message for a bad interest id holds neither the id nor the text`() {
         val fixture = MatcherFixture(folder.root)
 
         val error =
@@ -55,7 +55,7 @@ class InterestIdTest {
     }
 
     @Test
-    fun theLongestInterestIdIsInTheResult() {
+    fun `the longest interest id is accepted and is in the result`() {
         val fixture = MatcherFixture(folder.root)
         fixture.store(record, 0.8)
         val id = "a".repeat(2048)
@@ -67,7 +67,7 @@ class InterestIdTest {
     }
 
     @Test
-    fun aBadRecordIdStillGivesAResult() {
+    fun `a bad record id gives a result of input invalid, not an exception`() {
         val fixture = MatcherFixture(folder.root)
         val interest = InterestInput("interest-example-1", "text")
 
