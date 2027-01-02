@@ -21,14 +21,33 @@ class RoomLocalStorage(
     override suspend fun listJurisdictions(): List<Jurisdiction> =
         dao.listJurisdictions().map { Jurisdiction(name = it.name, kind = it.kind) }
 
-    override suspend fun storeInterest(interest: Interest) {
-        dao.insertInterest(
+    override suspend fun storeInterest(interest: Interest): String {
+        validateInterest(interest)
+        val rowId = dao.insertInterest(
             InterestProfileEntity(interestKind = interest.kind, interestText = interest.text)
         )
+        return rowId.toString()
     }
 
-    override suspend fun listInterests(): List<Interest> =
-        dao.listInterests().map { Interest(kind = it.interestKind, text = it.interestText) }
+    override suspend fun listInterests(): List<StoredInterest> = dao.listInterests().map {
+        StoredInterest(id = it.id.toString(), kind = it.interestKind, text = it.interestText)
+    }
+
+    override suspend fun changeInterest(id: String, interest: Interest): Boolean {
+        validateInterest(interest)
+        val rowId = rowIdOf(id) ?: return false
+        val row = InterestProfileEntity(
+            id = rowId,
+            interestKind = interest.kind,
+            interestText = interest.text
+        )
+        return dao.updateInterest(row) > 0
+    }
+
+    override suspend fun removeInterest(id: String): Boolean {
+        val rowId = rowIdOf(id) ?: return false
+        return dao.deleteInterest(rowId) > 0
+    }
 
     override suspend fun storeRecord(record: StoredRecord) {
         validateNewRecord(record)
@@ -99,6 +118,10 @@ class RoomLocalStorage(
     override suspend fun deleteAll() {
         dao.deleteAll()
     }
+
+    // Null for a text that this module never gives out. "01" and "+1" read as the number 1, but
+    // they are not the identifier "1".
+    private fun rowIdOf(id: String): Long? = id.toLongOrNull()?.takeIf { it.toString() == id }
 
     private fun toRecord(
         artifact: SourceArtifactEntity,
